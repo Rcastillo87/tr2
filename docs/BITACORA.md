@@ -26,6 +26,23 @@ del dueño, D-69 a D-72 (p120, p123–p125). Resumen: «Cierre del ciclo 6» aba
 
 ## 2026-11-13 (Bogotá) — Validación del Informe Maestro de Auditoría (13-nov)
 
+## Después del ciclo 6
+
+### Tendencias largas, opción B: herramienta de comparación (p127) — 30-nov
+- **Pregunta del dueño:** en una tendencia larga el TP cierra toda la posición y se pierde el resto. Opciones explicadas:
+  A TP parcial + trailing (no existe hoy: TP1 cierra el 100 %), B sin TP solo trailing (se puede probar ya), C TP que pasa
+  a trailing con fuerza de tendencia, D reentrar. Decisión: «procede» con el camino prudente: probar B con datos y, si
+  promete, construir A con su comparación controlada.
+- **Nuevo:** `tools/analysis/compare_exits.py` (solo lectura, baja prioridad): cada config dos veces con las mismas velas;
+  solo cambia la salida: actual vs sin TP (99 %, el máximo que acepta el pedido) + trailing de la config o 2,5×ATR
+  (`--trail-atr`). Mismas métricas y resumen que C6-07. Ninguna config cambia.
+- **Prueba:** `compare_exits_test.py` (nueva: solo cambian TP y trailing; trailing propio se respeta; TP automático también
+  se quita; con tendencia sintética «tendencia» no cierra por TP y gana más por operación); mutaciones 5/5; regresión
+  86 + 41.
+- **ROI (consulta):** es la rentabilidad sobre lo invertido; TR2 ya la muestra como retorno de la cuenta (Demo: +10,52 %
+  al 25-nov). El ROI por posición de Bybit es sobre el margen (multiplicado por el apalancamiento) y no sirve para
+  comparar.
+
 ## Ciclo 6 — informe de mejoras del 24-nov (versión `542b6f4`)
 
 ### Cierre del ciclo 6 (25-nov) — parches instalados y verificados
