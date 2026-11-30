@@ -15,6 +15,8 @@ os.environ.setdefault('INTERNAL_API_KEY', 'k')
 
 import api.v1.real_trading as api  # noqa: E402
 
+import trading.real_trader as _rt_d76  # noqa: E402
+_rt_d76.SIGNAL_MAX_AGE_MIN = _rt_d76.SIGNAL_MAX_TP_FRACTION = 10 ** 9   # D-76 (señal vencida) se prueba en signal_freshness_test: aquí las velas falsas dependen del reloj
 fails = 0
 CALLS: dict = {}
 KILL = [False]

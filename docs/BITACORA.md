@@ -10,6 +10,8 @@
 **Ciclo 6 cerrado (25-nov):** los 7 puntos del informe validados, instalados y verificados (p114–p122); además, a pedido
 del dueño, D-69 a D-72 (p120, p123–p125). Resumen: «Cierre del ciclo 6» abajo; punto por punto:
 `docs/VALIDACION_AUDITORIA_CICLO6.md`; reglas: `docs/DECISIONES_DUENO.md` (D-68 a D-72).
+0. **Vigilar en vivo (D-73/D-76):** primer cierre parcial en Bybit Demo (las 6 configs al 50 %; DOGE #59 y ETH #68
+   inactivas) y las señales que Real salte por vencidas (`señal vencida` en engine.log): si son muchas, revisar.
 0. **Búsqueda por etapas (D-75, p132):** correr una búsqueda nueva y revisar la primera: tiempo real (estimado ×2,5),
    filas con etapa/zona y cierre en el TP; comparar con la anterior de la misma estrategia.
 0. **Tendencias largas (D-73):** cierre parcial del 50 % en el TP en 6 configs, en Paper y Real (p129). Vigilar en la
@@ -77,6 +79,35 @@ del dueño, D-69 a D-72 (p120, p123–p125). Resumen: «Cierre del ciclo 6» aba
   el motor ya las copia). Regresión 88 + 41.
 - **Sin reinicio:** el motor en marcha sigue con el código anterior (mismo comportamiento: nadie envía el parámetro);
   la herramienta corre en un proceso aparte con el código nuevo.
+
+### Sesión del 30-nov — resumen (después del ciclo 6)
+| Parche | SHA | Qué cambió | Decisión |
+|---|---|---|---|
+| p127 | `c395cff` | Tendencias largas, opción B: herramienta `compare_exits.py` (sin TP + trailing). Resultado mixto | — |
+| p128 | `0c8633d` | Opción A en el backtest: cierre parcial en el TP (`tp1_close_pct`) y `compare_partial.py` (30/50/70) | D-73 |
+| p129 | `801e6a9` | Opción A en Paper y Real (orden límite «solo reducir» en Bybit); 6 configs al 50 % (las sólidas en las dos mitades) | D-73 |
+| p130 | `210c337` | Búsqueda: «Resultado» por moneda con +5 %, motivo sin resultados, parámetros de la estrategia guardados, avisos de VWAP en diario | D-74 |
+| p131 | `4caae3d` | «Cierre en el TP» en el backtest manual y en los creados desde la búsqueda | D-73 |
+| p132 | `9a13e96` | Búsqueda por etapas (SL/TP por zonas → gestión → cierre en el TP → filtros) | D-75 |
+| p133 | (este) | Real no abre señales vencidas (10 min / 25 % hacia el TP); bitácora de la sesión | D-76 |
+
+### Paper vs Real vs Backtest y señal vencida (p133) — 30-nov · D-76
+- **Lectura (30-nov, cada config desde su último ajuste, máx. 60 días):** Paper ≈ backtest con los parámetros de hoy:
+  SOL #70 +3,63 / +3,63 %, ZEC #73 +0,88 / +0,87, LINK #75 −1,16 / −1,16, XRP #83 −1,11 / −1,11; entradas que coinciden
+  9 de 9 (ENA #67: el backtest hace 1 más porque la config está inactiva). Totales: Paper 9 ops +2,91 %, Real 5 ops
+  −2,45 %, backtest 10 ops +4,63 %. DOGE #59, ETH #68, BNB #77 y PEPE #88 se ajustaron hoy (16:25, D-73): sin operaciones
+  aún. **DOGE #59 y ETH #68 están inactivas** (el 50 % no se prueba en vivo hasta activarlas).
+- **Real ≠ Paper, por dos operaciones:** ZEC 23-nov 20:01: Real no abrió (máximo de 3 abiertas, entonces activo; ya
+  había ENA, DOGE y ETH de la misma vela); hoy ese límite está apagado. SOL 24-nov: Paper entró 12:01 a 70,78 y salió
+  por TP; Real entró a las 15:59 a 69,06 (casi 4 h tarde, con una sola abierta: no fue el límite) y salió por SL.
+- **Defecto (D-76):** Real abría la señal de la última vela cerrada mientras no cerrara la siguiente, aunque llegara
+  horas tarde y con el movimiento hecho. Ahora `stale_signal_reason`: más de 10 min después del cierre de la vela o el
+  precio ya recorrió más del 25 % del camino al TP desde el cierre de la vela de la señal (solo hacia el TP) = no se
+  abre (tampoco la reversa) y queda en el registro (`señal vencida…`, engine.log WARNING y resumen del tick). La
+  diferencia normal de entrada Real − Paper es de −43 a +62 s (lectura de la mañana): 10 min no corta entradas normales.
+- **Pruebas:** `signal_freshness_test.py` (nueva): reglas puras y `check_new_signals` con reloj fijo (abre a los 2 min,
+  no a los 30, no con el precio pasado del 25 %, sí en contra, sin reversa vencida); mutaciones 7/7. Las 8 pruebas de
+  Real con velas falsas que dependen del reloj desactivan D-76 explícitamente (se prueba aparte). Regresión completa.
 
 ### Búsqueda por etapas (p132) — 30-nov · D-75
 - **Pedido del dueño:** el sorteo de 40 combinaciones al azar no lo convence; quiere empezar por un buen SL/TP y que

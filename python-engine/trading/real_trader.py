@@ -199,6 +199,32 @@ def round_to_tick(price: float, tick: float | None) -> float:
     return round(round(price / tick) * tick, decimals)
 
 
+# D-76 (dueño, 30-nov): Real no abre una señal vencida. Backtest y Paper entran al abrir la vela siguiente a la señal;
+# Real puede llegar tarde (límite de abiertas, cuenta en pausa, suscripción recién activada: SOL 24-nov entró 4 h tarde,
+# con el movimiento ya hecho, y perdió donde Paper ganó). Vencida = más de SIGNAL_MAX_AGE_MIN minutos después del cierre
+# de la vela, o el precio ya recorrió más de SIGNAL_MAX_TP_FRACTION del camino al TP. En contra sí abre (decisión del
+# dueño: si la tendencia se mantiene, el precio peor para la señal es mejor entrada).
+SIGNAL_MAX_AGE_MIN = 10
+SIGNAL_MAX_TP_FRACTION = 0.25
+
+
+def stale_signal_reason(candle_close: datetime, now: datetime, ref_price: float, price: float, side: str,
+                        tp_pct: float | None) -> str | None:
+    """D-76: motivo por el que la señal ya no se abre, o None. candle_close/now en UTC sin tz; ref_price = cierre de la
+    vela de la señal (≈ apertura de la siguiente, donde entran backtest y Paper); tp_pct = TP de la señal (%)."""
+    age_min = (now - candle_close).total_seconds() / 60
+    if age_min > SIGNAL_MAX_AGE_MIN:
+        return (f"señal vencida: {age_min:.0f} min después del cierre de la vela "
+                f"(máximo {SIGNAL_MAX_AGE_MIN})")
+    if tp_pct and tp_pct > 0 and ref_price > 0:
+        moved = (price - ref_price) if side == 'long' else (ref_price - price)
+        frac = moved / (ref_price * tp_pct / 100)
+        if frac > SIGNAL_MAX_TP_FRACTION:
+            return (f"señal vencida por precio: ya recorrió {frac * 100:.0f} % del camino al TP "
+                    f"(máximo {SIGNAL_MAX_TP_FRACTION * 100:.0f} %; señal {ref_price:g}, ahora {price:g})")
+    return None
+
+
 TP1_DONE_STATUSES = ('Filled', 'PartiallyFilledCanceled')
 TP1_LOST_STATUSES = ('Rejected', 'Cancelled', 'Deactivated')
 
@@ -2784,6 +2810,13 @@ class RealTrader:
 
         if entry_price is None:
             return f"{closed_note}; error obteniendo precio, sin reversa" if reversal else f"{symbol}: error obteniendo precio"
+        # D-76: señal vencida (tarde o con el precio ya camino al TP): no se abre y queda en el registro
+        stale = stale_signal_reason(pd.Timestamp(candle_time).to_pydatetime() + interval_delta(interval),
+                                    datetime.now(timezone.utc).replace(tzinfo=None), float(last_closed['close']),
+                                    float(entry_price), side, lv['tp'] if lv['tp'] is not None else strategy_instance.tp_pct)
+        if stale:
+            logger.warning(f"[REAL] {symbol} {side}: {stale} — no se abre")
+            return f"{closed_note}; {stale}, sin reversa" if reversal else f"{symbol}: {stale} (sin entrada)"
         label = 'REVERSA' if reversal else 'ABIERTA'
         try:
             success = await self.open_trade(sub, strategy_instance, side,

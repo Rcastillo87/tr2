@@ -16,6 +16,8 @@ import real_parity_test as rp  # noqa: E402  (fakes compartidos; anula las esper
 import trading.real_trader as rt_mod  # noqa: E402
 from trading.real_trader import RealTrader  # noqa: E402
 
+import trading.real_trader as _rt_d76  # noqa: E402
+_rt_d76.SIGNAL_MAX_AGE_MIN = _rt_d76.SIGNAL_MAX_TP_FRACTION = 10 ** 9   # D-76 (señal vencida) se prueba en signal_freshness_test: aquí las velas falsas dependen del reloj
 fails = 0
 
 
