@@ -10,6 +10,9 @@
 **Ciclo 6 cerrado (25-nov):** los 7 puntos del informe validados, instalados y verificados (p114–p122); además, a pedido
 del dueño, D-69 a D-72 (p120, p123–p125). Resumen: «Cierre del ciclo 6» abajo; punto por punto:
 `docs/VALIDACION_AUDITORIA_CICLO6.md`; reglas: `docs/DECISIONES_DUENO.md` (D-68 a D-72).
+0. **Tendencias largas (después del ciclo 6):** opción B probada (p127, resultado mixto); opción A construida solo en
+   backtest (p128, D-73). Falta: correr `compare_partial.py` en el servidor (tmux) y que el dueño decida con los
+   resultados si se lleva a Paper/Real. Pendiente también la lectura de la diferencia de 1 minuto Paper vs Real.
 1. **Del dueño, en curso:** revisar con capturas un backtest de una moneda y otro de varias (D-70: 24 meses reales, un
    solo retorno, DD guardado). Los backtests de las configs ya se volvieron a correr y guardar (25-nov).
 2. **Verificar:** SUI #79 en SL/TP automático (D-45, C6-07): en la lectura de cierre seguía fijo; LINK #64 y PEPE #69 ya
@@ -39,9 +42,38 @@ del dueño, D-69 a D-72 (p120, p123–p125). Resumen: «Cierre del ciclo 6» aba
 - **Prueba:** `compare_exits_test.py` (nueva: solo cambian TP y trailing; trailing propio se respeta; TP automático también
   se quita; con tendencia sintética «tendencia» no cierra por TP y gana más por operación); mutaciones 5/5; regresión
   86 + 41.
+- **Resultado (servidor, 30-nov; 20 configs, 24 meses, trailing de la config o 2,5×ATR):** retorno: tendencia 10, actual
+  10; profit factor: tendencia 11, actual 8; caída máxima: actual 13, tendencia 5 (sin TP la caída sube). Gana mucho sin TP
+  en PEPE #88 (19 → 149 %), SUI #82, XRP #83, NEAR #86, DOGE #59, ZEC #73, LINK #75; pierde mucho en SOL #70 (31 → −2 %),
+  BTC #89 (27 → −15 %), BNB #87 (39 → 0,5 %), ETH #84, DOGE #74. Conclusión: no sirve para todas; las tendencias largas
+  existen en la mitad de las configs → la opción A (TP parcial + trailing) es la que puede tomar lo mejor de las dos.
 - **ROI (consulta):** es la rentabilidad sobre lo invertido; TR2 ya la muestra como retorno de la cuenta (Demo: +10,52 %
   al 25-nov). El ROI por posición de Bybit es sobre el margen (multiplicado por el apalancamiento) y no sirve para
   comparar.
+
+### Tendencias largas, opción A en backtest: cierre parcial en el TP (p128) — 30-nov · D-73
+- **Decisión del dueño:** «Construir A en backtest primero»: solo backtest + comparación al 50 % (también 30 % y 70 %);
+  Paper/Real solo si gana, con otra decisión.
+- **Motor (`backtesting/engine.py`):** `tp1_close_pct` (por defecto 100 = como siempre, mismos trades bit a bit). Con menos:
+  al tocar el TP se cierra ese % (precio, comisión y funding de esa parte), lo cerrado se suma al saldo, el SL del resto pasa
+  a la entrada (`be_activated`), el TP se quita y el resto sigue con el trailing. Todo queda en **un solo trade**
+  (tamaño total, salida = promedio ponderado, PnL sumado, `tp1` original, campos `tp1_partial_size/price/time`); el
+  motivo de salida es el del resto (`trailing_stop`, `break_even`…). Con 1m el resto sigue desde el minuto siguiente al
+  del TP; sin 1m, desde la vela siguiente (no se sabe qué pasó en la vela después del TP). El funding posterior al
+  parcial lo paga solo lo que sigue abierto. Abierto al final: `end_of_data` con el parcial incluido, fuera de las
+  métricas (D-35). `trailing_after_tp1`: el trailing empieza solo después del parcial (para las configs sin trailing:
+  antes del TP todo es como hoy).
+- **Pedido y reglas:** `BacktestRequest.tp1_close_pct` / `trailing_after_tp1`; `request_rules.json` (Laravel y Python):
+  «Cierre parcial en el TP (%)» > 0 y ≤ 100. La pantalla no lo envía: nada cambia para el usuario.
+- **Herramienta:** `tools/analysis/compare_partial.py` (solo lectura, baja prioridad, una config a la vez, mismas velas):
+  actual vs TP 30/50/70 % (`--pcts`); el resto con el trailing de la config o 2,5×ATR desde el parcial (`--trail-atr`).
+  Resumen: cada % contra actual por métrica, la mejor por config y retornos por moneda.
+- **Pruebas:** `partial_tp_test.py` (nueva; falla con el código viejo): 100 % igual que siempre, 30/50/70 %, long y short,
+  con y sin 1m, trailing en tendencia, interruptor, costos y funding por parte, fin de datos, validación; mutaciones
+  12/12. `compare_partial_test.py` (nueva): mutaciones 5/6 (la que vive, quitar la copia de las velas, es equivalente:
+  el motor ya las copia). Regresión 88 + 41.
+- **Sin reinicio:** el motor en marcha sigue con el código anterior (mismo comportamiento: nadie envía el parámetro);
+  la herramienta corre en un proceso aparte con el código nuevo.
 
 ## Ciclo 6 — informe de mejoras del 24-nov (versión `542b6f4`)
 

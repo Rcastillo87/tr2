@@ -71,6 +71,12 @@
       "ge": 0,
       "lt": 100
     },
+    "tp1_close_pct": {
+      "label": "Cierre parcial en el TP (%)",
+      "type": "number",
+      "gt": 0,
+      "le": 100
+    },
     "trailing_atr_mult": {
       "label": "Multiplicador ATR del trailing",
       "type": "number",

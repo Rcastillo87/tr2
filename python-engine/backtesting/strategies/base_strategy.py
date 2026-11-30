@@ -80,6 +80,11 @@ class BaseStrategy(ABC):
         self.interval     = params.get('interval', '60')
         self.sl_pct       = params.get('sl_pct', 1.5)
         self.tp_pct       = params.get('tp_pct', 3.0)
+        # Opción A de tendencias largas (dueño, 30-nov; SOLO backtest): % de la posición que se cierra al tocar el TP.
+        # 100 = todo (como siempre). Menos de 100: cierra esa parte, el SL pasa a la entrada y el resto sigue con trailing.
+        self.tp1_close_pct = params.get('tp1_close_pct', 100.0)
+        # Con cierre parcial: True = el trailing empieza recién después del parcial (el resto); antes, la salida es la de hoy
+        self.trailing_after_tp1 = as_flag(params.get('trailing_after_tp1'), False)
         self.be_pct       = params.get('be_pct', 0.8)
         self.max_duration = params.get('max_duration', 24)
         self.regime_filter = as_flag(params.get('regime_filter'), True)

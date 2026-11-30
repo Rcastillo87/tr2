@@ -44,6 +44,8 @@ class BacktestRequest(BaseModel):
     risk_per_trade_pct:  float           = 1.0
     sl_pct:              float           = 1.5
     tp_pct:              float           = 3.0
+    tp1_close_pct:       float           = 100.0  # opción A (solo backtest): % que se cierra en el TP; 100 = todo
+    trailing_after_tp1:  bool            = False  # opción A: el trailing solo para el resto, después del cierre parcial
     be_pct:              float           = 2.0
     max_duration:        int             = 24
     regime_filter:       bool            = True

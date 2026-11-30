@@ -120,6 +120,7 @@ class BacktestEngine:
         if self._trail_mode == 'fixed' and not (buf and buf > 0):
             buf = NATIVE_TRAILING_MIN_BUFFER_PCT   # igual que calculate_trailing_sl_standalone
         self._trail_buf = buf
+        self._trail_gate = bool(getattr(strategy, 'trailing_after_tp1', False))   # opción A: trailing solo tras el parcial
 
         # Velas de 1m como arrays (búsqueda binaria, sin iterrows)
         self._m_time = self._m_high = self._m_low = self._m_close = None
@@ -187,6 +188,17 @@ class BacktestEngine:
             f_dd = max(f_dd, (f_peak - self.balance) / f_peak)
         return f_peak, f_dd
 
+    def _trailing_on(self, pos: dict) -> bool:
+        """El trailing mueve el SL: siempre, salvo con trailing_after_tp1 mientras no hubo cierre parcial."""
+        return not self._trail_gate or pos.get('partial') is not None
+
+    @staticmethod
+    def _event_time(t, bar_time):
+        """El 1m viene sin zona: mismo tipo que bar_time."""
+        if getattr(bar_time, 'tzinfo', None) is not None and t.tzinfo is None:
+            return t.tz_localize('UTC')
+        return t
+
     @staticmethod
     def _stop_reason(pos: dict) -> str:
         """trailing_stop / break_even / stop_loss (D-40): misma regla que Paper y Real."""
@@ -203,7 +215,7 @@ class BacktestEngine:
         if not pos['be_activated'] and ((long and high >= pos['be_level']) or (not long and low <= pos['be_level'])):
             pos['sl'] = max(pos['sl'], pos['entry_price']) if long else min(pos['sl'], pos['entry_price'])
             pos['be_activated'] = True
-        if getattr(self.strategy, 'trailing_mode', None):
+        if getattr(self.strategy, 'trailing_mode', None) and self._trailing_on(pos):
             new_sl = self.strategy.calculate_trailing_sl(
                 pos['entry_price'], pos['side'], high if long else low, pos['sl'], current_atr=atr)
             if new_sl != pos['sl']:
@@ -231,7 +243,7 @@ class BacktestEngine:
         s = self.strategy
         long = pos['side'] == 'long'
         entry, tp, be_level = pos['entry_price'], pos['tp1'], pos['be_level']
-        mode = self._trail_mode
+        mode = self._trail_mode if self._trailing_on(pos) else None
         buf = self._trail_buf
         block = n > BLOCK_MIN   # tramos cortos: más rápido minuto a minuto que preparar numpy
         k = 0
@@ -329,15 +341,52 @@ class BacktestEngine:
             return cand
         return None
 
-    def _close(self, pos: dict, level: float, reason: str, exit_time, bars_held: int, exit_span=None) -> None:
+    def _leg(self, pos: dict, level: float, size: float, exit_span) -> tuple[float, float, float, float]:
+        """(precio ejecutado, bruto, comisión, funding) de cerrar `size` de la posición al nivel `level`."""
         exit_price = self._fill(level, pos['side'], is_entry=False)
-        size = pos['size']
         gross = (exit_price - pos['entry_price']) * size if pos['side'] == 'long' else (pos['entry_price'] - exit_price) * size
         commission = (pos['entry_price'] + exit_price) * size * self.commission_rate
-        funding = self._funding(pos, *(exit_span or (exit_time, exit_time)))
+        funding = self._funding(dict(pos, size=size), *exit_span)
+        return exit_price, gross, commission, funding
+
+    def _partial_tp(self, pos: dict, level: float, exit_time, exit_span) -> bool:
+        """
+        Opción A (solo backtest): al tocar el TP se cierra tp1_close_pct % de la posición; el SL pasa a la entrada
+        (break-even) y el resto sigue abierto sin TP, con el trailing de la estrategia. False = no aplica (cierre total).
+        Lo cerrado se suma al saldo ya (la plata está en la cuenta) y se junta con el resto en UN solo trade al final.
+        """
+        frac = float(getattr(self.strategy, 'tp1_close_pct', 100.0) or 100.0) / 100
+        if pos.get('partial') is not None or not 0 < frac < 1:
+            return False
+        part = round(pos['size'] * frac, 6)
+        rest = round(pos['size'] - part, 6)
+        if part <= 0 or rest <= 0:
+            return False
+        exit_price, gross, commission, funding = self._leg(pos, level, part, exit_span)
         pnl = gross - commission - funding
-        pnl_pct = pnl / self.balance * 100
+        pos['partial'] = dict(size=part, exit_price=exit_price, gross=gross, commission=commission, funding=funding,
+                              pnl=pnl, time=exit_time, tp1=pos['tp1'])
         self.balance += pnl
+        long = pos['side'] == 'long'
+        pos['size'], pos['tp1'] = rest, None
+        pos['sl'] = max(pos['sl'], pos['entry_price']) if long else min(pos['sl'], pos['entry_price'])
+        pos['be_activated'] = True
+        return True
+
+    def _close(self, pos: dict, level: float, reason: str, exit_time, bars_held: int, exit_span=None) -> None:
+        size = pos['size']
+        exit_price, gross, commission, funding = self._leg(pos, level, size, exit_span or (exit_time, exit_time))
+        pnl = gross - commission - funding
+        p = pos.get('partial')
+        base = self.balance - (p['pnl'] if p else 0.0)   # saldo al abrir el trade
+        self.balance += pnl
+        if p:   # un solo trade: lo cerrado en el TP + el resto
+            total = size + p['size']
+            exit_price = (exit_price * size + p['exit_price'] * p['size']) / total
+            gross, commission, funding = gross + p['gross'], commission + p['commission'], funding + p['funding']
+            pnl += p['pnl']
+            size = total
+        pnl_pct = pnl / base * 100
         self.trades.append({
             "entry_time":   pos['entry_time'],
             "exit_time":    exit_time,
@@ -347,7 +396,7 @@ class BacktestEngine:
             "exit_price":   exit_price,
             "exit_level":   level,
             "sl":           pos['sl'],
-            "tp1":          pos['tp1'],
+            "tp1":          p['tp1'] if p else pos['tp1'],
             "size":         size,
             "gross_pnl":    round(gross, 4),
             "commission":   round(commission, 4),
@@ -359,6 +408,8 @@ class BacktestEngine:
             "be_activated": pos['be_activated'],
             "trailing_applied": pos['trailing_applied'],
             "regime":       pos['regime'],
+            **({"tp1_partial_size": p['size'], "tp1_partial_price": p['exit_price'], "tp1_partial_time": p['time']}
+               if p else {}),
         })
 
     # ─────────────────────────────── simulación ───────────────────────────────
@@ -459,7 +510,7 @@ class BacktestEngine:
                             'sl': sl, 'tp1': tp1,
                             'be_level': s.calculate_breakeven(entry, side, be_pct),
                             'be_activated': False, 'trailing_applied': False, 'size': size, 'regime': regime,
-                            'vol_widened': False,
+                            'vol_widened': False, 'partial': None,
                         }
 
             if pos is None:
@@ -474,13 +525,24 @@ class BacktestEngine:
             level = reason = exit_span = scan_k = None
             a, b = (int(m_lo[i]), int(m_hi[i])) if m_lo is not None else (0, 0)
             if a < b and m_full[i]:
-                k, level, reason = self._scan(pos, self._m_high[a:b], self._m_low[a:b], trail_atr)
-                if level is not None:
-                    scan_k = k
-                    m0 = pd.Timestamp(self._m_time[a + k])
-                    exit_span = (m0, m0 + one_min - one_ns)
+                k0 = a
+                while k0 < b:
+                    k, level, reason = self._scan(pos, self._m_high[k0:b], self._m_low[k0:b], trail_atr)
+                    if level is None:
+                        break
+                    m0 = pd.Timestamp(self._m_time[k0 + k])
+                    span = (m0, m0 + one_min - one_ns)
+                    if reason == 'take_profit_1' and self._partial_tp(pos, level, self._event_time(m0, bar_time), span):
+                        level = reason = None     # cierre parcial: el resto sigue desde el minuto siguiente
+                        k0 += k + 1
+                        continue
+                    scan_k, exit_span = k0 + k - a, span
+                    break
             else:
                 _, level, reason = self._scan(pos, highs[i:i + 1], lows[i:i + 1], trail_atr, raw=True)
+                # Sin 1m no se sabe qué pasó en la vela después del TP: el resto se gestiona desde la vela siguiente
+                if reason == 'take_profit_1' and self._partial_tp(pos, level, bar_time, (bar_time, bar_time + step - one_ns)):
+                    level = reason = None
 
             bars_held = i - pos['entry_bar'] + 1
             if level is None and needs_atr and getattr(s, 'volatility_protection_mode', None):
@@ -525,9 +587,7 @@ class BacktestEngine:
                     exit_span = (bar_time, bar_time + step - one_ns)
                 # Hora de salida = inicio de exit_span, la del evento (como Paper, p19): con 1m el minuto que lo disparó
                 # (NUEVO-02); al cierre de la vela en las salidas al cierre; sin 1m, la apertura (momento desconocido).
-                exit_time = exit_span[0]
-                if getattr(bar_time, 'tzinfo', None) is not None and exit_time.tzinfo is None:
-                    exit_time = exit_time.tz_localize('UTC')   # el 1m viene sin zona: mismo tipo que bar_time
+                exit_time = self._event_time(exit_span[0], bar_time)
                 self._close(pos, level, reason, exit_time, bars_held, exit_span)
                 pos = None
                 equity_curve.append(self.balance)
