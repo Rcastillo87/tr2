@@ -10,9 +10,10 @@
 **Ciclo 6 cerrado (25-nov):** los 7 puntos del informe validados, instalados y verificados (p114–p122); además, a pedido
 del dueño, D-69 a D-72 (p120, p123–p125). Resumen: «Cierre del ciclo 6» abajo; punto por punto:
 `docs/VALIDACION_AUDITORIA_CICLO6.md`; reglas: `docs/DECISIONES_DUENO.md` (D-68 a D-72).
-0. **Tendencias largas (después del ciclo 6):** opción B probada (p127, resultado mixto); opción A construida solo en
-   backtest (p128, D-73). Falta: correr `compare_partial.py` en el servidor (tmux) y que el dueño decida con los
-   resultados si se lleva a Paper/Real. Pendiente también la lectura de la diferencia de 1 minuto Paper vs Real.
+0. **Tendencias largas (D-73):** cierre parcial del 50 % en el TP en 6 configs, en Paper y Real (p129). Vigilar en la
+   Demo los primeros parciales reales (auditoría `tp1_partial_order` / `tp1_partial_filled`, libro de ejecuciones `ok`).
+   Ojo: si se vuelve a guardar/activar el backtest de una de esas configs, sus parámetros (sin `tp1_close_pct`) la pisan y
+   vuelve al TP de siempre; el formulario de backtest no tiene el campo (pantalla con boceto si se quiere).
 1. **Del dueño, en curso:** revisar con capturas un backtest de una moneda y otro de varias (D-70: 24 meses reales, un
    solo retorno, DD guardado). Los backtests de las configs ya se volvieron a correr y guardar (25-nov).
 2. **Verificar:** SUI #79 en SL/TP automático (D-45, C6-07): en la lectura de cierre seguía fijo; LINK #64 y PEPE #69 ya
@@ -74,6 +75,34 @@ del dueño, D-69 a D-72 (p120, p123–p125). Resumen: «Cierre del ciclo 6» aba
   el motor ya las copia). Regresión 88 + 41.
 - **Sin reinicio:** el motor en marcha sigue con el código anterior (mismo comportamiento: nadie envía el parámetro);
   la herramienta corre en un proceso aparte con el código nuevo.
+
+### Tendencias largas: prueba de solidez y opción A en Paper y Real (p129) — 30-nov · D-73
+- **Comparación de 24 meses (p128):** retorno: TP 30 % gana en 13/20, 50 % en 13, 70 % en 11; suma 683 → 777 / 726 /
+  675 %. Mucho más estable que la opción B (SOL, BTC #89 y BNB #87 ya no se hunden).
+- **Prueba de solidez (mitades nov-24→oct-25 y nov-25→oct-26):** solo 6 configs ganan en las dos mitades y en el total:
+  DOGE #59, ETH #68, BNB #77, BTC #81, PEPE #88, BTC #89 (el 50 % es el único sólido en las 6). En las otras 14 la mejora
+  de los 24 meses venía de una sola mitad (p. ej. SUI #82: pierde en la 1.ª, gana en la 2.ª). **Decisión: 50 % a las 6.**
+- **Diferencia de 1 minuto Paper vs Real (lectura, 25 pares):** no es un retraso fijo: Real − Paper entre −43 y +62 s
+  (media 3 s). Es una carrera de las tareas de cada minuto (velas, Paper, Real): la que llega antes de que se guarde la
+  vela cerrada entra en el minuto siguiente. Real entró a mejor precio en 18 de 25 (+0,05 % de media: el deslizamiento
+  que Paper se descuenta). Sugerencia, no defecto: no se toca.
+- **Paper:** la misma regla del motor: al tocar el TP cierra la parte (precio con deslizamiento, comisión y funding de
+  esa parte), la guarda en la operación con el SL del resto en la entrada, y el resto sigue desde el minuto siguiente;
+  el cierre del resto suma la parte (salida promedio, un solo trade). Sin TP para el resto; `trailing_after_tp1`.
+- **Real:** al abrir, si la config lo pide y la posición se puede partir al lote de Bybit, el TP de Bybit queda en 0 y se
+  deja una orden LÍMITE «solo reducir» (GTC) por la parte al precio del TP (se ejecuta aunque el bot esté entre ciclos;
+  comisión maker). Si no se puede partir o Bybit la rechaza: TP de siempre (auditoría `tp1_partial_skipped` /
+  `_failed`). El monitor ve la orden ejecutada → guarda la parte y sube el SL del resto a la entrada con TP 0
+  (`tp1_partial_filled`); cancelada sin ejecutar → vuelve el TP de siempre (`tp1_partial_lost`). La alineación SL/TP
+  usa TP 0 para esas operaciones. Al cerrar: la orden que espera se cancela (antes de la orden del bot) y el cierre suma
+  todos los tramos del closed-pnl desde la apertura (cerradas por Bybit o por el bot). Libro de ejecuciones: con orden
+  parcial toma todas las órdenes del closed-pnl.
+- **Base:** migración `2026_11_30_01_tp1_partial` (11 columnas NULL en `paper_trades` / `real_trades`), esquema
+  regenerado. Configs: `ops/datafix/2026_11_30_d73_tp1_partial.sql` (una transacción, respaldo CSV, registro en
+  `strategy_config_changes` con `source` «p129 D-73»; vuelta atrás `..._revert.sql`).
+- **Pruebas:** `tp1_partial_live_test.py` (nueva, falla con el código viejo): Paper P1–P5, Real apertura O1–O4, monitor
+  M1–M4, cierres C1–C2, libro L1; mutaciones 16/16. `d73_datafix_test.py` (nueva): migración, cambio de configs,
+  idempotencia, registro y vuelta atrás exacta. Regresión completa.
 
 ## Ciclo 6 — informe de mejoras del 24-nov (versión `542b6f4`)
 

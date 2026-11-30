@@ -582,6 +582,12 @@ CREATE TABLE public.paper_trades (
     vol_widened boolean DEFAULT false NOT NULL,
     funding numeric(20,8),
     strategy_code_md5 character(32) GENERATED ALWAYS AS (md5((config_snapshot ->> 'strategy_code'::text))) STORED,
+    tp1_partial_size numeric(20,8),
+    tp1_partial_price numeric(20,8),
+    tp1_partial_time timestamp without time zone,
+    tp1_partial_net numeric(20,8),
+    tp1_partial_commission numeric(20,8),
+    tp1_partial_funding numeric(20,8),
     CONSTRAINT paper_trades_side_check CHECK (((side)::text = ANY ((ARRAY['long'::character varying, 'short'::character varying])::text[]))),
     CONSTRAINT paper_trades_status_check CHECK (((status)::text = ANY ((ARRAY['open'::character varying, 'closed'::character varying])::text[])))
 );
@@ -835,6 +841,11 @@ CREATE TABLE public.real_trades (
     strategy_code_md5 character(32) GENERATED ALWAYS AS (md5((config_snapshot ->> 'strategy_code'::text))) STORED,
     executions_status character varying(12),
     funding numeric(20,8),
+    tp1_order_id character varying(64),
+    tp1_order_link_id character varying(64),
+    tp1_partial_size numeric(20,8),
+    tp1_partial_price numeric(20,8),
+    tp1_partial_time timestamp without time zone,
     CONSTRAINT real_trades_side_check CHECK (((side)::text = ANY ((ARRAY['long'::character varying, 'short'::character varying])::text[]))),
     CONSTRAINT real_trades_status_check CHECK (((status)::text = ANY (ARRAY['pending_open'::text, 'open'::text, 'pending_close'::text, 'closed'::text, 'error'::text, 'orphaned'::text, 'failed'::text, 'ignored'::text])))
 );

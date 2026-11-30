@@ -20,7 +20,7 @@ from collectors.bars import bars_frame, sorted_records
 from collectors.broker_resolver import closed_bars, final_closed_bars, interval_delta, pending_text, resolve_live_broker
 from collectors.funding_collector import load_funding
 from backtesting.strategies.loader import build_strategy
-from backtesting.strategies.base_strategy import opposite_exit_rule
+from backtesting.strategies.base_strategy import opposite_exit_rule, tp1_partial_fraction
 from backtesting.exit_reasons import stop_exit_reason
 from backtesting import auto_levels
 
@@ -341,7 +341,9 @@ class PaperTrader:
                 """
                 SELECT id, strategy, paper_strategy_config_id, config_snapshot, symbol, interval, side,
                        entry_price, sl, tp, be_level, be_activated, trailing_applied, vol_widened,
-                       size, entry_time, regime, max_profit_pct, max_loss_pct, last_monitored_at
+                       size, entry_time, regime, max_profit_pct, max_loss_pct, last_monitored_at,
+                       tp1_partial_size, tp1_partial_price, tp1_partial_time, tp1_partial_net,
+                       tp1_partial_commission, tp1_partial_funding
                 FROM paper_trades
                 WHERE status = 'open'
                 """
@@ -497,10 +499,12 @@ class PaperTrader:
         exit_time = inicio de exit_span: la hora del EVENTO (como el motor), no la del proceso; la regla de
         señal ya operada (check_new_signals) depende de ella."""
         entry_price  = float(trade['entry_price'])
-        size         = float(trade['size'])
         side         = trade['side']
         trade_params = self._trade_params(trade) or {}
         exit_price   = self._fill(exit_price, side, False, trade_params)
+        # D-73: con cierre parcial en el TP, aquí se cierra el RESTO y se suma la parte ya cerrada (un solo trade)
+        part = float(trade['tp1_partial_size']) if trade.get('tp1_partial_size') is not None else 0.0
+        size = float(trade['size']) - part
 
         if side == 'long':
             gross_pnl = (exit_price - entry_price) * size
@@ -519,8 +523,14 @@ class PaperTrader:
         commission = (entry_price * size + exit_price * size) * commission_pct
         now = datetime.now(timezone.utc)
         exit_lo, exit_hi = exit_span or (now, now)
-        funding = await self._trade_funding(trade, exit_lo, exit_hi)
+        funding = await self._trade_funding(dict(trade, size=size), exit_lo, exit_hi)
         pnl = gross_pnl - commission - funding
+        if part > 0:
+            p_price = float(trade['tp1_partial_price'])
+            exit_price = (exit_price * size + p_price * part) / (size + part)   # salida promedio ponderada
+            pnl += float(trade['tp1_partial_net'] or 0)
+            commission += float(trade['tp1_partial_commission'] or 0)
+            funding += float(trade['tp1_partial_funding'] or 0)
 
         pnl_pct = pnl / VIRTUAL_BALANCE * 100
 
@@ -547,6 +557,29 @@ class PaperTrader:
             f"[PAPER] CLOSE #{trade['id']} {trade['strategy']} {trade['symbol']} "
             f"{side.upper()} @ {exit_price} reason={exit_reason} pnl={round(pnl, 2)} funding={round(funding, 4)}"
         )
+
+    async def close_partial_tp(self, trade: dict, part: float, tp: float, span: tuple, new_sl: float) -> None:
+        """D-73: cierra `part` de la posición al TP (precio con deslizamiento, comisión y funding de esa parte, igual
+        que el backtest) y lo guarda en la operación. El resto sigue abierto; close_trade lo suma al final."""
+        side = trade['side']
+        params = self._trade_params(trade) or {}
+        entry = float(trade['entry_price'])
+        price = self._fill(tp, side, False, params)
+        gross = (price - entry) * part if side == 'long' else (entry - price) * part
+        commission = (entry + price) * part * float(params.get('commission_pct', 0.055)) / 100
+        funding = await self._trade_funding(dict(trade, size=part), span[0], span[1])
+        pnl = gross - commission - funding
+        t = span[0].astimezone(timezone.utc).replace(tzinfo=None) if span[0].tzinfo else span[0]
+        async with self.pool.acquire() as conn:
+            await conn.execute(
+                """UPDATE paper_trades SET tp1_partial_size = $1, tp1_partial_price = $2, tp1_partial_time = $3,
+                       tp1_partial_net = $4, tp1_partial_commission = $5, tp1_partial_funding = $6,
+                       sl = $8, be_activated = true, updated_at = now()
+                   WHERE id = $7 AND status = 'open' AND tp1_partial_size IS NULL""",
+                part, price, t, round(pnl, 4), round(commission, 4), round(funding, 8), trade['id'], new_sl)
+        trade.update(tp1_partial_size=part, tp1_partial_price=price, tp1_partial_time=t, tp1_partial_net=round(pnl, 4),
+                     tp1_partial_commission=round(commission, 4), tp1_partial_funding=round(funding, 8))
+        logger.info(f"[PAPER] TP PARCIAL #{trade['id']} {trade['symbol']} {side.upper()} {part} @ {price} pnl={round(pnl, 2)}")
 
     # ─────────────────────────────────────────────
     # Monitor: revisar posiciones abiertas
@@ -587,6 +620,13 @@ class PaperTrader:
             trailing_applied = bool(trade.get('trailing_applied', False))
             entry    = float(trade['entry_price'])
             size     = float(trade['size'])
+            # D-73: cierre parcial en el TP (backtest, Paper y Real con la misma regla). Hecho el parcial: sin TP, SL en
+            # la entrada y el resto con trailing; antes, con trailing_after_tp1, el trailing no se mueve.
+            frac = tp1_partial_fraction(strategy_instance)
+            partial_done = trade.get('tp1_partial_size') is not None
+            if partial_done:
+                size -= float(trade['tp1_partial_size'])
+            trail_gate = bool(getattr(strategy_instance, 'trailing_after_tp1', False))
             max_profit_pct = float(trade.get('max_profit_pct', 0) or 0)
             max_loss_pct   = float(trade.get('max_loss_pct', 0) or 0)
 
@@ -636,14 +676,21 @@ class PaperTrader:
                 sl_label = stop_exit_reason(side, sl, entry, be_activated, trailing_applied)   # D-40
                 if (side == 'long' and low <= sl) or (side == 'short' and high >= sl):
                     exit_price, exit_reason = sl, sl_label
-                elif (side == 'long' and high >= tp) or (side == 'short' and low <= tp):
+                elif not partial_done and ((side == 'long' and high >= tp) or (side == 'short' and low <= tp)):
+                    part = round(float(trade['size']) * frac, 6) if frac is not None else 0.0
+                    rest = round(float(trade['size']) - part, 6)
+                    if part > 0 and rest > 0:
+                        sl = max(sl, entry) if side == 'long' else min(sl, entry)   # SL del resto a la entrada
+                        await self.close_partial_tp(trade, part, tp, (span_lo, span_hi), sl)
+                        partial_done, size, be_activated = True, rest, True
+                        continue   # el resto sigue desde el minuto siguiente (como el backtest)
                     exit_price, exit_reason = tp, 'take_profit_1'
                 else:
                     if not be_activated and ((side == 'long' and high >= be_level) or (side == 'short' and low <= be_level)):
                         sl = max(sl, entry) if side == 'long' else min(sl, entry)
                         be_activated = True
                         results["be_activated"] += 1
-                    if getattr(strategy_instance, 'trailing_mode', None) is not None:
+                    if getattr(strategy_instance, 'trailing_mode', None) is not None and (partial_done or not trail_gate):
                         new_sl = strategy_instance.calculate_trailing_sl(
                             entry, side, high if side == 'long' else low, sl, current_atr=closed_atr)
                         if new_sl != sl:

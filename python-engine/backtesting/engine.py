@@ -28,7 +28,7 @@ import pandas as pd
 
 from backtesting.exit_reasons import BREAK_EVEN, STOP_LOSS, TRAILING_STOP, stop_exit_reason
 from backtesting.metrics import calculate_metrics
-from backtesting.strategies.base_strategy import NATIVE_TRAILING_MIN_BUFFER_PCT, BaseStrategy
+from backtesting.strategies.base_strategy import NATIVE_TRAILING_MIN_BUFFER_PCT, BaseStrategy, tp1_partial_fraction
 from indicators.regime_indicators import calculate_adx, calculate_atr, calculate_bb_width
 
 logger = logging.getLogger(__name__)
@@ -355,8 +355,8 @@ class BacktestEngine:
         (break-even) y el resto sigue abierto sin TP, con el trailing de la estrategia. False = no aplica (cierre total).
         Lo cerrado se suma al saldo ya (la plata está en la cuenta) y se junta con el resto en UN solo trade al final.
         """
-        frac = float(getattr(self.strategy, 'tp1_close_pct', 100.0) or 100.0) / 100
-        if pos.get('partial') is not None or not 0 < frac < 1:
+        frac = tp1_partial_fraction(self.strategy)
+        if pos.get('partial') is not None or frac is None:
             return False
         part = round(pos['size'] * frac, 6)
         rest = round(pos['size'] - part, 6)

@@ -404,6 +404,16 @@ def macro_trend_series(times: pd.Series, interval: str, macro_df) -> np.ndarray:
     return out
 
 
+def tp1_partial_fraction(strategy) -> float | None:
+    """D-73: fracción de la posición que se cierra al tocar el TP (0-1, sin incluir); None = cierra todo (como siempre).
+    La misma regla en el backtest, Paper y Real."""
+    try:
+        pct = float(getattr(strategy, 'tp1_close_pct', 100.0) or 100.0)
+    except (TypeError, ValueError):
+        return None
+    return pct / 100 if 0 < pct < 100 else None
+
+
 NATIVE_TRAILING_MIN_BUFFER_PCT = 0.3  # % de activación mínima del trailing nativo en real
 
 

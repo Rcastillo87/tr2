@@ -41,7 +41,7 @@ from collectors.broker_resolver import closed_bars, final_closed_bars, interval_
 from indicators.regime_indicators import calculate_atr, calculate_adx, calculate_bb_width, classify_regime
 from backtesting.strategies.loader import build_strategy
 from backtesting import auto_levels
-from backtesting.strategies.base_strategy import opposite_exit_rule, NATIVE_TRAILING_MIN_BUFFER_PCT
+from backtesting.strategies.base_strategy import opposite_exit_rule, NATIVE_TRAILING_MIN_BUFFER_PCT, tp1_partial_fraction
 from backtesting.exit_reasons import STOP_LOSS, stop_exit_reason
 from trading.broker_events import emit_event
 
@@ -179,6 +179,28 @@ def floor_to_step(qty: float, step: float) -> float:
         return qty
     decimals = max(0, -int(math.floor(math.log10(step))))
     return round(math.floor(qty / step + 1e-9) * step, decimals)
+
+
+def partial_plan(size: float, frac: float | None, min_qty: float, qty_step: float) -> float | None:
+    """D-73: tamaño que se cierra en el TP (al paso de Bybit). None = no se puede partir (la parte o el resto quedan bajo
+    el mínimo de la moneda): la operación usa el TP de siempre, que cierra todo."""
+    if frac is None or size <= 0:
+        return None
+    part = floor_to_step(size * frac, qty_step)
+    rest = floor_to_step(size - part, qty_step)
+    return part if part >= min_qty and rest >= min_qty and part > 0 and rest > 0 else None
+
+
+def round_to_tick(price: float, tick: float | None) -> float:
+    """Precio al paso de Bybit (el más cercano)."""
+    if not tick or tick <= 0:
+        return round(price, 8)
+    decimals = max(0, -int(math.floor(math.log10(tick)))) + 1
+    return round(round(price / tick) * tick, decimals)
+
+
+TP1_DONE_STATUSES = ('Filled', 'PartiallyFilledCanceled')
+TP1_LOST_STATUSES = ('Rejected', 'Cancelled', 'Deactivated')
 
 
 def close_figures(side: str, entry: float, exit_price: float, size: float, balance_before: float | None,
@@ -747,6 +769,52 @@ class BybitClient:
                 return created(order.get('orderId'))
         return None
 
+    async def place_tp_limit(self, symbol: str, side: str, qty: float, price: float, link_id: str) -> dict | None:
+        """
+        D-73: orden LÍMITE «solo reducir» (GTC) al precio del TP por una parte de la posición: queda esperando en Bybit y
+        se ejecuta al tocar el TP aunque el bot esté entre dos ciclos. Solo reduce: nunca abre ni invierte la posición.
+        Devuelve {'orderId', 'orderLinkId'} | {'orderId': None, 'orderLinkId', 'unconfirmed': True} (sin respuesta y
+        sin poder consultarla: el monitor la busca por orderLinkId) | None (rechazada o no existe).
+        """
+        self.last_order_error = None
+        body = {'category': 'linear', 'symbol': symbol, 'side': side, 'orderType': 'Limit', 'qty': str(qty),
+                'price': str(price), 'reduceOnly': True, 'timeInForce': 'GTC', 'orderLinkId': link_id}
+        try:
+            data = (await self._signed_post('/v5/order/create', body)).json()
+        except Exception as e:   # noqa: BLE001 — respuesta ambigua: se consulta antes de decidir
+            self.last_order_error = f'sin respuesta de Bybit: {e!r}'[:200]
+            await asyncio.sleep(2)
+            state, order = await self._resolve_link_id(symbol, link_id)
+            if state == 'found' and order.get('orderStatus') not in ORDER_DEAD_STATUSES:
+                return {'orderId': order.get('orderId'), 'orderLinkId': link_id}
+            if state == 'unknown':
+                return {'orderId': None, 'orderLinkId': link_id, 'unconfirmed': True}
+            return None
+        if data.get('retCode') == 0:
+            return {'orderId': (data.get('result') or {}).get('orderId'), 'orderLinkId': link_id}
+        self.last_order_error = f"{data.get('retMsg')} (code {data.get('retCode')})"
+        logger.error(f"[BYBIT] TP parcial {symbol} rechazado: {self.last_order_error} body={body}")
+        return None
+
+    async def cancel_order(self, symbol: str, order_id: str | None = None, link_id: str | None = None) -> bool:
+        """Cancela una orden viva. True también si ya no existe o ya terminó (110001: nada que cancelar)."""
+        body = {'category': 'linear', 'symbol': symbol}
+        if order_id:
+            body['orderId'] = order_id
+        elif link_id:
+            body['orderLinkId'] = link_id
+        else:
+            return True
+        try:
+            data = (await self._signed_post('/v5/order/cancel', body)).json()
+        except Exception as e:   # noqa: BLE001
+            logger.error(f"[BYBIT] cancel_order {symbol} {order_id or link_id}: {e!r}")
+            return False
+        if data.get('retCode') in (0, 110001):
+            return True
+        logger.error(f"[BYBIT] cancel_order {symbol} {order_id or link_id}: {data.get('retMsg')} code={data.get('retCode')}")
+        return False
+
     async def get_native_trailing_level(self, symbol):
         """
         Consulta el nivel actual del trailing NATIVO de Bybit (orden
@@ -1120,6 +1188,8 @@ class RealTrader:
                        rt.size, rt.original_size,
                        rt.entry_time, rt.updated_at, rt.order_id, rt.balance_before, rt.status,
                        rt.trailing_applied, rt.original_sl, rt.vol_widened,
+                       rt.tp1_order_id, rt.tp1_order_link_id, rt.tp1_partial_size, rt.tp1_partial_price,
+                       rt.tp1_partial_time,
                        COALESCE(rt.config_snapshot, psc.params) AS config_snapshot,
                        psc.params->>'strategy_code' AS live_strategy_code
                 FROM real_trades rt
@@ -1142,6 +1212,8 @@ class RealTrader:
                        rt.size, rt.original_size,
                        rt.entry_time, rt.updated_at, rt.order_id, rt.balance_before, rt.status,
                        rt.trailing_applied, rt.original_sl, rt.vol_widened,
+                       rt.tp1_order_id, rt.tp1_order_link_id, rt.tp1_partial_size, rt.tp1_partial_price,
+                       rt.tp1_partial_time,
                        COALESCE(rt.config_snapshot, psc.params) AS config_snapshot,
                        psc.params->>'strategy_code' AS live_strategy_code
                 FROM real_trades rt
@@ -1878,9 +1950,37 @@ class RealTrader:
             )
             logger.info(f"[REAL] Trailing NATIVO armado: {symbol} trailingStop={trailing_stop_price} activePrice={active_price}")
 
+        # D-73: cierre parcial en el TP. Si la config lo pide y la posición se puede partir al lote de Bybit, el TP de
+        # Bybit queda vacío (0) y en su lugar se deja una orden límite «solo reducir» por esa parte al precio del TP.
+        tp1_part = None
+        frac = tp1_partial_fraction(strategy_instance)
+        if frac is not None and tp1:
+            tp1_part = partial_plan(size, frac, min_qty, qty_step)
+            if tp1_part is None:
+                await self.log_audit(trade_id, 'tp1_partial_skipped', {
+                    'size': size, 'fraction': frac, 'min_qty': min_qty, 'qty_step': qty_step,
+                    'reason': 'la parte o el resto quedan bajo el mínimo de Bybit: TP de siempre (cierra todo)'})
         ts_ok = await client.set_trading_stop(
-            symbol, sl, tp1, trailing_stop=trailing_stop_price, active_price=active_price
+            symbol, sl, 0 if tp1_part else tp1, trailing_stop=trailing_stop_price, active_price=active_price
         )
+        tp1_order_id = tp1_link = None
+        if tp1_part:
+            tp1_link = client.new_order_link_id()
+            tp1_price = round_to_tick(tp1, await client.get_tick_size(symbol))
+            placed = await client.place_tp_limit(symbol, 'Sell' if side == 'long' else 'Buy', tp1_part, tp1_price, tp1_link)
+            if placed:
+                tp1_order_id = placed.get('orderId')
+                await self.log_audit(trade_id, 'tp1_partial_order', {
+                    'qty': tp1_part, 'price': tp1_price, 'order_id': tp1_order_id, 'order_link_id': tp1_link,
+                    'unconfirmed': bool(placed.get('unconfirmed'))})
+            else:
+                # Sin la orden parcial, el TP de siempre: la posición nunca queda sin TP
+                reason = getattr(client, 'last_order_error', None) or 'rechazada por Bybit'
+                tp1_link = None
+                ts_ok = await client.set_trading_stop(
+                    symbol, sl, tp1, trailing_stop=trailing_stop_price, active_price=active_price)
+                await self.log_audit(trade_id, 'tp1_partial_failed', {'qty': tp1_part, 'reason': reason,
+                                                                      'fallback_full_tp': bool(ts_ok)})
         if not ts_ok:
             # REAL-01: la posición queda con el SL/TP provisional de la orden; el monitor reintenta cada minuto.
             logger.error(f"[REAL] trading-stop fallo para {symbol} #{trade_id} — posicion con SL provisional")
@@ -1909,12 +2009,13 @@ class RealTrader:
                         SET status = 'open', order_id = $1,
                             entry_price = $2, slippage_pct = $3,
                             sl = $4, tp = $5,
-                            be_level = $6, original_sl = $4, leverage = COALESCE($8, leverage),
+                            be_level = $6, original_sl = $4, leverage = COALESCE($10, leverage),
+                            tp1_order_id = $8, tp1_order_link_id = $9,
                             updated_at = now()
                         WHERE id = $7
                         """,
                         order_id, filled_price, round(slippage_pct, 6),
-                        sl, tp1, be, trade_id, leverage
+                        sl, tp1, be, trade_id, tp1_order_id, tp1_link, leverage
                     )
                 update_ok = True
                 break
@@ -2039,6 +2140,7 @@ class RealTrader:
 
         # Orden de cierre (lado contrario) - usa el tamano REAL de la posicion en Bybit (no el guardado en DB), por si
         # difieren (p. ej. un fill parcial al abrir: R-10).
+        await self._cancel_tp1(trade, client)   # D-73: la orden parcial del TP no queda esperando
         close_side  = 'Sell' if side == 'long' else 'Buy'
         live_size   = float(position.get('size', 0) or 0)
         size        = live_size if live_size > 0 else float(trade['size'])
@@ -2074,9 +2176,12 @@ class RealTrader:
         # funding reales, hora del cierre). Bybit lo indexa unos segundos después del Filled; si no llega, se
         # estima la comisión y la hora es la de ejecución de la orden, no la de este proceso.
         entry_price = float(trade['entry_price'])
+        # D-73: con orden parcial del TP, la operación suma TODOS sus cierres desde la apertura (la parte del TP + este)
+        partial_mode = bool(trade.get('tp1_order_link_id'))
+        hist_since = epoch_ms(trade['entry_time']) if partial_mode else since_ms
         history = []
         for attempt in range(CLOSED_PNL_TRIES):
-            history = await client.get_closed_pnl_history(symbol, entry_price, since_ms, limit=50)
+            history = await client.get_closed_pnl_history(symbol, entry_price, hist_since, limit=50)
             if sum(float(h.get('closedSize') or 0) for h in history) > 0:
                 break
             history = []
@@ -2089,6 +2194,15 @@ class RealTrader:
         if bybit_net is None:
             logger.warning(f"[REAL] CLOSE #{trade['id']} {symbol}: closed-pnl todavía no disponible — comisión estimada")
 
+        if partial_mode:
+            h_size = sum(float(h.get('closedSize') or 0) for h in history)
+            if h_size > 0:   # salida promedio y tamaño de todos los tramos (los números de Bybit)
+                exit_price = sum(float(h.get('cumExitValue') or 0) for h in history) / h_size
+                size = h_size
+            elif trade.get('tp1_partial_size') is not None:   # sin closed-pnl todavía: se suma la parte registrada
+                part, p_price = float(trade['tp1_partial_size']), float(trade['tp1_partial_price'])
+                exit_price = (exit_price * size + p_price * part) / (size + part)
+                size += part
         balance_after = await client.get_balance()
         fig = close_figures(side, entry_price, exit_price, size,
                             float(trade['balance_before']) if trade.get('balance_before') else None,
@@ -2199,6 +2313,9 @@ class RealTrader:
         Devuelve el resultado de close_trade, o None si Bybit todavía no indexó el cierre.
         """
         entry   = float(trade['entry_price'])
+        if trade.get('tp1_order_link_id'):   # D-73: la parte cerrada en el TP también es de esta operación
+            since_time_ms = min(int(since_time_ms), epoch_ms(trade['entry_time']))
+            await self._cancel_tp1(trade, client)
         history = await client.get_closed_pnl_history(trade['symbol'], entry, since_time_ms, limit=50)
         closed_size = sum(float(h.get('closedSize') or 0) for h in history)
         if closed_size <= 0:
@@ -2219,6 +2336,69 @@ class RealTrader:
     # ─────────────────────────────────────────────
     # Monitor: revisar posiciones abiertas
     # ─────────────────────────────────────────────
+
+    async def _check_tp1_partial(self, trade: dict, client, account_id: int, position: dict,
+                                 sl: float) -> tuple[float, bool, float]:
+        """
+        D-73: estado de la orden parcial del TP. Devuelve (sl, partial_mode, tp_de_bybit).
+          - ejecutada: guarda tamaño, precio y hora de la parte cerrada; SL del resto a la entrada (break-even).
+          - cancelada/rechazada sin ejecutar: vuelve el TP de siempre (todo) y la operación sigue como cualquier otra.
+          - viva o sin respuesta: nada (se revisa el próximo ciclo).
+        """
+        trade_id, symbol, side = trade['id'], trade['symbol'], trade['side']
+        entry, tp = float(trade['entry_price']), float(trade['tp'])
+        order = await client.get_order(symbol, trade.get('tp1_order_id'), link_id=trade.get('tp1_order_link_id'))
+        status = (order or {}).get('orderStatus')
+        filled = float((order or {}).get('cumExecQty') or 0)
+        if status in TP1_DONE_STATUSES and filled > 0:
+            price = float(order.get('avgPrice') or 0) or tp
+            t = order.get('updatedTime')
+            t = datetime.fromtimestamp(int(t) / 1000, tz=timezone.utc).replace(tzinfo=None) if t else \
+                datetime.now(timezone.utc).replace(tzinfo=None)
+            async with self.pool.acquire() as conn:
+                done = await conn.execute(
+                    """UPDATE real_trades SET tp1_partial_size = $1, tp1_partial_price = $2, tp1_partial_time = $3,
+                           tp1_order_id = COALESCE(tp1_order_id, $4), updated_at = now()
+                       WHERE id = $5 AND tp1_partial_size IS NULL""",
+                    filled, price, t, order.get('orderId'), trade_id)
+            trade.update(tp1_partial_size=filled, tp1_partial_price=price, tp1_partial_time=t,
+                         tp1_order_id=trade.get('tp1_order_id') or order.get('orderId'))
+            if done == 'UPDATE 1':
+                await self.log_audit(trade_id, 'tp1_partial_filled', {'qty': filled, 'price': price,
+                                                                      'order_id': order.get('orderId'),
+                                                                      'live_size': float(position.get('size') or 0)})
+                logger.info(f"[REAL] TP PARCIAL #{trade_id} {symbol} {side} {filled} @ {price}")
+            new_sl = max(sl, entry) if side == 'long' else min(sl, entry)
+            if new_sl != sl:
+                if await client.set_trading_stop(symbol, new_sl, 0):
+                    async with self.pool.acquire() as conn:
+                        await conn.execute("UPDATE real_trades SET sl=$1, be_activated=true, updated_at=now() WHERE id=$2",
+                                           new_sl, trade_id)
+                    trade['be_activated'] = True
+                    return new_sl, True, 0
+                logger.warning(f"[REAL] #{trade_id} {symbol}: SL del resto a la entrada no aceptado; se reintenta")
+                return sl, True, 0
+            async with self.pool.acquire() as conn:
+                await conn.execute("UPDATE real_trades SET be_activated=true WHERE id=$1", trade_id)
+            trade['be_activated'] = True
+            return sl, True, 0
+        if status in TP1_LOST_STATUSES:
+            ok = await client.set_trading_stop(symbol, sl, tp)
+            if ok:
+                async with self.pool.acquire() as conn:
+                    await conn.execute("UPDATE real_trades SET tp1_order_link_id = NULL, tp1_order_id = NULL, "
+                                       "updated_at = now() WHERE id = $1", trade_id)
+                trade['tp1_order_link_id'] = trade['tp1_order_id'] = None
+            await self.log_audit(trade_id, 'tp1_partial_lost', {'status': status, 'full_tp_restored': bool(ok)})
+            return sl, not ok, (0 if not ok else tp)
+        return sl, True, 0
+
+    async def _cancel_tp1(self, trade: dict, client) -> None:
+        """D-73: la orden parcial del TP que sigue esperando se cancela al cerrar (solo reduce, pero no debe quedar
+        viva para una posición futura de la misma moneda)."""
+        if trade.get('tp1_order_link_id') and trade.get('tp1_partial_size') is None:
+            if not await client.cancel_order(trade['symbol'], trade.get('tp1_order_id'), trade.get('tp1_order_link_id')):
+                await self.log_audit(trade['id'], 'tp1_cancel_failed', {'order_link_id': trade.get('tp1_order_link_id')})
 
     async def _monitor_single_trade(self, trade: dict, client: BybitClient,
                                      price_cache: dict, account_id: int) -> dict:
@@ -2242,8 +2422,13 @@ class RealTrader:
             outcome["errors"] += 1
             return outcome
 
+        # D-73: con la orden parcial del TP, el TP de Bybit queda vacío (0): lo cubre esa orden y, hecho el parcial,
+        # el resto sigue sin TP (como el backtest).
+        partial_mode = bool(trade.get("tp1_order_link_id"))
+        tp_ex = 0 if partial_mode else tp
+
         async def move_sl(new_sl: float, label: str, extra_sql: str = "") -> bool:
-            ok = await client.set_trading_stop(symbol, new_sl, tp)
+            ok = await client.set_trading_stop(symbol, new_sl, tp_ex)
             if ok:
                 async with self.pool.acquire() as conn:
                     await conn.execute(f"UPDATE real_trades SET sl=$1{extra_sql}, updated_at=now() WHERE id=$2",
@@ -2299,6 +2484,11 @@ class RealTrader:
                 trade["status"] = "open"
                 logger.warning(f"[MONITOR] {symbol} #{trade_id}: cierre anterior sin confirmar y la posición sigue viva — vuelve a open")
 
+            # 1b'. D-73: ¿se ejecutó la orden parcial del TP? Se registra la parte cerrada y el SL del resto pasa a la
+            #      entrada. Si Bybit la canceló sin ejecutarla, vuelve el TP de siempre (la posición nunca queda sin TP).
+            if partial_mode and trade.get("tp1_partial_size") is None:
+                sl, partial_mode, tp_ex = await self._check_tp1_partial(trade, client, account_id, position, sl)
+
             # 1c. Trailing nativo (fixed): ¿activado? Si no, un trailing_applied heredado es un SL ficticio (R-12) y se
             #     repara ANTES del BE y de la alineación, que leen el SL de la DB.
             native_active = False
@@ -2321,8 +2511,8 @@ class RealTrader:
                 def off(a: float, b: float) -> bool:
                     return abs(a - b) > tol
 
-                mismatch = sl > 0 and (off(ex_sl, sl) or off(ex_tp, tp))
-                aligned = (await client.set_trading_stop(symbol, sl, tp)) if mismatch else True
+                mismatch = sl > 0 and (off(ex_sl, sl) or off(ex_tp, tp_ex))
+                aligned = (await client.set_trading_stop(symbol, sl, tp_ex)) if mismatch else True
                 if mismatch and aligned:
                     logger.warning(f"[MONITOR] {symbol} #{trade_id}: SL/TP en Bybit ({ex_sl}/{ex_tp}) alineados a DB ({sl}/{tp})")
                 alerted = await self._protection_alerted(trade_id)
@@ -2373,7 +2563,8 @@ class RealTrader:
                     outcome["be_activated"] += 1
 
             # 4. Trailing: 'fixed' = nativo de Bybit (armado al abrir); 'stepped'/'atr' = bot
-            if strategy.trailing_mode in ("stepped", "atr"):
+            trail_gated = bool(getattr(strategy, 'trailing_after_tp1', False)) and trade.get("tp1_partial_size") is None
+            if strategy.trailing_mode in ("stepped", "atr") and not trail_gated:
                 new_sl = strategy.calculate_trailing_sl(entry, side, current_price, sl, current_atr=closed_atr)
                 if new_sl != sl and await move_sl(new_sl, f"Trailing {strategy.trailing_mode}", ", trailing_applied=true"):
                     sl = new_sl

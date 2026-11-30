@@ -39,7 +39,7 @@ PENDING_PER_TICK = 2
 NET_TOL = 0.01      # USDT: el neto se guarda con 4 decimales
 RETRY_EVERY = timedelta(minutes=10)   # una operación sin verificar no se vuelve a pedir antes (no acapara el tick)
 TRADE_COLS = ('id, broker_account_id, symbol, side, status, size, original_size, entry_price, exit_price, entry_time, '
-              'exit_time, order_id, close_order_id, executions_status, pnl, net_pnl, commission, funding')
+              'exit_time, order_id, close_order_id, executions_status, pnl, net_pnl, commission, funding, tp1_order_link_id')
 _RETRY_AT: dict[int, datetime] = {}   # id → no antes de (en memoria: el motor es un solo proceso)
 
 
@@ -148,7 +148,8 @@ async def close_orders(client, trade: dict) -> list[tuple[str, int]] | None:
     if not trade.get('exit_time'):
         return []
     exit_ms = _ms(trade['exit_time'])
-    if trade.get('close_order_id'):
+    # D-73: con orden parcial del TP el cierre tiene dos órdenes (la del TP y la del resto): se toman todas del closed-pnl
+    if trade.get('close_order_id') and not trade.get('tp1_order_link_id'):
         return [(str(trade['close_order_id']), exit_ms)]
     end_ms = exit_ms + 60_000
     history = await client.get_closed_pnl_history(trade['symbol'], float(trade['entry_price']), _ms(trade['entry_time']),
