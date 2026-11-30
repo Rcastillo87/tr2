@@ -194,12 +194,15 @@
                     <div class="bt-pair">
                         <div>
                             <label class="bt-label">Intervalo</label>
-                            <select name="interval" class="bt-input">
+                            <select name="interval" class="bt-input" onchange="toggleDailyHint()">
                                 @php $intervalLabels = ['1' => '1m', '5' => '5m', '15' => '15m', '30' => '30m', '60' => 'H1', '120' => 'H2', '240' => 'H4', 'D' => 'D1']; @endphp
                                 @foreach ($intervals as $iv)
                                     <option value="{{ $iv }}" {{ old('interval', $backtestToLoad->interval ?? '60') == $iv ? 'selected' : '' }}>{{ $intervalLabels[$iv] ?? $iv }}</option>
                                 @endforeach
                             </select>
+                            {{-- p130: estrategias que se calculan por día (VWAP): en diario no operan --}}
+                            @php $dailySession = \App\Support\DailySessionHint::applies((string) ($activeStrategy->code ?? ''), 'D'); @endphp
+                            <span class="bt-hint" id="daily_session_hint" data-applies="{{ $dailySession ? '1' : '0' }}" style="display:none;color:#FBBF24">⚠️ {{ \App\Support\DailySessionHint::TEXT }}</span>
                         </div>
                         <div>
                             <label class="bt-label">Meses a probar</label>
@@ -586,6 +589,12 @@ function toggleLevelInputs() {
 }
 document.addEventListener('DOMContentLoaded', toggleLevelInputs);
 
+function toggleDailyHint() {
+    const el = document.getElementById('daily_session_hint');
+    const iv = document.querySelector('select[name=interval]');
+    if (el && iv) el.style.display = (el.dataset.applies === '1' && iv.value === 'D') ? '' : 'none';
+}
+document.addEventListener('DOMContentLoaded', toggleDailyHint);
 function toggleTrailingInputs() {
     const mode = document.getElementById('trailing_mode_select').value;
     document.getElementById('div_trailing_fixed').style.display  = mode === 'fixed' ? 'block' : 'none';

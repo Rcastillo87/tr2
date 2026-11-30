@@ -66,7 +66,7 @@ class CreateBacktestsFromSearchJob implements ShouldQueue
                 $origin = BacktestOrigin::fromSearch($run->id, (string) $rowId, $run->focus, $run->mode,
                     $this->symbolsMode, $run->created_at?->toIso8601String());
                 $out = $creator->run($user, $run->strategy, $row['cfg'], (string) $row['interval'], $symbols,
-                    (int) $run->months, true, $origin);
+                    (int) $run->months, true, $origin, $run->strategy_config);   // p130: con los parámetros de la búsqueda
                 $this->mark($rowId, ['status' => 'done', 'backtest_id' => $out['saved']['backtest_id'] ?? null,
                                      'message' => $out['saved']['message'] ?? null, 'symbols' => $symbols]);
             } catch (Throwable $e) {

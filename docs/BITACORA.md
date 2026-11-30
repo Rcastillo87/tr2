@@ -10,6 +10,9 @@
 **Ciclo 6 cerrado (25-nov):** los 7 puntos del informe validados, instalados y verificados (p114–p122); además, a pedido
 del dueño, D-69 a D-72 (p120, p123–p125). Resumen: «Cierre del ciclo 6» abajo; punto por punto:
 `docs/VALIDACION_AUDITORIA_CICLO6.md`; reglas: `docs/DECISIONES_DUENO.md` (D-68 a D-72).
+0. **Búsqueda por etapas (aprobada 30-nov, por diseñar):** SL/TP en cuadrícula con zonas (no picos), luego gestión
+   (BE, trailing, cierre en el TP 100/70/50/30), luego filtros de a uno, luego validación; sin selectores de SL/TP ni de
+   cierre; campo «Cierre en el TP» en el backtest manual. Boceto antes de construir.
 0. **Tendencias largas (D-73):** cierre parcial del 50 % en el TP en 6 configs, en Paper y Real (p129). Vigilar en la
    Demo los primeros parciales reales (auditoría `tp1_partial_order` / `tp1_partial_filled`, libro de ejecuciones `ok`).
    Ojo: si se vuelve a guardar/activar el backtest de una de esas configs, sus parámetros (sin `tp1_close_pct`) la pisan y
@@ -75,6 +78,26 @@ del dueño, D-69 a D-72 (p120, p123–p125). Resumen: «Cierre del ciclo 6» aba
   el motor ya las copia). Regresión 88 + 41.
 - **Sin reinicio:** el motor en marcha sigue con el código anterior (mismo comportamiento: nadie envía el parámetro);
   la herramienta corre en un proceso aparte con el código nuevo.
+
+### Búsqueda: «Resultado» por moneda, parámetros de la búsqueda y diario (p130) — 30-nov · D-74
+- **Pedido del dueño:** la columna «Resultado» del historial no cuadraba con lo que se ve al abrir la búsqueda, y la
+  quiere por moneda («2 de BTC, 3 de DOGE»); la búsqueda y el backtest creado desde ella no coincidían; en diario no
+  aparece nada.
+- **«Resultado» (defecto):** mostraba el conteo de la búsqueda (`survivors`) sin el filtro de +5 % de D-58, que solo
+  se aplicaba al abrirla. Ahora cuenta lo que se muestra (`meetsMinReturn`), por moneda; sin nada, «Ninguna con +5 %» y
+  el motivo (`SearchResultSummary`).
+- **Búsqueda ≠ backtest (defecto de diseño, lectura 30-nov):** la búsqueda guardaba la huella del código pero no los
+  parámetros propios de la estrategia; el backtest se creaba con los del día. En 6 de los últimos 10 backtests creados
+  desde la búsqueda la estrategia se había editado después (slow_period 22.2/20.3 → 21, vwap_std_entry 1.1 → 1,
+  window 90 → 80; código igual en todos). Ahora la búsqueda guarda `strategy_config` al empezar (migración
+  `2026_11_30_02`), el backtest creado desde ella la usa (como el cuadro «Parámetros de la estrategia») y el historial y
+  los resultados avisan si cambió (anteriores a p130: «la estrategia se editó después de esta búsqueda»).
+- **Diario sin resultados (no es defecto, D-74):** en las 8 búsquedas en diario, 6 estrategias descartaron todo por
+  menos de 30 operaciones en 24 meses (media 5–15); FSupertrend y Cruce de Medias, por perder en un tramo. Las VWAP
+  calculan por día: en diario no dan señal (VWAP Tendencia: 200 configuraciones, 0 operaciones). Se mantiene el mínimo
+  y se explica; aviso en el formulario de backtest (diario + VWAP) y en el resultado con 0 operaciones.
+- **Pruebas:** `search_result_summary_test.php` (nueva): conteo, motivos, parámetros cambiados, aviso de diario y
+  cableado; mutaciones 11/11. `backtest_origin_test` W4 acepta el parámetro nuevo de `run()`. Regresión completa.
 
 ### Tendencias largas: prueba de solidez y opción A en Paper y Real (p129) — 30-nov · D-73
 - **Comparación de 24 meses (p128):** retorno: TP 30 % gana en 13/20, 50 % en 13, 70 % en 11; suma 683 → 777 / 726 /

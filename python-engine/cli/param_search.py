@@ -612,9 +612,11 @@ def run_mode(run_id: int, max_minutes: float) -> int:
         split, test_start = segment_cuts(start, end)   # D-38 1A: elegir | validar | prueba final
         start_n, end_n = naive_utc(start), naive_utc(end)
         samples = int(row['samples'])
+        # p130: también los parámetros de la estrategia con los que corre (los backtests creados desde aquí los usan)
         rep.q("""UPDATE param_search_runs SET strategy_code_md5 = $2, period_start = $3, split_date = $4,
-                 period_end = $5 WHERE id = $1 RETURNING id""",
-              run_id, hashlib.md5((code or '').encode()).hexdigest(), start_n.date(), split.date(), end_n.date())
+                 period_end = $5, strategy_config = $6::jsonb WHERE id = $1 RETURNING id""",
+              run_id, hashlib.md5((code or '').encode()).hexdigest(), start_n.date(), split.date(), end_n.date(),
+              json.dumps(scfg or {}, ensure_ascii=False, default=str))
 
         deadline = t0 + max_minutes * 60
         use_regime = regime_useful(code)

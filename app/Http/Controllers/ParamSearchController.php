@@ -6,6 +6,7 @@ use App\Jobs\CreateBacktestsFromSearchJob;
 use App\Models\ParamSearchRun;
 use App\Models\Strategy;
 use App\Services\ParamSearchService;
+use App\Support\SearchResultSummary;
 use DomainException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -25,13 +26,33 @@ class ParamSearchController extends Controller
         $run->load('strategy');
         $history = ParamSearchRun::where('strategy_id', $run->strategy_id)->orderByDesc('id')
             ->limit(ParamSearchService::KEEP_PER_STRATEGY)
-            ->select(['id', 'status', 'intervals', 'search_symbols', 'focus', 'mode', 'created_at', 'strategy_code_md5', 'progress_done', 'progress_total'])
+            ->select(['id', 'status', 'intervals', 'search_symbols', 'focus', 'mode', 'created_at', 'strategy_code_md5', 'progress_done', 'progress_total',
+                      'results', 'strategy_config', 'strategy_id', 'months', 'validation_symbols'])
             ->selectRaw("results->>'tested' AS tested, coalesce(results->>'robust', results->>'survivors') AS robust, coalesce(results->>'survivors', results->>'validated') AS validated, (results->>'version')::int AS version, (results->>'elapsed_s')::float AS elapsed_s")
             ->get();
+        // p130: «Resultado» = lo que se muestra al abrirla (D-58: +5 %), por moneda; sin nada, el motivo. Parámetros de la
+        // estrategia cambiados desde la búsqueda (las anteriores a p130 no los guardaron: «editada después»).
+        $current = (array) ($run->strategy?->config ?? []);
+        $editedAt = $run->strategy?->updated_at;
+        $found = $reasons = $changed = [];
+        foreach ($history as $h) {
+            $rows = (array) ($h->results['rows'] ?? []);
+            $found[$h->id] = SearchResultSummary::countsBySymbol($rows, fn (array $row) => $this->service->meetsMinReturn($h, $row));
+            $reasons[$h->id] = $h->status === 'done'
+                ? SearchResultSummary::emptyReason((array) ($h->results ?? []), count($rows), array_sum($found[$h->id])) : null;
+            $changed[$h->id] = $h->strategy_config !== null
+                ? SearchResultSummary::changedParams((array) $h->strategy_config, $current)
+                : ($editedAt && $h->created_at && $editedAt->gt($h->created_at) ? ['la estrategia se editó después de esta búsqueda'] : []);
+            $h->unsetRelations();
+            $h->setAttribute('results', null);   // no viaja a la vista (puede ser grande)
+        }
 
         return view('param-search.show', [
             'run'     => $run,
             'history' => $history,
+            'found'   => $found,
+            'reasons' => $reasons,
+            'changed' => $changed,
             'keep'    => ParamSearchService::KEEP_PER_STRATEGY,
             'labels'  => ['15' => '15m', '60' => '1h', '120' => '2h', '240' => '4h', 'D' => '1D'],
             'focuses' => ParamSearchService::FOCUSES,

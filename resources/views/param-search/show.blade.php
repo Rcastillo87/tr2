@@ -42,6 +42,12 @@
 
 {{-- Resultados: solo configuraciones rentables --}}
 <div id="sbResults" style="display:none">
+    @if(! empty($changed[$run->id]))
+    {{-- p130: la estrategia cambió desde la búsqueda; los backtests creados desde aquí usan los parámetros de la búsqueda --}}
+    <div class="sb-alert warn mb-3" style="max-width:780px">⚠️ Parámetros de la estrategia cambiados desde esta búsqueda:
+        {{ implode(' · ', $changed[$run->id]) }}.
+        {{ $run->strategy_config !== null ? 'Los backtests que crees desde aquí usan los de la búsqueda, así coinciden con ella.' : 'Esta búsqueda es anterior a p130 y no guardó los suyos: el backtest se crea con los de hoy y puede no coincidir.' }}</div>
+    @endif
     <div class="sb-kpis mb-3" id="sbKpis"></div>
     <div class="flex flex-wrap justify-between items-center gap-2 mb-2">
         <div class="sb-coins" id="sbFilter"></div>
@@ -112,13 +118,21 @@
                 <td><span class="sb-badge int">{{ $v3 ? ($h->mode === 'symbol' ? 'Por moneda' : 'Por temporalidad') : 'Anterior a v3' }}</span>
                     <span class="sb-sub" style="margin-top:4px">{{ $ivs }}</span></td>
                 <td><div class="sb-coins">@foreach((array) $h->search_symbols as $sym)<span class="sb-coin val" style="border-style:solid">{{ str_replace('USDT', '', $sym) }}</span>@endforeach</div></td>
-                <td class="{{ $h->status === 'done' && (int) $h->validated > 0 ? 'sb-pos' : 'sb-muted' }}">
-                    @if($h->status === 'done') {{ (int) $h->validated }} {{ $v3 ? 'ganan en los dos tramos' : 'rentable(s)' }}
+                @php $fnd = $found[$h->id] ?? []; @endphp
+                <td class="{{ $h->status === 'done' && $fnd ? 'sb-pos' : 'sb-muted' }}">
+                    {{-- p130: lo que se muestra al abrirla (+5 % en 24 meses), por moneda; sin nada, el motivo --}}
+                    @if($h->status === 'done' && $fnd)
+                        <div class="sb-coins">@foreach($fnd as $coin => $cnt)<span class="sb-coin val" style="border-style:solid">{{ $coin }} {{ $cnt }}</span>@endforeach</div>
+                        <span class="sb-sub">con +5 % en 24 meses</span>
+                    @elseif($h->status === 'done')
+                        Ninguna con +5 %
+                        @if(! empty($reasons[$h->id]))<span class="sb-sub" style="white-space:normal;max-width:280px">{{ $reasons[$h->id] }}</span>@endif
                     @elseif($h->status === 'queued') En cola
                     @elseif($h->status === 'running') En curso · {{ $h->progress_total ? round($h->progress_done / $h->progress_total * 100) : 0 }} %
                     @elseif($h->status === 'cancelled') Cancelada
                     @else Falló @endif
                     @if($outdated)<span class="sb-sub">⚠️ código desactualizado</span>@endif
+                    @if(! empty($changed[$h->id]))<span class="sb-sub" style="white-space:normal;max-width:280px;color:#FBBF24">⚠️ parámetros de la estrategia cambiados: {{ implode(' · ', $changed[$h->id]) }}</span>@endif
                     @if($h->status === 'done')<span class="sb-sub">{{ $h->tested ?? '—' }} combinaciones</span>@endif
                 </td>
                 <td style="text-align:right;white-space:nowrap">

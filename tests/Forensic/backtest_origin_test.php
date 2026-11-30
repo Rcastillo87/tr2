@@ -82,7 +82,7 @@ $check('W3: BacktestFromSearch pone la foto como atributo interno de la petició
 $job = (string) @file_get_contents("{$root}/app/Jobs/CreateBacktestsFromSearchJob.php");
 $check('W4: el job pasa BacktestOrigin::fromSearch(run, fila, foco, modo, monedas, fecha) a run()',
     (bool) preg_match('/BacktestOrigin::fromSearch\(\$run->id, \(string\) \$rowId, \$run->focus, \$run->mode,\s*\$this->symbolsMode/', $job)
-    && (bool) preg_match('/\(int\) \$run->months, true, \$origin\)/', $job));
+    && (bool) preg_match('/\(int\) \$run->months, true, \$origin(, \$run->strategy_config)?\)/', $job));   // p130: + parámetros de la búsqueda
 $model = (string) @file_get_contents("{$root}/app/Models/Backtest.php");
 $check('W5: Backtest: origin y origin_meta asignables, origin_meta como array',
     str_contains($model, "'origin', 'origin_meta'") && str_contains($model, "'origin_meta' => 'array'"));

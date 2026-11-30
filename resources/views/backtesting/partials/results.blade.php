@@ -124,6 +124,18 @@
         <span>{{ implode(' | ', $cfgParts) }}</span>
     </div>
 
+    {{-- p130: sin operaciones en el periodo, se dice (y por qué, si se sabe) en vez de mostrar tablas en cero --}}
+    @if((int) ($aggGlobal['total_trades'] ?? 0) === 0)
+    <div class="mx-4 mt-3 px-3 py-2 rounded text-[12px]" style="background:rgba(77,143,232,.1);border:1px solid rgba(77,143,232,.3);color:#BFD6F6;">
+        ℹ️ 0 operaciones en el periodo.
+        @if(\App\Support\DailySessionHint::applies((string) ($implementParams['strategy_code'] ?? ''), (string) ($result['interval'] ?? '')))
+            {{ \App\Support\DailySessionHint::TEXT }}
+        @else
+            La estrategia no dio ninguna señal con estos parámetros y filtros: revisa filtros, regímenes y temporalidad.
+        @endif
+    </div>
+    @endif
+
     {{-- TABLA 1: Resumen por moneda --}}
     <div class="overflow-x-auto border-b" style="border-color:var(--color-border-soft);">
         <table class="w-full text-left text-[11px]">

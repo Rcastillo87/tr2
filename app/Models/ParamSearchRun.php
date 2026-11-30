@@ -25,6 +25,7 @@ class ParamSearchRun extends Model
         'search_symbols'     => 'array',
         'validation_symbols' => 'array',
         'results'            => 'array',
+        'strategy_config'    => 'array',   // p130: parámetros de la estrategia con los que corrió
         'cancel_requested'   => 'boolean',
         'period_start'       => 'date',
         'split_date'         => 'date',

@@ -27,7 +27,8 @@ class BacktestFromSearch
     }
 
     /** Campos del formulario tal como los envía run.blade.php (checkbox marcado = campo presente). */
-    public static function formFields(array $cfg, int $strategyId, string $interval, array $symbols, int $months): array
+    public static function formFields(array $cfg, int $strategyId, string $interval, array $symbols, int $months,
+                                      ?array $strategyConfig = null): array
     {
         $ambiguous = match (strtoupper((string) ($cfg['regime_ambiguous_as'] ?? 'RANGING'))) {
             'TRENDING'  => 'tendencia',
@@ -64,6 +65,11 @@ class BacktestFromSearch
                 $f[$k] = (string) $cfg[$k];
             }
         }
+        // p130: los parámetros de la estrategia con los que corrió la búsqueda (como el cuadro «Parámetros de la estrategia»
+        // del formulario): el backtest coincide con la búsqueda aunque la estrategia se haya editado después
+        if ($strategyConfig !== null) {
+            $f['strategy_config_override'] = json_encode((object) $strategyConfig, JSON_UNESCAPED_UNICODE);
+        }
         foreach (['max_duration_profit', 'close_on_opposite', 'regime_filter', 'macro_trend_filter', 'volume_filter',
                   'btc_trend_filter'] as $cb) {
             if (! empty($cfg[$cb])) {
@@ -81,13 +87,13 @@ class BacktestFromSearch
      * @throws RuntimeException si el backtest o el guardado fallan
      */
     public function run(User $user, Strategy $strategy, array $cfg, string $interval, array $symbols, int $months, bool $save,
-                        ?array $origin = null): array
+                        ?array $origin = null, ?array $strategyConfig = null): array
     {
         $previousUser = Auth::user();
         $previousRequest = app('request');
         Auth::setUser($user);
         try {
-            $fields = self::formFields($cfg, (int) $strategy->id, $interval, $symbols, $months);
+            $fields = self::formFields($cfg, (int) $strategy->id, $interval, $symbols, $months, $strategyConfig);
             $body = $this->controller->executeAjax($this->bind(Request::create('/backtesting/execute-ajax', 'POST', $fields)))
                 ->getData(true);
             if (empty($body['success'])) {

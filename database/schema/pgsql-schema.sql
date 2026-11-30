@@ -647,6 +647,7 @@ CREATE TABLE public.param_search_runs (
     focus character varying(8) DEFAULT 'gain'::character varying NOT NULL,
     mode character varying(8) DEFAULT 'interval'::character varying NOT NULL,
     sltp character varying(8) DEFAULT 'fixed'::character varying NOT NULL,
+    strategy_config jsonb,
     CONSTRAINT param_search_runs_focus_chk CHECK (((focus)::text = ANY ((ARRAY['gain'::character varying, 'wr'::character varying, 'cons'::character varying])::text[]))),
     CONSTRAINT param_search_runs_mode_chk CHECK (((mode)::text = ANY ((ARRAY['interval'::character varying, 'symbol'::character varying])::text[]))),
     CONSTRAINT param_search_runs_months_check CHECK (((months >= 6) AND (months <= 36))),
