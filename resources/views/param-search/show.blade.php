@@ -287,7 +287,7 @@
             return `<tr>
               <td><input type="checkbox" class="sb-chk" data-id="${r.id}" ${on ? 'checked' : ''} ${pick ? '' : 'disabled'}></td>
               <td>${stars(m)}<span class="sb-sub">WR ${SB.num(m.win_rate, 0)}% · Sharpe ${SB.num(m.sharpe_ratio, 2)}</span></td>
-              <td>${SB.cfgTags(r.cfg)}<span class="sb-sub" style="margin-top:4px">${SB.LABEL[r.interval] || r.interval}</span>${dupNote(r)}</td>
+              <td>${SB.cfgTags(r.cfg)}${SB.metaTags(r)}<span class="sb-sub" style="margin-top:4px">${SB.LABEL[r.interval] || r.interval}</span>${dupNote(r)}</td>
               <td class="r"><b class="${SB.cls(m.total_return_pct)}">${SB.pct(m.total_return_pct)}</b></td>
               <td class="sb-qd">${coinsCell(r)}</td>
               <td class="r ${SB.pfCls(m.profit_factor)}">${SB.num(m.profit_factor)}</td>
@@ -300,7 +300,7 @@
             return `<div class="sb-rc">
               <div class="sb-rc-top"><label class="sb-switch"><input type="checkbox" class="sb-chk" data-id="${r.id}" ${on ? 'checked' : ''} ${pick ? '' : 'disabled'}>
                 ${stars(m)}</label>${finalCell(r)}</div>
-              ${SB.cfgTags(r.cfg)}<span class="sb-sub" style="margin-top:4px">${SB.LABEL[r.interval] || r.interval}</span>${dupNote(r)}
+              ${SB.cfgTags(r.cfg)}${SB.metaTags(r)}<span class="sb-sub" style="margin-top:4px">${SB.LABEL[r.interval] || r.interval}</span>${dupNote(r)}
               <div class="sb-qd" style="margin-top:8px;font-size:12px">${coinsCell(r)}</div>
               <div class="sb-rc-grid"><div><span>Retorno</span><b class="${SB.cls(m.total_return_pct)}">${SB.pct(m.total_return_pct)}</b></div>
                 <div><span>PF</span><b class="${SB.pfCls(m.profit_factor)}">${SB.num(m.profit_factor)}</b></div>
@@ -411,7 +411,7 @@
             return `<tr>
               <td><input type="checkbox" class="sb-chk" data-id="${r.id}" aria-label="Elegir configuración" ${on ? 'checked' : ''} ${pick ? '' : 'disabled'}></td>
               <td>${stars(m)}<span class="sb-sub">Sharpe ${SB.num(m.sharpe_ratio, 2)}</span></td>
-              <td>${SB.cfgTags(r.cfg)}<span class="sb-sub" style="margin-top:4px">${SB.LABEL[r.interval] || r.interval}</span>${dupNote(r)}</td>
+              <td>${SB.cfgTags(r.cfg)}${SB.metaTags(r)}<span class="sb-sub" style="margin-top:4px">${SB.LABEL[r.interval] || r.interval}</span>${dupNote(r)}</td>
               <td class="r">${SB.num(m.win_rate, 0)}%</td>
               <td class="r">${SB.num(m.consist_pct, 0)}%<span class="sb-sub">${Math.round(m.consist_pct * months / 100)}/${months} meses</span></td>
               <td class="r ${SB.pfCls(m.profit_factor)}">${SB.num(m.profit_factor)}</td>
@@ -428,7 +428,7 @@
             return `<div class="sb-rc">
               <div class="sb-rc-top"><label class="sb-switch"><input type="checkbox" class="sb-chk" data-id="${r.id}" ${on ? 'checked' : ''} ${pick ? '' : 'disabled'}>
                 ${stars(m)}</label>${createdBadge(r)}</div>
-              ${SB.cfgTags(r.cfg)}<span class="sb-sub" style="margin-top:4px">${SB.LABEL[r.interval] || r.interval}</span>
+              ${SB.cfgTags(r.cfg)}${SB.metaTags(r)}<span class="sb-sub" style="margin-top:4px">${SB.LABEL[r.interval] || r.interval}</span>
               <div class="sb-rc-grid"><div><span>Win rate</span><b>${SB.num(m.win_rate, 0)}%</b></div><div><span>Consistencia</span><b>${SB.num(m.consist_pct, 0)}%</b></div>
                 <div><span>Retorno ${months} m</span><b class="${SB.cls(m.total_return_pct)}">${SB.pct(m.total_return_pct)}</b></div>
                 <div><span>${g ? 'Elegir ' + g.choose : 'Primeros ' + first} m</span><b class="${SB.cls(r.is.ret)}">${SB.pct(r.is.ret)}</b></div>

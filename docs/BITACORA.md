@@ -10,9 +10,8 @@
 **Ciclo 6 cerrado (25-nov):** los 7 puntos del informe validados, instalados y verificados (p114–p122); además, a pedido
 del dueño, D-69 a D-72 (p120, p123–p125). Resumen: «Cierre del ciclo 6» abajo; punto por punto:
 `docs/VALIDACION_AUDITORIA_CICLO6.md`; reglas: `docs/DECISIONES_DUENO.md` (D-68 a D-72).
-0. **Búsqueda por etapas (aprobada 30-nov, por diseñar):** SL/TP en cuadrícula con zonas (no picos), luego gestión
-   (BE, trailing, cierre en el TP 100/70/50/30), luego filtros de a uno, luego validación; sin selectores de SL/TP ni de
-   cierre; campo «Cierre en el TP» en el backtest manual. Boceto antes de construir.
+0. **Búsqueda por etapas (D-75, p132):** correr una búsqueda nueva y revisar la primera: tiempo real (estimado ×2,5),
+   filas con etapa/zona y cierre en el TP; comparar con la anterior de la misma estrategia.
 0. **Tendencias largas (D-73):** cierre parcial del 50 % en el TP en 6 configs, en Paper y Real (p129). Vigilar en la
    Demo los primeros parciales reales (auditoría `tp1_partial_order` / `tp1_partial_filled`, libro de ejecuciones `ok`).
    Ojo: si se vuelve a guardar/activar el backtest de una de esas configs, sus parámetros (sin `tp1_close_pct`) la pisan y
@@ -78,6 +77,22 @@ del dueño, D-69 a D-72 (p120, p123–p125). Resumen: «Cierre del ciclo 6» aba
   el motor ya las copia). Regresión 88 + 41.
 - **Sin reinicio:** el motor en marcha sigue con el código anterior (mismo comportamiento: nadie envía el parámetro);
   la herramienta corre en un proceso aparte con el código nuevo.
+
+### Búsqueda por etapas (p132) — 30-nov · D-75
+- **Pedido del dueño:** el sorteo de 40 combinaciones al azar no lo convence; quiere empezar por un buen SL/TP y que
+  pruebe todas las opciones (incluido el cierre en el TP de D-73), sin elegir por defecto.
+- **Motor (`cli/staged_search.py`, puro; `param_search.run_mode`):** etapas 1 (SL/TP en cuadrícula, por zona), 2a
+  (BE × trailing), 2b (cierre en el TP 70/50/30 con trailing), 3a (filtros de a uno; régimen solo si la estrategia
+  limita regímenes), 3b (juntos los que mejoraron). Pasan 3 por etapa; ordenan con «elegir» según el enfoque (retorno;
+  % de ganadas con PF ≥ 1,2; % de meses positivos) y con un mínimo de 18 operaciones en «elegir». Por moneda: todas las
+  etapas con la moneda cargada una vez. Por temporalidad: cada etapa ordena con la suma de todas las monedas (una
+  carga por moneda y etapa). Filas = toda configuración probada que pasa la validación de siempre (accept), con
+  `meta` (etapa, zona «k de n vecinos ganan», filtro probado). Resultado v5 (`staged`). Consola: sin cambios.
+- **Laravel:** ventana sin «SL y TP a probar» (siempre `both`); resultados con «Cierre en el TP» y etiquetas de etapa,
+  zona y filtro; tope 420 min, job y Horizon 25.500 s, retry_after 25.800 s, «crear» colgado a las 9 h; estimación ×2,5.
+- **Pruebas:** `staged_search_test.py` (nueva: etapas, zonas, orden, de punta a punta por moneda y por temporalidad con
+  datos sintéticos) y `staged_search_laravel_test.php` (nueva): mutaciones 12/12. `search_three_segments_test` R1/R2 y
+  `levels_laravel_test` S1/S2 ajustadas a la estructura nueva. Regresión completa.
 
 ### «Cierre en el TP» en el backtest manual (p131) — 30-nov · D-73
 - **Formulario de backtest:** «Cierre en el TP» (100 % todo, como siempre · 70 · 50 · 30 %) y, con menos de 100, la

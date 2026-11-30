@@ -131,7 +131,7 @@ class ParamSearchController extends Controller
         ]);
         $data['mode'] ??= count($data['intervals'] ?? []) === 1 ? 'interval' : 'symbol';
         $data['focus'] ??= 'gain';
-        $data['sltp'] ??= 'fixed';   // D-45: sin elegir, como siempre
+        $data['sltp'] = 'both';   // p132: la búsqueda por etapas prueba fijos y automáticos (ya no se elige)
 
         return $data;
     }
@@ -193,6 +193,8 @@ class ParamSearchController extends Controller
                 'val'        => $row['val'] ?? null,
                 // v4 (D-38 1A): prueba final, el último 20 % que no eligió ni aceptó; solo se muestra
                 'test'       => $row['test'] ?? null,
+                // p132: etapa en que se probó, zona de SL/TP (vecinos que ganan) y filtro probado
+                'meta'       => $row['meta'] ?? null,
                 // symbols: lista para la columna "Monedas que ganan" (sobrevivientes + descartadas); las métricas son de las sobrevivientes
                 'summary'    => ['symbols' => array_values(array_unique(array_merge($this->service->symbolsFor($run, $row, $mode), $row['discarded'] ?? [])))]
                                 + $this->service->summarize($row, $this->service->symbolsFor($run, $row, $mode)),

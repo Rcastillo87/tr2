@@ -354,7 +354,8 @@ def segment_stats(trades, lo, hi, last=False):
     eq = np.cumsum([0.0] + pnl) + INITIAL
     peak = np.maximum.accumulate(eq)
     dd = float(((peak - eq) / peak).max() * 100) if len(eq) else 0.0
-    return dict(n=len(pnl), gp=float(gp), gl=float(gl), pnl=float(sum(pnl)), dd=float(dd), cross=cross)
+    return dict(n=len(pnl), gp=float(gp), gl=float(gl), pnl=float(sum(pnl)), dd=float(dd), cross=cross,
+                wins=sum(1 for p in pnl if p > 0))
 
 
 def evaluate(name, code, scfg, sym, iv, configs, start, split, end, tick=None):
@@ -518,7 +519,10 @@ def parts(v: tuple) -> tuple:
 
 def row_cfg(config: dict) -> dict:
     """Lo que se guarda de una configuración en los resultados: BASE_KEYS y, si es automática (D-45), sus claves."""
-    return {**{k: config[k] for k in BASE_KEYS}, **{k: config[k] for k in AUTO_KEYS if k in config}}
+    out = {**{k: config[k] for k in BASE_KEYS}, **{k: config[k] for k in AUTO_KEYS if k in config}}
+    if float(config.get('tp1_close_pct', 100) or 100) < 100:   # D-73 (p132): cierre en el TP de la búsqueda por etapas
+        out['tp1_close_pct'] = config['tp1_close_pct']
+    return out
 
 
 def symbol_mode_rows(per_cfg: dict, configs: dict, focus: str, symbols: list) -> tuple[list, dict]:
@@ -575,6 +579,42 @@ def interval_mode_rows(per_cfg: dict, configs: dict, focus: str, symbols: list) 
     return rows, near, need
 
 
+def sltp_id(cfg: dict) -> tuple:
+    """Identidad del SL/TP de una configuración (la zona de la etapa 1 sigue a sus descendientes)."""
+    return (cfg.get('sl_level_mode'), cfg['sl_pct'], cfg['tp_pct'], cfg.get('sl_atr_mult'), cfg.get('tp_r_mult'))
+
+
+def staged_plan(units: list, evaluate_stage, stats_fn, focus: str, regime: bool) -> dict:
+    """
+    Búsqueda por etapas (p132, cli/staged_search.py) sobre varias unidades a la vez. unidad = (intervalo, monedas):
+    por moneda, una por moneda; por temporalidad, una con todas las monedas (se ordena con la suma de todas).
+    evaluate_stage(etapa, {unidad: configs}) corre los backtests; stats_fn(unidad, configs) -> {clave: «elegir»}.
+    Devuelve las zonas de la etapa 1 por (unidad, SL/TP).
+    """
+    from cli import staged_search as ss
+    zone_by, bases, cands = {}, {}, {u: ss.stage1() for u in units}
+    evaluate_stage('1', cands)
+    for u in units:
+        st = stats_fn(u, cands[u])
+        z = ss.zones(cands[u], st, focus)
+        for c in cands[u]:
+            if ss.key(c) in z:
+                zone_by[(u, sltp_id(c))] = z[ss.key(c)]
+        bases[u] = ss.best(cands[u], st, focus, z)
+    cands = {u: ss.stage2a(bases[u]) for u in units}
+    evaluate_stage('2a', cands)
+    bases = {u: ss.best(cands[u], stats_fn(u, cands[u]), focus) for u in units}
+    cands = {u: ss.stage2b(bases[u]) for u in units}
+    evaluate_stage('2b', cands)
+    bases = {u: ss.best(bases[u] + cands[u], stats_fn(u, bases[u] + cands[u]), focus) for u in units}
+    cands = {u: ss.stage3a(bases[u], regime) for u in units}
+    evaluate_stage('3a', cands)
+    improved = {u: ss.improved_filters(bases[u], cands[u], stats_fn(u, bases[u] + cands[u]), focus) for u in units}
+    cands = {u: ss.stage3b(bases[u], improved[u]) for u in units}
+    evaluate_stage('3b', cands)
+    return zone_by
+
+
 def run_mode(run_id: int, max_minutes: float) -> int:
     import asyncpg
     low_priority()
@@ -620,38 +660,105 @@ def run_mode(run_id: int, max_minutes: float) -> int:
 
         deadline = t0 + max_minutes * 60
         use_regime = regime_useful(code)
-        configs = {iv: sample_configs(samples, int(row['seed']) + zlib.crc32(f'{name}|{iv}'.encode()) % 1000, focus,
-                                      regime=use_regime, sltp=sltp) for iv in intervals}
-        per_cfg: dict = {}          # (iv, i) -> {símbolo: (elegir, validar, completo, prueba final)}
-        rep.set(force=True, phase='busqueda', done=0, total=len(intervals) * len(search) * samples,
-                note='Probando combinaciones')
+        # p132: búsqueda por etapas (cli/staged_search.py). Elige solo con «elegir»; la validación no cambia.
+        from cli import staged_search as ss
+        mk = month_keys(start, end_n)
+        split_idx = sum(1 for k in mk if datetime.strptime(k, '%Y-%m') < naive_utc(split))
+        store: dict = {}            # (iv, clave) -> {símbolo: (elegir, validar, completo, prueba final)}
+        cfg_of: dict = {}           # (iv, clave) -> configuración
+        meta: dict = {}             # (iv, clave, símbolo o None) -> {etapa, filtro}
+        per_unit = 100              # pruebas aproximadas por moneda y temporalidad (para el progreso)
+        rep.set(force=True, phase='busqueda', done=0, total=len(intervals) * len(search) * per_unit,
+                note='Etapa 1: SL y TP')
 
         def tick(note):
             if time.time() > deadline:
                 raise TimeoutError(f"superó el tiempo máximo ({max_minutes:.0f} min)")
             rep.tick(note)
 
-        # Una moneda a la vez en memoria (velas de 1m de 24 meses ≈ 300 MB por moneda): sin importar cuántas se elijan
-        for sym in search:
-            rep.set(force=True, note=f"{sym}: cargando velas")
-            loop.run_until_complete(load_data([sym], intervals, start, end, log=lambda *_: None, close=False))
-            for iv in intervals:
-                out = evaluate_segments(name, code, scfg, sym, iv, configs[iv], start, [split, test_start], end_n, tick=tick)
-                if out is None:
-                    rep.set(done=rep.done + samples, note=f"{sym} · {iv}: sin datos")
-                    continue
-                for i, (choose, val, test), full in out:
-                    per_cfg.setdefault((iv, i), {})[sym] = (choose, val, full, test)
-            drop_data([sym])
+        def eval_unit(stage, iv, sym, cfgs):
+            todo, seen = [], set()
+            for c in cfgs:
+                k = ss.key(c)
+                meta.setdefault((iv, k, sym if mode == 'symbol' else None), dict(stage=stage, filtro=c.get('_filter')))
+                if k not in seen and sym not in store.get((iv, k), {}):
+                    seen.add(k)
+                    todo.append(c)
+            if not todo:
+                return
+            out = evaluate_segments(name, code, scfg, sym, iv, [ss.clean(c) for c in todo], start, [split, test_start],
+                                    end_n, tick=lambda n, st=stage: tick(f"Etapa {st} · {n}"))
+            for i, (choose, val, test), full in out or []:
+                k = ss.key(todo[i])
+                store.setdefault((iv, k), {})[sym] = (choose, val, full, test)
+                cfg_of[(iv, k)] = ss.clean(todo[i])
 
+        def stats_fn(unit, cfgs):
+            iv, syms = unit
+            out = {}
+            for c in cfgs:
+                d = store.get((iv, ss.key(c)), {})
+                ent = [d[s] for s in syms if s in d]
+                if ent and len(ent) == len(syms):
+                    out[ss.key(c)] = ss.choose_stats(ent, split_idx)
+            return out
+
+        zone_by: dict = {}
+        if mode == 'symbol':
+            # Por moneda: todas las etapas con la moneda cargada (una sola carga por moneda)
+            for sym in search:
+                rep.set(force=True, note=f"{sym}: cargando velas")
+                loop.run_until_complete(load_data([sym], intervals, start, end, log=lambda *_: None, close=False))
+                units = [(iv, (sym,)) for iv in intervals if DATA.get((sym, iv)) is not None]
+                zone_by.update(staged_plan(
+                    units, lambda st, cands: [eval_unit(st, u[0], sym, cs) for u, cs in cands.items()],
+                    stats_fn, focus, use_regime))
+                drop_data([sym])
+        else:
+            # Por temporalidad: cada etapa ordena con la suma de TODAS las monedas -> una pasada por moneda y etapa
+            units = [(iv, tuple(search)) for iv in intervals]
+
+            def eval_stage(st, cands):
+                for sym in search:
+                    rep.set(force=True, note=f"Etapa {st} · {sym}: cargando velas")
+                    loop.run_until_complete(load_data([sym], intervals, start, end, log=lambda *_: None, close=False))
+                    for u, cs in cands.items():
+                        if DATA.get((sym, u[0])) is not None:
+                            eval_unit(st, u[0], sym, cs)
+                    drop_data([sym])
+
+            zone_by = staged_plan(units, eval_stage, stats_fn, focus, use_regime)
+
+        configs: dict = {}
+        per_cfg: dict = {}
+        index: dict = {}
+        for (iv, k), by_sym in store.items():
+            configs.setdefault(iv, []).append(cfg_of[(iv, k)])
+            i = len(configs[iv]) - 1
+            index[(iv, k)] = i
+            per_cfg[(iv, i)] = by_sym
         need = None
         if mode == 'symbol':
             rows, near = symbol_mode_rows(per_cfg, configs, focus, search)
         else:
             rows, near, need = interval_mode_rows(per_cfg, configs, focus, search)
         rows.sort(key=lambda r: (-r['ret_total'], -r['consist']))   # Laravel reordena según el enfoque
+        key_of = {(iv, i): k for (iv, k), i in index.items()}
+        units_by_iv: dict = {}
+        for u, _sid in zone_by:
+            units_by_iv.setdefault(u[0], set()).add(u)
+        for r in rows + (near if isinstance(near, list) else [x for v in near.values() for x in v]):
+            iv, i = r['interval'], int(str(r['id']).rsplit('-', 1)[1])
+            k = key_of.get((iv, i))
+            sym = r.get('symbol') if mode == 'symbol' else None
+            m = dict(meta.get((iv, k, sym)) or {})
+            unit = (iv, (sym,)) if mode == 'symbol' else (iv, tuple(search))
+            z = zone_by.get((unit, sltp_id(configs[iv][i])))
+            if z:
+                m['zona'] = dict(vecinos=z['neighbors'], ganan=z['winning'])
+            r['meta'] = m
 
-        results = dict(version=4, strategy=name, focus=focus, sltp=sltp, mode=mode, need=need, months=month_keys(start, end),
+        results = dict(version=5, staged=True, strategy=name, focus=focus, sltp=sltp, mode=mode, need=need, months=month_keys(start, end),
                        period=dict(start=f"{start_n:%Y-%m-%d}", split=f"{split:%Y-%m-%d}", test=f"{test_start:%Y-%m-%d}",
                                    end=f"{end_n:%Y-%m-%d}"),
                        shares=dict(choose=CHOOSE_SHARE, accept=ACCEPT_SHARE),

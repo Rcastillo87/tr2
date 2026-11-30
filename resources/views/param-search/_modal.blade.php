@@ -12,12 +12,13 @@
             <div style="order:0">
                 <span class="sb-t">¿Qué buscas?</span>
                 <div class="sb-focus" id="sbFocus"></div>
-                <div class="sb-help">En los tres enfoques solo se aceptan configuraciones que ganan. El enfoque decide qué combinaciones se prueban y el orden de los resultados.</div>
+                <div class="sb-help">En los tres enfoques solo se aceptan configuraciones que ganan. El enfoque decide cómo se ordena en cada etapa y el orden de los resultados.</div>
             </div>
-            <div style="order:0" class="sb-sltp-box">
-                <span class="sb-t">SL y TP a probar</span>
-                <div class="sb-focus sb-sltp" id="sbSltp"></div>
-                <div class="sb-help" id="sbSltpHelp"></div>
+            {{-- p132: sin selector de SL/TP: la búsqueda por etapas prueba todo (fijos y automáticos, cierre en el TP) --}}
+            <div style="order:0">
+                <span class="sb-t">Qué se prueba</span>
+                <div class="sb-help">Por etapas: primero SL y TP (fijos y automáticos, eligiendo zonas que ganan y no picos sueltos),
+                    después break-even, trailing y cierre en el TP (100/70/50/30 %), y al final los filtros de a uno.</div>
             </div>
             <div style="order:0">
                 <span class="sb-t">¿Cómo quieres buscar?</span>
@@ -64,7 +65,7 @@
                'Además exige profit factor ≥ 1,2, para que ganar seguido no signifique perder plata.'],
         cons: ['Ordena por % de meses en positivo.', 'Prueba filtros de régimen, macro y volumen.', 'Se ordena por meses en positivo; empates, por retorno.'],
     };
-    let opt = null, target = null, mode = 'interval', iv = null, coins = new Set(), focus = 'gain', sltp = 'fixed';
+    let opt = null, target = null, mode = 'interval', iv = null, coins = new Set(), focus = 'gain', sltp = 'both';
     // D-45 (p93): qué SL/TP se prueban. 'fixed' = como siempre (default)
     const SLTP = {
         fixed: ['SL y TP en %: 1 % / 2 %, 1,5 % / 3 %…', 'Prueba solo SL y TP fijos, exactamente como hasta ahora.'],
@@ -88,10 +89,6 @@
             class="${k === focus ? 'on' : ''}" aria-pressed="${k === focus}"><b>${SB.esc(label)}</b><small>${SB.esc(FOCUS[k][0])}</small>
             <small class="sb-sub">${SB.esc(FOCUS[k][1])}</small></button>`).join('');
         document.querySelectorAll('#sbFocus button').forEach(b => b.onclick = () => { focus = b.dataset.focus; render(); });
-        $('sbSltp').innerHTML = Object.entries(opt.sltps || {}).map(([k, label]) => `<button type="button" data-sltp="${k}"
-            class="${k === sltp ? 'on' : ''}" aria-pressed="${k === sltp}"><b>${SB.esc(label)}</b><small>${SB.esc((SLTP[k] || [''])[0])}</small></button>`).join('');
-        document.querySelectorAll('#sbSltp button').forEach(b => b.onclick = () => { sltp = b.dataset.sltp; render(); });
-        $('sbSltpHelp').textContent = (SLTP[sltp] || ['', ''])[1];
         $('sbRule').innerHTML = `Una configuración se acepta solo si <b>gana en los primeros 16 meses</b> (donde se elige) <b>y también en los
             últimos 8</b> (que nunca se usan para elegir), con <b>${opt.limits.min_trades ?? 30} o más operaciones</b>`
             + (mode === 'interval' ? ', en al menos <b>¾ de las monedas</b> elegidas (las métricas son de todas).' : ', en cada moneda por separado.')
@@ -151,7 +148,7 @@
         coins = new Set(b.dataset.all === '1' ? available() : []); render(); });
 
     async function open(t, optionsId) {
-        target = t; opt = null; mode = 'interval'; iv = '240'; coins = new Set(); focus = 'gain'; sltp = 'fixed';
+        target = t; opt = null; mode = 'interval'; iv = '240'; coins = new Set(); focus = 'gain'; sltp = 'both';
         $('sbTitle').textContent = t.all ? '🔍 Buscar en todas las estrategias' : '🔍 Buscar configuración';
         $('sbSub').textContent = 'Cargando opciones…';
         $('sbStart').textContent = t.all ? `Buscar en las ${t.all} estrategias` : 'Iniciar búsqueda';

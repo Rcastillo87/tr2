@@ -85,11 +85,12 @@ $svc = $read('app/Services/ParamSearchService.php');
 $pc = $read('app/Http/Controllers/ParamSearchController.php');
 $modal = $read('resources/views/param-search/_modal.blade.php');
 $help = $read('resources/views/param-search/_helpers.blade.php');
-$check('S1: búsqueda: opción sltp (fijos por defecto) validada y guardada en la búsqueda',
-    str_contains($svc, "'sltp'               => \$sltp") && str_contains($svc, "string \$sltp = 'fixed'")
-    && str_contains($pc, "\$data['sltp'] ??= 'fixed'") && str_contains($pc, 'ParamSearchService::SLTPS'));
-$check('S2: ventana de búsqueda: bloque «SL y TP a probar» que envía la opción; resultados con etiquetas del automático',
-    str_contains($modal, 'id="sbSltp"') && str_contains($modal, '{ mode, focus, sltp, intervals') && str_contains($help, "'SL ATR ×'"));
+// p132: la búsqueda por etapas prueba fijos y automáticos siempre: la opción queda en «both» y la ventana ya no la pide
+$check('S1: búsqueda: sltp guardada en la búsqueda y siempre «both» (por etapas, p132)',
+    str_contains($svc, "'sltp'               => \$sltp") && str_contains($pc, "\$data['sltp'] = 'both'")
+    && str_contains($pc, 'ParamSearchService::SLTPS'));
+$check('S2: ventana de búsqueda sin selector de SL/TP que sigue enviando sltp; resultados con etiquetas del automático',
+    ! str_contains($modal, 'id="sbSltp"') && str_contains($modal, '{ mode, focus, sltp, intervals') && str_contains($help, "'SL ATR ×'"));
 $mig = $read('database/sql-migrations/2026_11_23_01_param_search_sltp.up.sql');
 $check('M1: migración: columna sltp con default fixed (las búsquedas anteriores quedan «fijos»)',
     str_contains($mig, "sltp varchar(8) NOT NULL DEFAULT 'fixed'") && str_contains($mig, "CHECK (sltp IN ('fixed', 'auto', 'both'))"));

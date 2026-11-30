@@ -79,7 +79,7 @@ return [
             'driver' => 'redis',
             'connection' => env('REDIS_QUEUE_CONNECTION', 'default'),
             'queue' => 'research',
-            'retry_after' => 11400,
+            'retry_after' => 25800,   // p132: búsqueda por etapas de hasta 420 min
             'block_for' => null,
             'after_commit' => true,
         ],

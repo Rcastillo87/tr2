@@ -101,8 +101,8 @@ except (TypeError, ValueError) as e:
 # 5. El modo --run-id usa los tres tramos y lo deja escrito en el resultado
 src = open(os.path.join(os.getcwd(), 'cli', 'param_search.py'), encoding='utf-8').read()
 check('R1 --run-id: corta en elegir | validar | prueba final', 'split, test_start = segment_cuts(start, end)' in src
-      and 'evaluate_segments(name, code, scfg, sym, iv, configs[iv], start, [split, test_start], end_n, tick=tick)' in src)
-check('R2 resultado v4 con el corte de la prueba final y cuántas ganan en ella', 'version=4' in src
+      and '[split, test_start],\n                                    end_n, tick=' in src)   # p132: por etapas, mismos cortes
+check('R2 resultado (v5, por etapas) con el corte de la prueba final y cuántas ganan en ella', 'version=5' in src
       and "test=f\"{test_start:%Y-%m-%d}\"" in src and 'test_ok=' in src)
 
 print('\nRESULTADO:', 'TODO OK' if fails == 0 else f'{fails} FALLO(S)')

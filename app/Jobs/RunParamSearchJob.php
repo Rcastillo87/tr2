@@ -21,7 +21,7 @@ class RunParamSearchJob implements ShouldQueue
     use Queueable;
 
     public int $tries = 1;
-    public int $timeout = 11100;  // 185 min > tope de la búsqueda (180) y < retry_after (11400) de redis-research
+    public int $timeout = 25500;  // 425 min > tope de la búsqueda (420, p132) y < retry_after (25800) de redis-research
 
     private const LABELS = ['15' => '15m', '60' => '1h', '120' => '2h', '240' => '4h', 'D' => '1D'];
 

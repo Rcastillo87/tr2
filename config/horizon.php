@@ -221,7 +221,7 @@ return [
             'maxJobs' => 0,
             'memory' => 512,
             'tries' => 1,
-            'timeout' => 11100,
+            'timeout' => 25500,   // p132: = RunParamSearchJob::$timeout
             'nice' => 10,
         ],
     ],

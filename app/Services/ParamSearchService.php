@@ -33,14 +33,14 @@ class ParamSearchService
     public const MAX_SYMBOLS_SYMBOL_MODE = 5;
     public const KEEP_PER_STRATEGY = 10;
     /** Tope técnico (no visible): una búsqueda nunca queda colgada. Job y cola tienen márgenes mayores. */
-    public const MAX_MINUTES = 180;
+    public const MAX_MINUTES = 420;   // p132: por etapas (~100 pruebas por moneda y temporalidad en vez de 40)
     public const QUEUE_CONNECTION = 'redis-research';
     public const QUEUE = 'research';
     /** «Crear en historial» en curso más viejo que esto = interrumpido (espera en cola tras una búsqueda de hasta
      *  MAX_MINUTES + timeout del job de 3900 s, con margen). RQ-01.2 */
-    public const CREATE_STALE_AFTER_S = 5 * 3600;
+    public const CREATE_STALE_AFTER_S = 9 * 3600;
     /** Minutos medidos/estimados por intervalo (4 monedas + validación). 4h medido: ~3 min. */
-    public const MINUTES_PER_INTERVAL = ['15' => 8, '60' => 5, '120' => 3, '240' => 3, 'D' => 1];   // 2h y 4h medidos
+    public const MINUTES_PER_INTERVAL = ['15' => 20, '60' => 13, '120' => 8, '240' => 8, 'D' => 3];   // p132: ×2,5 por etapas
 
     /** Monedas de Bybit activas en el collector para TODOS los intervalos pedidos. */
     public function availableSymbols(array $intervals): array

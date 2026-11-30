@@ -23,6 +23,7 @@ window.SB = window.SB || (function () {
         if (c.trailing_mode === 'fixed') t.push(['Trailing fijo ' + c.trailing_distance_pct + '% · act. ' + c.trailing_activation_buffer_pct + '%']);
         else if (c.trailing_mode === 'atr') t.push(['Trailing ATR ×' + c.trailing_atr_mult + ' · act. ' + c.trailing_activation_buffer_pct + '%']);
         else t.push(['Sin trailing']);
+        if (Number(c.tp1_close_pct) > 0 && Number(c.tp1_close_pct) < 100) t.push(['Cierre en el TP ' + c.tp1_close_pct + '%', 2]);   // D-73
         if (c.regime_filter) t.push(['Régimen', 1]);
         if (c.macro_trend_filter) t.push(['Macro H4', 1]);
         if (c.btc_trend_filter) t.push(['Tendencia BTC', 1]);
@@ -30,6 +31,15 @@ window.SB = window.SB || (function () {
         if (c.close_on_opposite) t.push(['Señal opuesta', 1]);
         t.push([Number(c.max_duration) > 0 ? 'Máx ' + c.max_duration + ' velas' : 'Sin límite de duración']);
         return '<div class="sb-cfg">' + t.map(([s, y]) => '<span class="sb-tag' + (y === 2 ? ' b' : (y ? ' y' : '')) + '">' + esc(s) + '</span>').join('') + '</div>';
+    }
+    // p132: etapa de la búsqueda, zona de SL/TP (vecinos que ganan) y filtro que se probó
+    function metaTags(r) {
+        const m = r && r.meta; if (!m) return '';
+        const t = [];
+        if (m.zona) t.push('Zona SL/TP: ' + m.zona.ganan + ' de ' + m.zona.vecinos + ' vecinos ganan');
+        if (m.filtro) t.push('Filtro probado: ' + String(m.filtro).replaceAll('_filter', '').replaceAll('+', ' + '));
+        if (m.stage) t.push('Etapa ' + m.stage);
+        return t.length ? '<div class="sb-cfg">' + t.map(s => '<span class="sb-tag b">' + esc(s) + '</span>').join('') + '</div>' : '';
     }
     function ago(iso) {
         if (!iso) return '';
@@ -45,6 +55,6 @@ window.SB = window.SB || (function () {
         return body;
     }
     const SWAL = { background: '#1f2937', color: '#f3f4f6', confirmButtonColor: '#8B5CF6', cancelButtonColor: '#374151' };
-    return { LABEL, esc, starColor, stars, num, pct, cls, pfCls, cfgTags, ago, api, SWAL };
+    return { LABEL, esc, starColor, stars, num, pct, cls, pfCls, cfgTags, metaTags, ago, api, SWAL };
 })();
 </script>
