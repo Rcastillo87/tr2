@@ -154,6 +154,8 @@ class BacktestingController extends Controller
             $payloads[$sym] += \App\Services\BacktestPayload::volatility($request->all());
             // D-45: SL y TP automáticos (solo si alguno no es «fijo»; si no, el payload queda como siempre)
             $payloads[$sym] += \App\Services\BacktestPayload::levels($request->all());
+            // D-73 (p131): cierre parcial en el TP (solo si no es 100 %; si no, el payload queda como siempre)
+            $payloads[$sym] += \App\Services\BacktestPayload::partialTp($request->all());
             // Los valores de la UI SIEMPRE sobrescriben el JSON
             $payloads[$sym]['macro_trend_filter'] = $request->has('macro_trend_filter');
             $payloads[$sym]['volume_filter'] = $request->has('volume_filter');

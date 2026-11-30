@@ -276,6 +276,20 @@
                             <label class="bt-label" for="tp_pct" id="tp_pct_label">Take Profit %</label>
                             <input type="number" step="0.1" id="tp_pct" name="tp_pct" value="{{ old('tp_pct', $backtestToLoad->config_params['tp_pct'] ?? '3.0') }}" class="bt-input num">
                         </div>
+                        {{-- D-73 (p131): cierre parcial en el TP (100 % = todo, como siempre) --}}
+                        @php $tp1Sel = (int) round((float) old('tp1_close_pct', $backtestToLoad->config_params['tp1_close_pct'] ?? 100)); @endphp
+                        <div>
+                            <label class="bt-label" for="tp1_close_pct">Cierre en el TP</label>
+                            <select id="tp1_close_pct" name="tp1_close_pct" class="bt-input" onchange="togglePartialTp()">
+                                @foreach(\App\Services\BacktestPayload::TP1_CLOSE_OPTIONS as $opt)
+                                    <option value="{{ $opt }}" {{ $tp1Sel === $opt ? 'selected' : '' }}>{{ $opt === 100 ? '100 % todo (como siempre)' : $opt . ' % (el resto sigue)' }}</option>
+                                @endforeach
+                            </select>
+                            <label class="text-[11px]" id="trailing_after_tp1_wrap" style="display:none;margin-top:4px;color:var(--color-text-secondary);">
+                                <input type="checkbox" name="trailing_after_tp1" value="1" class="bt-check" {{ old('trailing_after_tp1', !empty($backtestToLoad->config_params['trailing_after_tp1'])) ? 'checked' : '' }}>
+                                Trailing solo para el resto, después del cierre
+                            </label>
+                        </div>
                     </div>
                 </div>
                 <div class="bt-level-warn" id="level_warn" role="note">Con SL automático y TP fijo, el SL puede salir más grande que el TP (por ejemplo SL 4 % y TP 3 %): en esas operaciones arriesgas más de lo que puedes ganar. Se permite, pero revisa el resultado.</div>
@@ -589,6 +603,12 @@ function toggleLevelInputs() {
 }
 document.addEventListener('DOMContentLoaded', toggleLevelInputs);
 
+function togglePartialTp() {
+    const sel = document.getElementById('tp1_close_pct');
+    const wrap = document.getElementById('trailing_after_tp1_wrap');
+    if (sel && wrap) wrap.style.display = Number(sel.value) < 100 ? '' : 'none';
+}
+document.addEventListener('DOMContentLoaded', togglePartialTp);
 function toggleDailyHint() {
     const el = document.getElementById('daily_session_hint');
     const iv = document.querySelector('select[name=interval]');

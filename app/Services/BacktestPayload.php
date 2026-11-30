@@ -67,6 +67,30 @@ final class BacktestPayload
         return $out;
     }
 
+    /** D-73: porcentajes de cierre en el TP que ofrece el formulario (100 = todo, como siempre). */
+    public const TP1_CLOSE_OPTIONS = [100, 70, 50, 30];
+
+    /**
+     * D-73 (p131): cierre parcial en el TP. Con 100 % (o sin el campo) devuelve [] y el payload queda idéntico al de
+     * siempre (mismo hash de backtest). Si no, el % y, si se marcó, «trailing solo para el resto» (trailing_after_tp1).
+     *
+     * @param array<string, mixed> $input  $request->all() o los campos de un backtest creado desde la búsqueda
+     * @return array<string, mixed>
+     */
+    public static function partialTp(array $input): array
+    {
+        $pct = is_numeric($input['tp1_close_pct'] ?? null) ? (float) $input['tp1_close_pct'] : 100.0;
+        if ($pct >= 100) {
+            return [];
+        }
+        $out = ['tp1_close_pct' => $pct];   // fuera de rango (≤ 0): lo rechaza validate con su mensaje
+        if (! empty($input['trailing_after_tp1'])) {
+            $out['trailing_after_tp1'] = true;
+        }
+
+        return $out;
+    }
+
     /**
      * F-03: primer error de un payload de /v1/backtest/run según backtesting/request_rules.json (las mismas reglas
      * que valida Python en BacktestRequest), o null si es válido. Solo se validan los campos presentes.

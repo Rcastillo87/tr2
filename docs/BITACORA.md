@@ -79,6 +79,16 @@ del dueño, D-69 a D-72 (p120, p123–p125). Resumen: «Cierre del ciclo 6» aba
 - **Sin reinicio:** el motor en marcha sigue con el código anterior (mismo comportamiento: nadie envía el parámetro);
   la herramienta corre en un proceso aparte con el código nuevo.
 
+### «Cierre en el TP» en el backtest manual (p131) — 30-nov · D-73
+- **Formulario de backtest:** «Cierre en el TP» (100 % todo, como siempre · 70 · 50 · 30 %) y, con menos de 100, la
+  casilla «Trailing solo para el resto, después del cierre». Carga lo guardado del backtest. Con 100 % el payload es el
+  de siempre (mismo hash); con menos lleva `tp1_close_pct` (y `trailing_after_tp1`), que llegan a la config al guardar y
+  activar: Paper y Real ya lo aplican (p129). Así guardar el backtest ya no borra el cierre parcial si se elige.
+- **Desde la búsqueda:** el backtest creado lleva el % de la configuración encontrada (para la búsqueda por etapas).
+- **Ojo con las 6 configs de D-73:** sus backtests guardados se hicieron al 100 %: al cargarlos el campo dice 100 %;
+  para volver a guardarlos sin perder el 50 % hay que elegir 50 % (y la casilla en BNB #77, PEPE #88, BTC #89).
+- **Pruebas:** `backtest_partial_tp_form_test.php` (nueva): mutaciones 6/6. Regresión completa.
+
 ### Búsqueda: «Resultado» por moneda, parámetros de la búsqueda y diario (p130) — 30-nov · D-74
 - **Pedido del dueño:** la columna «Resultado» del historial no cuadraba con lo que se ve al abrir la búsqueda, y la
   quiere por moneda («2 de BTC, 3 de DOGE»); la búsqueda y el backtest creado desde ella no coincidían; en diario no

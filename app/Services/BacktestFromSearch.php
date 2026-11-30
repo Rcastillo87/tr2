@@ -70,6 +70,13 @@ class BacktestFromSearch
         if ($strategyConfig !== null) {
             $f['strategy_config_override'] = json_encode((object) $strategyConfig, JSON_UNESCAPED_UNICODE);
         }
+        // D-73 (p131): cierre parcial en el TP de la configuración encontrada (las anteriores no lo traen: 100 %)
+        if (isset($cfg['tp1_close_pct'])) {
+            $f['tp1_close_pct'] = (string) $cfg['tp1_close_pct'];
+        }
+        if (! empty($cfg['trailing_after_tp1'])) {
+            $f['trailing_after_tp1'] = 'on';
+        }
         foreach (['max_duration_profit', 'close_on_opposite', 'regime_filter', 'macro_trend_filter', 'volume_filter',
                   'btc_trend_filter'] as $cb) {
             if (! empty($cfg[$cb])) {
