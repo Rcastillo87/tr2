@@ -138,9 +138,14 @@ class StrategyController extends Controller
     public function toggle(Strategy $strategy)
     {
         Gate::authorize('manageUsers');
+        // Pausar = no entra en «Buscar en todas», ni en Backtesting, ni en su búsqueda individual. Con configs activas en
+        // Paper no se pausa (dueño, 02-dic): primero se desactivan esas configs.
+        if ($strategy->active && $strategy->hasActivePaper()) {
+            return back()->with('error', "No se puede pausar «{$strategy->name}»: tiene configuraciones activas en Paper. Desactívalas primero.");
+        }
         $strategy->active = !$strategy->active;
         $strategy->save();
-        return back()->with('status', "Estrategia {$strategy->name} " . ($strategy->active ? 'activada' : 'desactivada'));
+        return back()->with('status', "Estrategia {$strategy->name} " . ($strategy->active ? 'activada' : 'pausada: no entra en las búsquedas ni en Backtesting'));
     }
 
     public function destroy(Strategy $strategy, \App\Services\StrategyConfigSync $sync)

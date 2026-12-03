@@ -102,9 +102,21 @@
                         @include('param-search._chip', ['sbRun' => $latestRuns[$s->id] ?? null])
                     </td>
                     <td class="text-center">
-                        <span class="px-2 py-1 rounded-full text-[10px] font-medium" style="background:{{ $s->active ? '#16331F' : '#33221B' }}; color:{{ $s->active ? 'var(--color-profit)' : '#F59E0B' }};">
-                            {{ $s->active ? 'Activa' : 'Inactiva' }}
-                        </span>
+                        @if($s->active && count($papers) > 0)
+                            <span class="px-2 py-1 rounded-full text-[10px] font-medium" style="background:#16331F; color:var(--color-profit);"
+                                  title="Tiene configuraciones activas en Paper: no se puede pausar">Activa 🔒</span>
+                        @else
+                            <form method="POST" action="{{ route('strategies.toggle', $s->id) }}" class="inline"
+                                  onsubmit="return confirm(@js($s->active
+                                      ? "¿Pausar {$s->name}?\n- No entra en «Buscar en todas»\n- No aparece en Backtesting\n- No se puede buscar sola"
+                                      : "¿Activar {$s->name}? Vuelve a entrar en las búsquedas y en Backtesting."));">
+                                @csrf
+                                @method('PATCH')
+                                <button type="submit" class="px-2 py-1 rounded-full text-[10px] font-medium hover:brightness-110"
+                                        style="background:{{ $s->active ? '#16331F' : '#33221B' }}; color:{{ $s->active ? 'var(--color-profit)' : '#F59E0B' }};"
+                                        title="{{ $s->active ? 'Clic para pausar' : 'Clic para activar' }}">{{ $s->active ? 'Activa ⏸' : 'Pausada ▶' }}</button>
+                            </form>
+                        @endif
                     </td>
                     <td class="text-center">
                         <span class="px-2 py-1 rounded-full text-[11px] font-mono" style="background:var(--color-surface-raised); color:var(--color-text-primary);">
@@ -124,7 +136,7 @@
                         <div class="flex items-center justify-end gap-2">
                             @php $sbBusy = in_array(($latestRuns[$s->id] ?? null)?->status, ['queued', 'running'], true); @endphp
                             <button type="button" onclick="sbOpen({{ $s->id }}, @js($s->name))" data-sb-btn="{{ $s->id }}" class="btn-action btn-search px-3 py-1.5 rounded-md text-[11px] font-medium text-white whitespace-nowrap"
-                                    @if($sbBusy) disabled title="Esta estrategia ya tiene una búsqueda en cola o en curso" @endif>🔍 Buscar</button>
+                                    @if(! $s->active) disabled data-sb-paused title="Estrategia pausada" @elseif($sbBusy) disabled title="Esta estrategia ya tiene una búsqueda en cola o en curso" @endif>🔍 Buscar</button>
                             <a href="{{ route('backtesting.run', ['strategy_id' => $s->id]) }}" class="btn-action px-3 py-1.5 rounded-md text-[11px] font-medium text-white whitespace-nowrap" style="background:#3b82f6;">+ Nuevo Backtest</a>
                             <a href="{{ route('backtesting.history', $s->id) }}" class="btn-action px-3 py-1.5 rounded-md text-[11px] font-medium whitespace-nowrap" style="background:#374151; color:#e5e7eb;">Historial</a>
                             <a href="{{ route('strategies.edit', $s->id) }}" class="btn-action px-3 py-1.5 rounded-md text-[11px] font-medium text-white whitespace-nowrap" style="background:#10b981;">Editar</a>

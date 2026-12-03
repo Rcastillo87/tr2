@@ -1,0 +1,12 @@
+{
+  "bb_period": 40,
+  "bb_std": 2.0,
+  "bbdelta_pct": 0.7,
+  "closedelta_pct": 1.75,
+  "tail_ratio": 0.25,
+  "volume_period": 30,
+  "volume_max_mult": 20,
+  "trend_filter": true,
+  "trend_tf_minutes": 30,
+  "allow_short": false
+}

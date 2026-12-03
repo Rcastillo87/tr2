@@ -1,0 +1,11 @@
+{
+  "tenkan_period": 20,
+  "kijun_period": 60,
+  "senkou_b_period": 120,
+  "displacement": 30,
+  "rsi_period": 14,
+  "rsi_max": 70,
+  "entry_mode": "state",
+  "allow_short": false,
+  "exit_on_opposite": true
+}

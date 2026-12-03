@@ -10,6 +10,8 @@
 **Ciclo 6 cerrado (25-nov):** los 7 puntos del informe validados, instalados y verificados (p114–p122); además, a pedido
 del dueño, D-69 a D-72 (p120, p123–p125). Resumen: «Cierre del ciclo 6» abajo; punto por punto:
 `docs/VALIDACION_AUDITORIA_CICLO6.md`; reglas: `docs/DECISIONES_DUENO.md` (D-68 a D-72).
+0. **Estrategias nuevas (D-77, p134):** cargar BinHV45 y Ichimoku desde `docs/estrategias/` (Nueva Estrategia), correr
+   su búsqueda por etapas y la prueba de las dos mitades; a Paper solo si pasan. Pausar BNF si el dueño lo confirma.
 0. **Vigilar en vivo (D-73/D-76):** primer cierre parcial en Bybit Demo (las 6 configs al 50 %; DOGE #59 y ETH #68
    inactivas) y las señales que Real salte por vencidas (`señal vencida` en engine.log): si son muchas, revisar.
 0. **Búsqueda por etapas (D-75, p132):** correr una búsqueda nueva y revisar la primera: tiempo real (estimado ×2,5),
@@ -79,6 +81,50 @@ del dueño, D-69 a D-72 (p120, p123–p125). Resumen: «Cierre del ciclo 6» aba
   el motor ya las copia). Regresión 88 + 41.
 - **Sin reinicio:** el motor en marcha sigue con el código anterior (mismo comportamiento: nadie envía el parámetro);
   la herramienta corre en un proceso aparte con el código nuevo.
+
+### Estrategias de Freqtrade a TR2 (BinHV45, Ichimoku) y pausar estrategias (p134) — 02-dic · D-77
+- **Pedido del dueño:** respaldar Freqtrade (configs y estrategias) y ver qué migrar; «la Nostalgia (NFI) no se podía
+  migrar». Respaldo en `/root/respaldos/` (solo lectura del proyecto; Docker de Freqtrade intacto): completo
+  `freqtrade_20261202_2251.zip` (322 MB) y liviano `freqtrade_codigo_20261202_2254.zip` (1 MB, claves borradas; bajado
+  a Windows por `scp`).
+- **Revisión (código + notas del dueño en Freqtrade):** NFI X6 no se puede migrar (≈70 000 líneas, 5 m con 4
+  temporalidades + 5 de BTC, recompras DCA, stop −50 %; TR2 es una entrada con SL/TP). **wtc: defecto grave, mira el
+  futuro** (`MinMaxScaler.fit_transform` sobre todo el historial). Ichis: stop 1 % en 1 h; GodStra/Zeus/DevilStra/Freqai
+  sobreajustadas o sin pruebas; 5 m (TrendFollowing, KAMACCIRSI, Schism, FReinforced) no existe en TR2; EmaCross,
+  Donchian, MeanReversion, VwapReversion ya están en TR2. **FSupertrend:** la de TR2 se queda (5 configs, +17 a +72 % en
+  24 meses, stop 1,5–3 %); la de Freqtrade (+281 %) gana por un ROI que baja con el tiempo, arriesga −26,5 % por
+  operación y sin SOL/SUI da +1,5 % (frágil). Idea anotada: «TP que baja con el tiempo» (no existe en TR2).
+- **Migradas (código en `docs/estrategias/`, se cargan en Estrategias → Nueva Estrategia):**
+  - `binhv45.py`: vela de pánico que perfora la Bollinger inferior (40, 2σ), solo largos, en 15 m. Filtro de caída en
+    30 m con velas de 30 m YA cerradas (la de 15 m que cierra a la vez que una de 30 m la usa; si no, la anterior). El
+    filtro bajista de 1 h (EMA 200) no cabe en las 500 velas de Paper → «Tendencia macro H4» de TR2 (opción a del dueño).
+    ROI escalonado → TP + cierre parcial + duración máxima (lo elige la búsqueda). Sin cooldown/StoplossGuard.
+  - `ichimoku.py`: IchimokuStrategy (20/60/120/30, nube desplazada como `technical`, sin chikou), solo largos, salida por
+    señal (-1 con `exit_on_opposite`); `entry_mode` 'state' (como Freqtrade) o 'cross'. En Freqtrade perdía por sus
+    salidas (stop 4 %, ROI a 0 en 2 h); las salidas las elige la búsqueda.
+- **Paridad con Freqtrade (local, TA-Lib 0.8.3 + technical 1.5.3, 5 series cada una):** mismas señales vela a vela
+  (BinHV45 12–18 entradas por serie, Ichimoku 472–906 entradas y todas las salidas). Encontró un defecto propio antes de
+  instalar: con pandas 3 las fechas llegan en µs y el filtro de 30 m quedaba apagado; ahora se calcula en segundos.
+- **Pausar estrategias (dueño: «solo se puede bloquear si no tiene alguna en Paper»):** la etiqueta de estado de la
+  lista es el interruptor (⏸ / ▶, con confirmación). Con configs ACTIVAS en Paper muestra 🔒 y el servidor lo rechaza
+  (`hasActivePaper`); activar siempre se puede. Pausada: fuera de «Buscar en todas» y de Backtesting (ya era así) y
+  ahora tampoco se puede buscar sola (defecto: la búsqueda individual no lo revisaba). Paper/Real no cambian (cada config
+  guarda su código).
+- **Ranking (lectura 02-dic):** VWAP Tendencia es la que gana en Paper (43 ops, 51 %, +1.843 USDT); Cruce de Medias
+  6 ops 0 ganadas −547 (muestra chica: revisar al llegar a 15); **BNF: 0 configs en Paper tras 10 búsquedas → candidata a
+  pausar**; Triángulo, la siguiente a vigilar.
+- **Pruebas:** `binhv45_ichimoku_test.py` (nueva: señales esperadas, filtro de 30 m sin la vela abierta, referencia
+  escrita como Freqtrade, prefijo = serie completa, Paper 500 velas ≥ 99 %, fechas µs/ns/UTC, solo largos, parámetros
+  inválidos; mutaciones 10/10, la de fechas con pandas 3) y `strategy_pause_test.php` (nueva; mutaciones 8/8). Además,
+  de punta a punta con el motor y la prueba de «mira el futuro» del guardado sobre velas sintéticas en `tr2test`
+  (`tools/analysis/strategy_preview.py`, nueva: dice antes de pegar el código si el guardado la aceptará). Regresión
+  93 Python + 45 PHP.
+- **Real vs Paper vs Backtest (conclusión de la lectura del 30-nov, pendiente de anotar):** Paper reproduce el backtest
+  (9/9 entradas); Real solo se apartó por ejecución (límite de 3 abiertas ya apagado; entrada tardía, corregida en D-76).
+  Las diferencias chicas vienen de niveles calculados sobre el precio real de cada uno, detección de salidas, redondeo
+  del lote y comisiones reales. Muestra chica: repetir la lectura cada 1–2 semanas.
+- **Siguiente:** cargar las dos estrategias en la pantalla, búsqueda por etapas de cada una y prueba de las dos mitades;
+  solo si pasan, a Paper. Luego, si sirven: MomentumBreakout 4h; «TP que baja con el tiempo».
 
 ### Sesión del 30-nov — resumen (después del ciclo 6)
 | Parche | SHA | Qué cambió | Decisión |

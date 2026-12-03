@@ -17,7 +17,7 @@
             label.textContent = s.status === 'done' ? `Búsqueda ${chip.dataset.sbIvs} terminada · ${n} rentable(s) · ver resultados`
                 : `Búsqueda ${chip.dataset.sbIvs} ${s.status === 'cancelled' ? 'cancelada' : 'falló'}`;
             const btn = document.querySelector(`.btn-search[data-sb-btn="${chip.dataset.sbStrategy}"]`);
-            if (btn) { btn.disabled = false; btn.removeAttribute('title'); }
+            if (btn && !btn.hasAttribute('data-sb-paused')) { btn.disabled = false; btn.removeAttribute('title'); }   // pausada: sigue apagado
         }
         setTimeout(tick, 3000);
     });

@@ -71,6 +71,9 @@ class ParamSearchService
     public function start(Strategy $strategy, string $mode, array $intervals, array $symbols, ?int $userId,
                           string $focus = 'gain', string $sltp = 'fixed'): ParamSearchRun
     {
+        if (! $strategy->active) {
+            throw new DomainException("«{$strategy->name}» está pausada: actívala en Estrategias para buscar.");
+        }
         $symbols = array_values(array_unique(array_map('strval', $symbols)));
         $intervals = array_values(array_unique(array_map('strval', $intervals)));
         if (! in_array($mode, self::MODES, true)) {
