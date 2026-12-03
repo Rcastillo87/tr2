@@ -110,6 +110,9 @@ del dueño, D-69 a D-72 (p120, p123–p125). Resumen: «Cierre del ciclo 6» aba
   (`hasActivePaper`); activar siempre se puede. Pausada: fuera de «Buscar en todas» y de Backtesting (ya era así) y
   ahora tampoco se puede buscar sola (defecto: la búsqueda individual no lo revisaba). Paper/Real no cambian (cada config
   guarda su código).
+- **Corrección p135 (dueño: «pedí que usara Swal»):** p134 puso la confirmación del navegador; ahora pausar/activar usa
+  la misma ventana SweetAlert que «Eliminar» y el candado 🔒 explica al tocarlo por qué no se puede pausar. Solo la
+  pantalla (`strategies/index.blade.php`) y su prueba; mutaciones 6/6. Instalado p134 = `30e4506`.
 - **Ranking (lectura 02-dic):** VWAP Tendencia es la que gana en Paper (43 ops, 51 %, +1.843 USDT); Cruce de Medias
   6 ops 0 ganadas −547 (muestra chica: revisar al llegar a 15); **BNF: 0 configs en Paper tras 10 búsquedas → candidata a
   pausar**; Triángulo, la siguiente a vigilar.

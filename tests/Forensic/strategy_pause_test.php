@@ -4,8 +4,9 @@
  * P regla: con configs activas en Paper no se pausa (Strategy::hasActivePaper, antes de cambiar nada); activar siempre.
  * S búsqueda: una estrategia pausada no se puede buscar sola (ParamSearchService::start, antes de crear la búsqueda);
  *   «Buscar en todas» y Backtesting ya la saltaban (solo activas).
- * V pantalla: la etiqueta de estado es el interruptor (PATCH strategies.toggle con confirmación); con Paper activa,
- *   candado sin formulario; el botón Buscar de una pausada queda apagado y el script de los chips no lo reactiva.
+ * V pantalla: la etiqueta de estado es el interruptor (PATCH strategies.toggle, confirmación con SweetAlert como
+ *   «Eliminar», p135); con Paper activa, candado sin formulario que explica por qué (SweetAlert); el botón Buscar de una
+ *   pausada queda apagado y el script de los chips no lo reactiva.
  * Uso: cd <raíz del proyecto> && php tests/Forensic/strategy_pause_test.php
  */
 declare(strict_types=1);
@@ -55,13 +56,23 @@ $check('S5: el controlador de búsqueda convierte la DomainException en respuest
     substr_count($pctl, 'catch (DomainException $e)') >= 2);
 
 $v = $read('resources/views/strategies/index.blade.php');
-$check('V1: con Paper activa: candado, sin formulario de pausa', str_contains($v, '@if($s->active && count($papers) > 0)')
-    && str_contains($v, 'Activa 🔒') && str_contains($v, 'title="Tiene configuraciones activas en Paper: no se puede pausar"'));
-$form = substr($v, (int) strpos($v, "route('strategies.toggle', \$s->id)"), 1400);
-$check('V2: interruptor = PATCH a strategies.toggle con CSRF y confirmación', str_contains($v, "action=\"{{ route('strategies.toggle', \$s->id) }}\"")
-    && str_contains($form, '@csrf') && str_contains($form, "@method('PATCH')") && str_contains($form, 'onsubmit="return confirm('));
-$check('V3: la confirmación explica qué pasa al pausar', str_contains($form, 'No entra en «Buscar en todas»') && str_contains($form, 'No aparece en Backtesting'));
-$check('V4: textos del interruptor', str_contains($form, "'Activa ⏸' : 'Pausada ▶'"));
+$check('V1: con Paper activa: candado sin formulario de pausa; al tocarlo explica por qué (SweetAlert)',
+    str_contains($v, '@if($s->active && count($papers) > 0)') && str_contains($v, 'onclick="blockPause(@js($s->name))"')
+    && str_contains($v, 'Activa 🔒</button>') && str_contains($v, "title: 'No se puede pausar'")
+    && str_contains($v, 'Desactívalas en Paper antes de pausarla.'));
+$form = substr($v, (int) strpos($v, "route('strategies.toggle', \$s->id)") - 40, 1200);
+$check('V2: interruptor = formulario PATCH a strategies.toggle con CSRF, enviado solo desde la confirmación',
+    str_contains($v, '<form id="toggle-form-{{ $s->id }}" method="POST" action="{{ route(\'strategies.toggle\', $s->id) }}"')
+    && str_contains($form, '@csrf') && str_contains($form, "@method('PATCH')") && str_contains($form, '<button type="button" onclick="confirmToggle(')
+    && ! str_contains($form, 'type="submit"') && str_contains($v, "document.getElementById('toggle-form-' + id).submit();"));
+$js0 = substr($v, (int) strpos($v, 'function confirmToggle('), 1500);
+$check('V3: la confirmación es SweetAlert (como Eliminar), no la del navegador, y explica qué pasa al pausar',
+    str_contains($js0, 'Swal.fire({') && str_contains($js0, 'if (result.isConfirmed)') && ! str_contains($v, 'return confirm(')
+    && str_contains($js0, 'No entra en «Buscar en todas»') && str_contains($js0, 'No aparece en Backtesting')
+    && str_contains($js0, "background: '#1f2937'"));
+$check('V4: textos del interruptor y el nombre escapado antes de ir al html del aviso',
+    str_contains($form, "'Activa ⏸' : 'Pausada ▶'") && str_contains($js0, 'name = escHtml(name);')
+    && str_contains($v, "const escHtml = (t) => String(t).replace(/[&<>\"']/g"));
 $check('V5: botón Buscar de una pausada apagado y marcado', str_contains($v, '@if(! $s->active) disabled data-sb-paused title="Estrategia pausada" @elseif($sbBusy)'));
 $js = $read('resources/views/param-search/_index_script.blade.php');
 $check('V6: al terminar una búsqueda el script no reactiva el botón de una pausada', str_contains($js, "if (btn && !btn.hasAttribute('data-sb-paused')) { btn.disabled = false;"));

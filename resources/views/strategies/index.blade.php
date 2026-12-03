@@ -39,6 +39,42 @@
         });
     }
 
+    // p135 (D-77): pausar / activar con la misma ventana que «Eliminar» (SweetAlert); el nombre va escapado en el html
+    const escHtml = (t) => String(t).replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+    function confirmToggle(id, name, active) {
+        name = escHtml(name);
+        Swal.fire({
+            title: active ? '¿Pausar estrategia?' : '¿Activar estrategia?',
+            html: active
+                ? `Vas a pausar <b>${name}</b>:<br>• No entra en «Buscar en todas»<br>• No aparece en Backtesting<br>• No se puede buscar sola<br><br>Se puede volver a activar cuando quieras.`
+                : `Vas a activar <b>${name}</b>: vuelve a entrar en las búsquedas y en Backtesting.`,
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonColor: active ? '#F59E0B' : '#10b981',
+            cancelButtonColor: '#374151',
+            confirmButtonText: active ? 'Sí, pausar' : 'Sí, activar',
+            cancelButtonText: 'Cancelar',
+            background: '#1f2937',
+            color: '#f3f4f6'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                document.getElementById('toggle-form-' + id).submit();
+            }
+        });
+    }
+
+    function blockPause(name) {
+        Swal.fire({
+            title: 'No se puede pausar',
+            text: `La estrategia "${name}" tiene configuraciones activas en Paper Trading. Desactívalas en Paper antes de pausarla.`,
+            icon: 'error',
+            confirmButtonColor: '#3b82f6',
+            confirmButtonText: 'Entendido',
+            background: '#1f2937',
+            color: '#f3f4f6'
+        });
+    }
+
     function blockDelete(name) {
         Swal.fire({
             title: 'Acción bloqueada',
@@ -103,16 +139,15 @@
                     </td>
                     <td class="text-center">
                         @if($s->active && count($papers) > 0)
-                            <span class="px-2 py-1 rounded-full text-[10px] font-medium" style="background:#16331F; color:var(--color-profit);"
-                                  title="Tiene configuraciones activas en Paper: no se puede pausar">Activa 🔒</span>
+                            <button type="button" onclick="blockPause(@js($s->name))" class="px-2 py-1 rounded-full text-[10px] font-medium hover:brightness-110"
+                                    style="background:#16331F; color:var(--color-profit);"
+                                    title="Tiene configuraciones activas en Paper: no se puede pausar">Activa 🔒</button>
                         @else
-                            <form method="POST" action="{{ route('strategies.toggle', $s->id) }}" class="inline"
-                                  onsubmit="return confirm(@js($s->active
-                                      ? "¿Pausar {$s->name}?\n- No entra en «Buscar en todas»\n- No aparece en Backtesting\n- No se puede buscar sola"
-                                      : "¿Activar {$s->name}? Vuelve a entrar en las búsquedas y en Backtesting."));">
+                            <form id="toggle-form-{{ $s->id }}" method="POST" action="{{ route('strategies.toggle', $s->id) }}" class="inline">
                                 @csrf
                                 @method('PATCH')
-                                <button type="submit" class="px-2 py-1 rounded-full text-[10px] font-medium hover:brightness-110"
+                                <button type="button" onclick="confirmToggle({{ $s->id }}, @js($s->name), {{ $s->active ? 'true' : 'false' }})"
+                                        class="px-2 py-1 rounded-full text-[10px] font-medium hover:brightness-110"
                                         style="background:{{ $s->active ? '#16331F' : '#33221B' }}; color:{{ $s->active ? 'var(--color-profit)' : '#F59E0B' }};"
                                         title="{{ $s->active ? 'Clic para pausar' : 'Clic para activar' }}">{{ $s->active ? 'Activa ⏸' : 'Pausada ▶' }}</button>
                             </form>
