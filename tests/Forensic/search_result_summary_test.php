@@ -34,6 +34,24 @@ $check('A1: solo lo que se muestra (+5 %), por moneda y de más a menos: DOGE 3 
 $c = S::countsBySymbol([['survivors' => ['ETHUSDT', 'SOLUSDT'], 'ret' => 9], ['survivors' => ['ETHUSDT'], 'ret' => 9]], $shown);
 $check('A2: por temporalidad cuenta las monedas que quedan (ETH 2 · SOL 1)', $c === ['ETH' => 2, 'SOL' => 1], $c);
 $check('A3: sin nada que mostrar: vacío', S::countsBySymbol($rows, fn () => false) === []);
+// p136 (dueño 02-dic, búsqueda #230: historial «DOGE 65 · ENA 7 · 1000PEPE 6», pestañas 27 · 6 · 3): las de «mismo
+// resultado» se cuentan una vez, como las junta la pantalla
+$sum = fn (float $ret, int $n) => ['total_return_pct' => $ret, 'total_trades' => $n, 'consist_pct' => 42.0, 'profit_factor' => 1.48, 'max_drawdown_pct' => 5.5];
+$pepe = [['id' => 'a', 'symbol' => '1000PEPEUSDT', 'interval' => 'D', 'survivors' => ['1000PEPEUSDT'], 's' => $sum(14.1, 47)],
+         ['id' => 'b', 'symbol' => '1000PEPEUSDT', 'interval' => 'D', 'survivors' => ['1000PEPEUSDT'], 's' => $sum(14.1, 47)],
+         ['id' => 'c', 'symbol' => '1000PEPEUSDT', 'interval' => 'D', 'survivors' => ['1000PEPEUSDT'], 's' => $sum(10.6, 47)],
+         ['id' => 'd', 'symbol' => '1000PEPEUSDT', 'interval' => '240', 'survivors' => ['1000PEPEUSDT'], 's' => $sum(10.6, 47)],
+         ['id' => 'e', 'symbol' => 'ENAUSDT', 'interval' => 'D', 'survivors' => ['ENAUSDT'], 's' => $sum(14.1, 47)]];
+$key = fn (array $r) => S::sameResultKey($r, $r['s']);
+$c = S::countsBySymbol($pepe, fn () => true, $key);
+$check('A4: «mismo resultado» cuenta una vez (misma temporalidad y métricas); otra temporalidad u otra moneda cuentan aparte',
+       $c === ['1000PEPE' => 3, 'ENA' => 1], $c);
+$check('A5: sin clave, cuenta todas (como antes)', S::countsBySymbol($pepe, fn () => true) === ['1000PEPE' => 4, 'ENA' => 1]);
+$k = fn (array $chg) => S::sameResultKey(['interval' => 'D', 'survivors' => ['X']], array_merge($sum(1, 2), $chg));
+$check('A6: la clave cambia con cada métrica que usa la pantalla (retorno, operaciones, consistencia, PF, caída)',
+       count(array_unique([$k([]), $k(['total_return_pct' => 1.01]), $k(['total_trades' => 3]), $k(['consist_pct' => 43.0]),
+                           $k(['profit_factor' => 1.49]), $k(['max_drawdown_pct' => 5.6])])) === 6
+       && S::sameResultKey(['interval' => 'D', 'survivors' => ['X']], $sum(1, 2)) !== S::sameResultKey(['interval' => 'D', 'survivors' => ['Y']], $sum(1, 2)));
 
 // ── A. motivo sin resultados ──
 $few = ['near' => ['BTCUSDT' => [['why' => 'solo 5 operaciones (< 30)', 'n' => 5], ['why' => 'solo 9 operaciones (< 30)', 'n' => 9]],
@@ -85,10 +103,17 @@ $check('C4: el backtest creado lleva los parámetros de la búsqueda como el cua
        json_decode($f1['strategy_config_override'] ?? 'null', true) === ['slow_period' => 22.2] && ! isset($f0['strategy_config_override']), $f1['strategy_config_override'] ?? null);
 $check('C5: el job pasa los parámetros de la búsqueda', str_contains($code('app/Jobs/CreateBacktestsFromSearchJob.php'), '$origin, $run->strategy_config)'));
 $ctl = $code('app/Http/Controllers/ParamSearchController.php');
-$check('C6: el historial cuenta lo que se muestra (meetsMinReturn) y calcula motivo y cambios', str_contains($ctl, 'SearchResultSummary::countsBySymbol($rows, fn (array $row) => $this->service->meetsMinReturn($h, $row))')
-       && str_contains($ctl, 'SearchResultSummary::emptyReason(') && str_contains($ctl, 'SearchResultSummary::changedParams(')
+$check('C6: el historial cuenta lo que se muestra (se puede crear, «mismo resultado» una vez; p136) y calcula motivo y cambios',
+       str_contains($ctl, 'SearchResultSummary::countsBySymbol($rows, fn (array $row) => $this->service->creatable($h, $row),')
+       && str_contains($ctl, "fn (array \$row) => SearchResultSummary::sameResultKey(\$row, \$this->service->summarize(\$row, \$this->service->symbolsFor(\$h, \$row, 'survivors'))))")
+       && str_contains($ctl, "SearchResultSummary::emptyReason((array) (\$h->results ?? []), (int) (\$h->results['passed_both'] ?? count(\$rows)),")
+       && str_contains($ctl, 'SearchResultSummary::changedParams(')
        && str_contains($ctl, "'found'   => \$found") && str_contains($ctl, "'changed' => \$changed"));
 $view = $read('resources/views/param-search/show.blade.php');
+$check('C9: la clave del historial usa los mismos campos que dedupe() de la pantalla (si cambia uno, cambiar el otro)',
+       str_contains($view, "const key = [r.interval, m.total_return_pct, m.total_trades, m.consist_pct, m.profit_factor, m.max_drawdown_pct, (r.survivors || []).join()].join('|');")
+       && str_contains($view, 'rows = dedupe(data.rows.filter(r => r.creatable));')
+       && str_contains($code('app/Support/SearchResultSummary.php'), "\$summary['consist_pct'] ?? null, \$summary['profit_factor'] ?? null, \$summary['max_drawdown_pct'] ?? null"));
 $check('C7: «Resultado» muestra monedas, «Ninguna con +5 %» con motivo, y ya no el conteo de la búsqueda',
        str_contains($view, '@foreach($fnd as $coin => $cnt)') && str_contains($view, 'Ninguna con +5 %') && str_contains($view, '$reasons[$h->id]')
        && ! str_contains($view, "{{ (int) \$h->validated }} {{ \$v3 ? 'ganan en los dos tramos'"));

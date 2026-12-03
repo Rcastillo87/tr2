@@ -37,9 +37,12 @@ class ParamSearchController extends Controller
         $found = $reasons = $changed = [];
         foreach ($history as $h) {
             $rows = (array) ($h->results['rows'] ?? []);
-            $found[$h->id] = SearchResultSummary::countsBySymbol($rows, fn (array $row) => $this->service->meetsMinReturn($h, $row));
+            // p136: con el mismo filtro que la pantalla de resultados (se puede crear y las de «mismo resultado» una vez)
+            $found[$h->id] = SearchResultSummary::countsBySymbol($rows, fn (array $row) => $this->service->creatable($h, $row),
+                fn (array $row) => SearchResultSummary::sameResultKey($row, $this->service->summarize($row, $this->service->symbolsFor($h, $row, 'survivors'))));
             $reasons[$h->id] = $h->status === 'done'
-                ? SearchResultSummary::emptyReason((array) ($h->results ?? []), count($rows), array_sum($found[$h->id])) : null;
+                // p136: desde entonces la búsqueda ya no guarda lo que no llega a +5 %: cuántas ganaron en los dos tramos lo dice passed_both
+                ? SearchResultSummary::emptyReason((array) ($h->results ?? []), (int) ($h->results['passed_both'] ?? count($rows)), array_sum($found[$h->id])) : null;
             $changed[$h->id] = $h->strategy_config !== null
                 ? SearchResultSummary::changedParams((array) $h->strategy_config, $current)
                 : ($editedAt && $h->created_at && $editedAt->gt($h->created_at) ? ['la estrategia se editó después de esta búsqueda'] : []);

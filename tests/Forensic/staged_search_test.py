@@ -148,6 +148,8 @@ def run(mode):
 # Datos aleatorios: casi nada ganaría la validación. Para ver las filas de TODAS las etapas se acepta todo aquí (la
 # validación misma se prueba en search_three_segments_test / param_search_v3_test).
 ps.accept = lambda is_, oos, full, focus: None
+REAL_MIN = ps.MIN_TOTAL_RETURN_PCT
+ps.MIN_TOTAL_RETURN_PCT = -1e9   # C: ver todas las filas; el filtro de +5 % al guardar se prueba en D
 for mode in ('symbol', 'interval'):
     rc, out = run(mode)
     res = json.loads(out.get('results') or '{}')
@@ -169,6 +171,25 @@ for mode in ('symbol', 'interval'):
           and any(r['cfg'].get('macro_trend_filter') or r['cfg'].get('volume_filter') for r in rows))
     check(f'C5 {mode}: cierre en el TP en la fila solo si es menos de 100', all(float(r['cfg'].get('tp1_close_pct', 50)) < 100
                                                                               for r in allr if 'tp1_close_pct' in r['cfg']))
+
+# ── D. p136: lo que no llega a +5 % en 24 meses no se guarda (dueño 02-dic: «si no cumple el filtro principal, no lo guardes») ──
+ps.MIN_TOTAL_RETURN_PCT = REAL_MIN
+kept, below = ps.keep_min_return([dict(id='a', ret_total=5.0), dict(id='b', ret_total=4.99), dict(id='c', ret_total=12.0),
+                                  dict(id='d', ret_total=-3.0)])
+check('D1: guarda solo +5 % o más (5,00 entra, 4,99 no) y cuenta las que quedaron fuera',
+      [r['id'] for r in kept] == ['a', 'c'] and below == 2, ([r['id'] for r in kept], below))
+php = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'app', 'Services', 'ParamSearchService.php')).read()
+check('D2: el mínimo de Python es el mismo de la pantalla (ParamSearchService::MIN_TOTAL_RETURN_PCT = 5.0)',
+      REAL_MIN == 5.0 and 'public const MIN_TOTAL_RETURN_PCT = 5.0;' in php)
+for mode in ('symbol', 'interval'):
+    rc, st = run(mode)
+    res = json.loads(st['results']) if isinstance(st.get('results'), str) else (st.get('results') or {})
+    rows = res.get('rows') or []
+    check(f'D3 {mode}: ninguna fila guardada bajo +5 %; guardadas + fuera = las que ganaron en los dos tramos',
+          rc == 0 and all(float(r['ret_total']) >= 5.0 for r in rows)
+          and res.get('survivors') == len(rows) and res.get('passed_both') == len(rows) + res.get('below_min_return', -1)
+          and res.get('below_min_return', 0) > 0 and res.get('min_total_return_pct') == 5.0,
+          (len(rows), res.get('passed_both'), res.get('below_min_return')))
 
 print('TODO OK' if fails == 0 else f'{fails} FALLOS')
 sys.exit(1 if fails else 0)

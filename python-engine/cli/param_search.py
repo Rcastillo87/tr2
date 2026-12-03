@@ -87,6 +87,7 @@ VOLUME_MULTS = (0.8, 1.0, 1.2, 1.5)   # filtro de volumen: el mejor nivel cambia
 ALL_REGIMES = frozenset({'TRENDING', 'RANGING', 'VOLATILE'})
 CHOOSE_SHARE, ACCEPT_SHARE = 0.6, 0.2   # tres tramos (D-38 1A): 60 % elegir · 20 % validar · 20 % prueba final
 WR_MIN_PF = 1.2           # enfoque win rate: además profit factor ≥ 1,2 (ganar seguido sin perder plata)
+MIN_TOTAL_RETURN_PCT = 5.0   # D-58 = ParamSearchService::MIN_TOTAL_RETURN_PCT: sin +5 % en 24 meses no se guarda (p136)
 INTERVAL_MODE_SHARE = 0.75  # modo por temporalidad: debe ganar en ≥ 3/4 de las monedas
 BASE_KEYS = ('sl_pct', 'tp_pct', 'be_pct', 'trailing_mode', 'trailing_atr_mult', 'trailing_distance_pct',
              'trailing_activation_buffer_pct', 'regime_filter', 'macro_trend_filter', 'volume_filter',
@@ -507,6 +508,16 @@ def accept(is_: dict, oos: dict, full: dict, focus: str) -> str | None:
     return None
 
 
+def keep_min_return(rows: list) -> tuple[list, int]:
+    """
+    p136 (dueño 02-dic: «si no cumple el filtro principal, no lo guardes»): solo se guardan las filas con +5 % o más en
+    24 meses (D-58), el mismo filtro con que la pantalla las muestra. Devuelve (las que quedan, cuántas ganaron en los
+    dos tramos pero no llegaron): ese número alimenta el motivo «N ganan en los dos tramos, pero ninguna llega a +5 %».
+    """
+    kept = [r for r in rows if float(r.get('ret_total') or 0) >= MIN_TOTAL_RETURN_PCT]
+    return kept, len(rows) - len(kept)
+
+
 def closeness(is_: dict, oos: dict) -> float:
     """Para "las que más se acercaron": el peor de los dos tramos (cuanto más alto, más cerca de ganar en ambos)."""
     return min(seg_view(is_)['ret'], seg_view(oos)['ret'])
@@ -742,6 +753,8 @@ def run_mode(run_id: int, max_minutes: float) -> int:
             rows, near = symbol_mode_rows(per_cfg, configs, focus, search)
         else:
             rows, near, need = interval_mode_rows(per_cfg, configs, focus, search)
+        passed_both = len(rows)
+        rows, below_min = keep_min_return(rows)   # p136: lo que no llega a +5 % en 24 meses no se guarda
         rows.sort(key=lambda r: (-r['ret_total'], -r['consist']))   # Laravel reordena según el enfoque
         key_of = {(iv, i): k for (iv, k), i in index.items()}
         units_by_iv: dict = {}
@@ -763,7 +776,8 @@ def run_mode(run_id: int, max_minutes: float) -> int:
                                    end=f"{end_n:%Y-%m-%d}"),
                        shares=dict(choose=CHOOSE_SHARE, accept=ACCEPT_SHARE),
                        intervals=intervals, search_symbols=search, min_trades=MIN_TRADES, wr_min_pf=WR_MIN_PF,
-                       tested=len(per_cfg), candidates=len(rows), survivors=len(rows),
+                       tested=len(per_cfg), candidates=passed_both, survivors=len(rows),
+                       passed_both=passed_both, below_min_return=below_min, min_total_return_pct=MIN_TOTAL_RETURN_PCT,
                        oos_ok=len(rows), test_ok=sum(1 for r in rows if (r.get('test') or {}).get('ret', 0) > 0),
                        costs=dict(**COSTS, risk_pct=RISK_PCT, initial_balance=INITIAL),
                        elapsed_s=round(time.time() - t0, 1),
@@ -771,8 +785,8 @@ def run_mode(run_id: int, max_minutes: float) -> int:
                        rows=rows, near=near)
         rep.phase, rep.note, rep.done, rep.total = 'fin', 'Terminada', rep.total, rep.total   # 100 %
         finish('done', results)
-        print(f"Búsqueda #{run_id} ({mode}, enfoque {focus}): {len(per_cfg)} configuraciones · {len(rows)} pasan la "
-              f"validación · {results['test_ok']} ganan también en la prueba final · {results['elapsed_s']} s · "
+        print(f"Búsqueda #{run_id} ({mode}, enfoque {focus}): {len(per_cfg)} configuraciones · {passed_both} pasan la "
+              f"validación · {len(rows)} con +{MIN_TOTAL_RETURN_PCT:g} % (guardadas) · {results['test_ok']} ganan también en la prueba final · {results['elapsed_s']} s · "
               f"{results['peak_mem_mb']} MB")
         return 0
     except Cancelled:

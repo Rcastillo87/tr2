@@ -82,6 +82,29 @@ del dueño, D-69 a D-72 (p120, p123–p125). Resumen: «Cierre del ciclo 6» aba
 - **Sin reinicio:** el motor en marcha sigue con el código anterior (mismo comportamiento: nadie envía el parámetro);
   la herramienta corre en un proceso aparte con el código nuevo.
 
+### Sesión del 02-dic — resumen
+| Parche | SHA | Qué cambió | Decisión |
+|---|---|---|---|
+| p134 | `30e4506` | BinHV45 e Ichimoku (Freqtrade) en `docs/estrategias/`; pausar estrategias sin Paper activa; vista previa de estrategias nuevas | D-77 |
+| p135 | `69568f6` | Pausar/activar con la ventana SweetAlert de «Eliminar»; el candado explica por qué | D-77 |
+| p136 | (este) | «Resultado» del historial = lo que muestran las pestañas; la búsqueda ya no guarda lo que no llega a +5 % | D-74 · D-58 |
+
+### «Resultado» del historial = pestañas de la búsqueda (p136) — 02-dic · D-74
+- **Defecto (dueño, búsqueda #230 de BNF):** el historial decía «DOGE 65 · ENA 7 · 1000PEPE 6» y las pestañas al
+  abrirla 27 · 6 · 3. El historial (p130) contaba las filas con +5 % en 24 meses, pero la pantalla además muestra solo
+  las que se pueden crear y junta en una las de **mismo resultado** («≡ también … (mismo resultado)»: misma
+  temporalidad, retorno, operaciones, consistencia, PF y caída). En 1000PEPE cada fila tenía su gemela.
+- **Corrección:** `SearchResultSummary::countsBySymbol` con el filtro `creatable` y la clave `sameResultKey` (los mismos
+  campos que `dedupe()` de la pantalla; la prueba C9 avisa si uno cambia sin el otro). No cambia lo que se muestra al
+  abrir una búsqueda ni lo que se crea; solo el número del historial.
+- **Además (dueño: «si no cumple el filtro principal, no lo guardes»):** la búsqueda (`cli/param_search.py`,
+  `keep_min_return`) ya no guarda las filas que ganan en los dos tramos pero no llegan a +5 % en 24 meses (D-58, mismo
+  mínimo que la pantalla: `MIN_TOTAL_RETURN_PCT = 5.0` en los dos lados, la prueba D2 lo compara). Guarda cuántas
+  quedaron fuera (`passed_both`, `below_min_return`) para el motivo «N ganan en los dos tramos, pero ninguna llega a
+  +5 %». Las búsquedas anteriores no cambian (la pantalla sigue filtrándolas al mostrar).
+- **Pruebas:** `search_result_summary_test.php` A4–A6, C6 y C9 y `staged_search_test.py` D1–D3 (fallan con el código
+  anterior); mutaciones 10/10. Regresión completa.
+
 ### Estrategias de Freqtrade a TR2 (BinHV45, Ichimoku) y pausar estrategias (p134) — 02-dic · D-77
 - **Pedido del dueño:** respaldar Freqtrade (configs y estrategias) y ver qué migrar; «la Nostalgia (NFI) no se podía
   migrar». Respaldo en `/root/respaldos/` (solo lectura del proyecto; Docker de Freqtrade intacto): completo

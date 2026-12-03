@@ -6,6 +6,7 @@ namespace App\Support;
  * Historial y resultados de la búsqueda (p130):
  *  - countsBySymbol: lo que se encontró, por moneda, contando SOLO lo que se muestra (D-58: +5 % en 24 meses). Antes la
  *    columna «Resultado» mostraba el conteo de la búsqueda, sin ese filtro, y no cuadraba con lo que se ve al abrirla.
+ *    p136: además solo las que se pueden crear y las de «mismo resultado» una vez (como las pestañas de la pantalla).
  *  - emptyReason: por qué no se encontró nada, con el motivo más frecuente de las que más se acercaron (decisión del
  *    dueño 30-nov: en diario se mantiene el mínimo de 30 operaciones y se explica).
  *  - changedParams: parámetros propios de la estrategia que cambiaron desde la búsqueda (la búsqueda guarda los suyos
@@ -20,16 +21,25 @@ final class SearchResultSummary
     private const NOT_PARAMS = ['strategy_code', 'symbol', 'interval', 'start_date', 'end_date'];
 
     /**
-     * @param array    $rows   results['rows'] de la búsqueda
-     * @param callable $shown  fn(array $row): bool — la fila se muestra (D-58)
+     * @param array         $rows   results['rows'] de la búsqueda
+     * @param callable      $shown  fn(array $row): bool — la fila se muestra (D-58 +5 % y que se pueda crear)
+     * @param callable|null $key    fn(array $row): string — filas con la misma clave dan el mismo resultado y la
+     *                              pantalla las junta en una («≡ también … (mismo resultado)»): se cuentan una vez (p136)
      * @return array<string,int> moneda sin USDT => cantidad, de más a menos (empates: alfabético)
      */
-    public static function countsBySymbol(array $rows, callable $shown): array
+    public static function countsBySymbol(array $rows, callable $shown, ?callable $key = null): array
     {
-        $out = [];
+        $out = $seen = [];
         foreach ($rows as $row) {
             if (! is_array($row) || ! $shown($row)) {
                 continue;
+            }
+            if ($key !== null) {
+                $k = $key($row);
+                if (isset($seen[$k])) {
+                    continue;
+                }
+                $seen[$k] = true;
             }
             $syms = isset($row['symbol']) && $row['symbol'] !== null && $row['symbol'] !== ''
                 ? [(string) $row['symbol']]
@@ -42,6 +52,20 @@ final class SearchResultSummary
         uksort($out, fn ($a, $b) => [$out[$b], $a] <=> [$out[$a], $b]);
 
         return $out;
+    }
+
+    /**
+     * Clave de «mismo resultado», igual que dedupe() de la pantalla de resultados (param-search/show): temporalidad,
+     * retorno, operaciones, consistencia, profit factor, caída máxima y monedas que quedan. $summary = summarize() con las
+     * monedas con que se muestra la fila.
+     */
+    public static function sameResultKey(array $row, array $summary): string
+    {
+        $survivors = $row['survivors'] ?? array_keys((array) ($row['symbols'] ?? []));
+
+        return json_encode([(string) ($row['interval'] ?? ''), $summary['total_return_pct'] ?? null, $summary['total_trades'] ?? null,
+            $summary['consist_pct'] ?? null, $summary['profit_factor'] ?? null, $summary['max_drawdown_pct'] ?? null,
+            implode(',', array_map('strval', (array) $survivors))]);
     }
 
     /**
