@@ -10,6 +10,8 @@
 **Ciclo 6 cerrado (25-nov):** los 7 puntos del informe validados, instalados y verificados (p114–p122); además, a pedido
 del dueño, D-69 a D-72 (p120, p123–p125). Resumen: «Cierre del ciclo 6» abajo; punto por punto:
 `docs/VALIDACION_AUDITORIA_CICLO6.md`; reglas: `docs/DECISIONES_DUENO.md` (D-68 a D-72).
+0. **Datos desde cero (D-78, 02-dic):** sin operaciones ni búsquedas anteriores; las comparaciones Paper vs Real se
+   reanudan con lo que se opere desde ahora. Respaldos en `/root/respaldos/limpieza_…json` e `historial_…json`.
 0. **Estrategias nuevas (D-77, p134):** cargar BinHV45 y Ichimoku desde `docs/estrategias/` (Nueva Estrategia), correr
    su búsqueda por etapas y la prueba de las dos mitades; a Paper solo si pasan. Pausar BNF si el dueño lo confirma.
 0. **Vigilar en vivo (D-73/D-76):** primer cierre parcial en Bybit Demo (las 6 configs al 50 %; DOGE #59 y ETH #68
@@ -87,7 +89,30 @@ del dueño, D-69 a D-72 (p120, p123–p125). Resumen: «Cierre del ciclo 6» aba
 |---|---|---|---|
 | p134 | `30e4506` | BinHV45 e Ichimoku (Freqtrade) en `docs/estrategias/`; pausar estrategias sin Paper activa; vista previa de estrategias nuevas | D-77 |
 | p135 | `69568f6` | Pausar/activar con la ventana SweetAlert de «Eliminar»; el candado explica por qué | D-77 |
-| p136 | (este) | «Resultado» del historial = lo que muestran las pestañas; la búsqueda ya no guarda lo que no llega a +5 % | D-74 · D-58 |
+| p136 | `c94bf02` | «Resultado» del historial = lo que muestran las pestañas; la búsqueda ya no guarda lo que no llega a +5 % | D-74 · D-58 |
+| p137 | (este) | Bitácora: limpieza de datos del dueño (búsquedas, operaciones, backtests a «Manual»); sin código | D-78 |
+
+### Limpieza de datos pedida por el dueño (sin código; anotada en p137) — 02-dic · D-78
+- **Pedido:** borrar las búsquedas y las operaciones de Paper y Real (las abiertas, cerrando antes la Real en Bybit, y
+  después también el historial de cerradas); dejar estrategias y configuraciones; todos los backtests como «Manual».
+- **Antes (lectura 21:25 Bogotá):** 80 búsquedas (terminadas); 20 backtests, todos de origen «Búsqueda» y con config;
+  Paper abierta #408 BTCUSDT short (Cruce de Medias, cfg #89); Real abierta #124 BTCUSDT short 0,285 (cuenta Demo 11,
+  misma config); Real cerradas 36.
+- **Real #124:** cerrada en Bybit Demo con el cierre del motor (`RealTrader.close_trade`, motivo `manual_close`) desde un
+  script de una vez (`cerrar_124.sh`: solo cuenta Demo, claves descifradas dentro del proceso y nunca impresas):
+  salida 59.285,9, neto **+96,74 USDT**. (Se había empezado un comando permanente «cerrar ya», `real:close-trade`; el
+  dueño lo canceló: no se instaló.)
+- **Borrado 1 (`limpieza_02dic.sh`, 02:41 UTC):** 80 búsquedas, Paper #408, Real #124 (con sus ejecuciones y avisos);
+  20 backtests a `origin='manual'`, `origin_meta=NULL`. Respaldo `/root/respaldos/limpieza_20261203_024106.json`.
+- **Borrado 2 (`borrar_historial_02dic.sh`, 02:43 UTC):** todas las operaciones cerradas de Paper y de Real (Real: 36),
+  con sus ejecuciones y avisos; las vivas no se tocan. Respaldo `/root/respaldos/historial_20261203_024323.json`.
+- **Después:** Paper 0 · Real 0 · backtests no manuales 0 · configuraciones 20 · estrategias 10 (sin cambios). Las
+  búsquedas nuevas lanzadas después (10 al verificar) son ya del código de p136.
+- **Efecto:** las pantallas de Paper, Trading y el panel empiezan de cero; la comparación Paper vs Real vs backtest del
+  30-nov queda solo en esta bitácora y en el respaldo. El saldo de Bybit no cambia (ya incluye esas operaciones).
+- **Ambos scripts:** todo en una transacción (o todo o nada), respaldo 600 que nunca pisa uno anterior, y no borran
+  una operación Real que siga abierta. Probados en `tr2test` antes de usarlos.
+
 
 ### «Resultado» del historial = pestañas de la búsqueda (p136) — 02-dic · D-74
 - **Defecto (dueño, búsqueda #230 de BNF):** el historial decía «DOGE 65 · ENA 7 · 1000PEPE 6» y las pestañas al
