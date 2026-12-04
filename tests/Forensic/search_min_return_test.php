@@ -18,6 +18,7 @@ $check = function (string $name, bool $ok, $d = '') use (&$fails): void {
 };
 
 require "{$root}/app/Helpers/RatingHelper.php";
+require "{$root}/app/Support/SearchLabels.php";   // p139: summarize() da la racha de meses en negativo
 require "{$root}/app/Services/ParamSearchService.php";
 $S = 'App\Services\ParamSearchService';
 $ok = defined("{$S}::MIN_TOTAL_RETURN_PCT") && method_exists($S, 'passesMinReturn') && method_exists($S, 'meetsMinReturn');
@@ -61,7 +62,7 @@ $pElegir = strpos($head, 'Elegir ${g.choose} m');
 $check('B4: cabecera: «Retorno 24 m» justo después de «DD máx» y antes de «Elegir»',
     $pRet !== false && $pDd !== false && $pElegir !== false && $pDd < $pRet && $pRet < $pElegir
     && ! str_contains(substr($head, 0, (int) $pDd), "'total_return_pct'"), [$pDd, $pRet, $pElegir]);
-preg_match('/\$\(\'sbRows3\'\)\.innerHTML = list\.map\(r => \{(.*?)\}\)\.join/s', $view, $b);
+preg_match('/\$\(\'sbRows3\'\)\.innerHTML = shown\.map\(r => \{(.*?)\}\)\.join/s', $view, $b);   // p139: filas filtradas
 $body = $b[1] ?? '';
 $pDdc = strpos($body, 'm.max_drawdown_pct');
 $pRetc = strpos($body, 'SB.pct(m.total_return_pct)');

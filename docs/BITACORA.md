@@ -91,7 +91,25 @@ del dueño, D-69 a D-72 (p120, p123–p125). Resumen: «Cierre del ciclo 6» aba
 | p135 | `69568f6` | Pausar/activar con la ventana SweetAlert de «Eliminar»; el candado explica por qué | D-77 |
 | p136 | `c94bf02` | «Resultado» del historial = lo que muestran las pestañas; la búsqueda ya no guarda lo que no llega a +5 % | D-74 · D-58 |
 | p137 | `0a77056` | Bitácora: limpieza de datos del dueño (búsquedas, operaciones, backtests a «Manual»); sin código | D-78 |
-| p138 | (este) | Las búsquedas ya no se borran solas (antes: últimas 10); historial de 20 en 20 | D-79 |
+| p138 | `d513de0` | Las búsquedas ya no se borran solas (antes: últimas 10); historial de 20 en 20 | D-79 |
+| p139 | (este) | Etiquetas en los resultados de búsqueda, alerta de pérdidas prolongadas y filtros; «Destacadas» en el historial | D-80 |
+
+### Etiquetas, alerta de pérdidas prolongadas y filtros en la búsqueda (p139) — 04-dic · D-80
+- **Pedido del dueño (requerimiento «Mejora del módulo Param Search», puntos 2–5):** etiquetas automáticas, no
+  excluyentes, por configuración; alerta independiente de pérdidas prolongadas; filtros combinables; sin volver a
+  correr búsquedas. El punto 1 (unificar las tres búsquedas) va en un parche aparte: toca el motor de búsqueda.
+- **Decisiones del dueño:** umbrales fijos dentro del sistema (`App\Support\SearchLabels`): 💰 Ganancia alta > 30 % ·
+  🎯 Win Rate ≥ 55 % · 📅 Consistencia > 70 % · 🛡️ Drawdown ≤ 10 % · ⚖️ PF ≥ 1,5 · 🧱 Robustez = gana en la prueba final
+  y todos sus vecinos de zona ganan. Fuera «Muestra suficiente» (la búsqueda ya descarta por mínimo de operaciones) y
+  «Equilibrada». Alerta ⚠️ = 3 o más meses SEGUIDOS en negativo (un mes en 0 la corta; en «por temporalidad», la suma
+  de las monedas que quedan, como la consistencia). Filtro de etiquetas = cumple TODAS. Las estrellas se quedan.
+- **Cómo:** se calculan al mostrar, con lo guardado (`summarize()` da `loss_streak`; los resultados llevan `labels` y
+  `loss_alert`): valen para las búsquedas viejas y un cambio de umbral se aplica a todas. Pantalla de resultados (v3):
+  barra de filtros (moneda —en «por temporalidad»; en «por moneda» ya están las pestañas—, etiquetas, alerta) con
+  «Mostrando X de Y», chips bajo cada configuración (tabla y tarjetas). Historial: la columna «Enfoque» pasa a
+  «Destacadas» (cuántas configuraciones tienen cada etiqueta y cuántas la alerta, contando lo mismo que la pantalla).
+- **Pruebas:** `search_labels_test.php` (E0–E8 bordes de cada umbral, L1–L4 racha y alerta, S1–S3, V1–V6; falla con el
+  código anterior); lógica de filtros probada en node (6 combinaciones); mutaciones 8/8. Regresión completa.
 
 ### Las búsquedas ya no se borran solas; historial paginado (p138) — 04-dic · D-79
 - **Defecto (dueño):** al lanzar una búsqueda, `ParamSearchService::start()` llamaba `prune()` y quedaban solo las

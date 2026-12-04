@@ -6,6 +6,7 @@ use App\Jobs\CreateBacktestsFromSearchJob;
 use App\Models\ParamSearchRun;
 use App\Models\Strategy;
 use App\Services\ParamSearchService;
+use App\Support\SearchLabels;
 use App\Support\SearchResultSummary;
 use DomainException;
 use Illuminate\Http\JsonResponse;
@@ -34,9 +35,10 @@ class ParamSearchController extends Controller
         // estrategia cambiados desde la búsqueda (las anteriores a p130 no los guardaron: «editada después»).
         $current = (array) ($run->strategy?->config ?? []);
         $editedAt = $run->strategy?->updated_at;
-        $found = $reasons = $changed = [];
+        $found = $reasons = $changed = $labelled = [];
         foreach ($history as $h) {
             $rows = (array) ($h->results['rows'] ?? []);
+            $labelled[$h->id] = $this->labelCounts($h, $rows);
             // p136: con el mismo filtro que la pantalla de resultados (se puede crear y las de «mismo resultado» una vez)
             $found[$h->id] = SearchResultSummary::countsBySymbol($rows, fn (array $row) => $this->service->creatable($h, $row),
                 fn (array $row) => SearchResultSummary::sameResultKey($row, $this->service->summarize($row, $this->service->symbolsFor($h, $row, 'survivors'))));
@@ -56,10 +58,41 @@ class ParamSearchController extends Controller
             'found'   => $found,
             'reasons' => $reasons,
             'changed' => $changed,
+            'labelled' => $labelled,
+            'labelDefs' => SearchLabels::LABELS,
             'labels'  => ['15' => '15m', '60' => '1h', '120' => '2h', '240' => '4h', 'D' => '1D'],
             'focuses' => ParamSearchService::FOCUSES,
             'codeMd5' => $run->strategy?->code !== null ? md5($run->strategy->code) : null,
         ]);
+    }
+
+    /**
+     * p139 (D-80): cuántas configuraciones de la búsqueda tienen cada etiqueta y cuántas la alerta ('loss'), contando
+     * lo mismo que muestra la pantalla (se pueden crear; las de «mismo resultado» una vez).
+     * @return array<string,int>
+     */
+    private function labelCounts(ParamSearchRun $h, array $rows): array
+    {
+        $out = $seen = [];
+        foreach ($rows as $row) {
+            if (! is_array($row) || ! $this->service->creatable($h, $row)) {
+                continue;
+            }
+            $sum = $this->service->summarize($row, $this->service->symbolsFor($h, $row, 'survivors'));
+            $key = SearchResultSummary::sameResultKey($row, $sum);
+            if (isset($seen[$key])) {
+                continue;
+            }
+            $seen[$key] = true;
+            foreach (SearchLabels::for($sum, $row) as $l) {
+                $out[$l] = ($out[$l] ?? 0) + 1;
+            }
+            if (SearchLabels::lossAlert($sum)) {
+                $out['loss'] = ($out['loss'] ?? 0) + 1;
+            }
+        }
+
+        return $out;
     }
 
     /** Datos para la ventana: monedas con datos por temporalidad, búsqueda activa y estimación de tiempo. */
@@ -178,6 +211,7 @@ class ParamSearchController extends Controller
             if (! $this->service->meetsMinReturn($run, $row)) {   // D-58: menos de +5 % en 24 meses: no se muestra
                 continue;
             }
+            $summary = $this->service->summarize($row, $this->service->symbolsFor($run, $row, $mode));
             $rows[] = [
                 'id'         => $row['id'],
                 'symbol'     => $row['symbol'] ?? null,
@@ -199,7 +233,10 @@ class ParamSearchController extends Controller
                 'meta'       => $row['meta'] ?? null,
                 // symbols: lista para la columna "Monedas que ganan" (sobrevivientes + descartadas); las métricas son de las sobrevivientes
                 'summary'    => ['symbols' => array_values(array_unique(array_merge($this->service->symbolsFor($run, $row, $mode), $row['discarded'] ?? [])))]
-                                + $this->service->summarize($row, $this->service->symbolsFor($run, $row, $mode)),
+                                + $summary,
+                // p139 (D-80): etiquetas (varias a la vez) y alerta de pérdidas prolongadas, calculadas con lo guardado
+                'labels'     => SearchLabels::for($summary, $row),
+                'loss_alert' => SearchLabels::lossAlert($summary),
                 'detail'     => array_map(fn ($s) => ['role' => in_array($s['role'] ?? 'search', ['survivor', 'discarded'], true) ? 'search' : ($s['role'] ?? 'search'), 'why' => $s['why'] ?? null, 'ret' => $s['ret'] ?? null,
                                                       'pf' => $s['pf'] ?? null, 'n' => $s['n'] ?? 0, 'dd' => $s['dd'] ?? null,
                                                       'm1' => $s['m1'] ?? null], $row['symbols']),

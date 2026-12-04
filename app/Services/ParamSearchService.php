@@ -7,6 +7,7 @@ use App\Jobs\RunParamSearchJob;
 use App\Models\CollectorConfig;
 use App\Models\ParamSearchRun;
 use App\Models\Strategy;
+use App\Support\SearchLabels;
 use DomainException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -242,6 +243,7 @@ class ParamSearchService
         }
         $n = count($symbols);
         $positive = count(array_filter($monthly, fn ($v) => $v > 0));
+        ksort($monthly);   // p139: en orden de mes para la racha de meses en negativo
 
         return [
             'symbols'          => $symbols,
@@ -254,6 +256,8 @@ class ParamSearchService
             'avg_monthly_pnl'  => $monthly ? round(array_sum($monthly) / count($monthly), 2) : 0.0,
             'consist_pct'      => $monthly ? round($positive / count($monthly) * 100, 1) : 0.0,
             'max_drawdown_pct' => round($dd, 2),
+            // p139 (D-80): racha más larga de meses seguidos en negativo (suma de las monedas), para la alerta
+            'loss_streak'      => SearchLabels::lossStreak($monthly),
             'winners'          => array_values(array_filter($symbols, fn ($s) => (float) ($bySymbol[$s]['ret'] ?? 0) > 0)),
         ];
     }

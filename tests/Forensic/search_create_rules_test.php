@@ -18,6 +18,7 @@ $check = function (string $name, bool $ok, $d = '') use (&$fails): void {
 };
 
 $root = getcwd();
+require "{$root}/app/Support/SearchLabels.php";   // p139: summarize() da la racha de meses en negativo
 require "{$root}/app/Services/ParamSearchService.php";
 $S = 'App\Services\ParamSearchService';
 $has = method_exists($S, 'reconcileCreated') && method_exists($S, 'creationBlock') && defined("{$S}::CREATE_STALE_AFTER_S");

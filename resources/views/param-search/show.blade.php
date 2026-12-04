@@ -76,6 +76,8 @@
 {{-- Resultados v3: por moneda (una pestaña por moneda, cada una con su ranking) o por temporalidad (≥ 3/4 de las monedas) --}}
 <div id="sbResults3" style="display:none">
     <div class="sb-tabs mb-3" id="sbTabs" role="tablist" aria-label="Monedas"></div>
+    {{-- p139 (D-80): filtros por moneda, etiquetas (cumple todas) y alerta de pérdidas prolongadas; se combinan --}}
+    <div id="sbFilt3" class="sb-card mb-3" style="display:none;padding:10px 12px"></div>
     <div id="sbBar3" class="mb-3" style="display:none"></div>
     <div class="sb-kpis mb-3" id="sbKpis3"></div>
     <div id="sbEmpty3" class="sb-alert info mb-3" style="display:none"></div>
@@ -101,7 +103,7 @@
     @else
     <div style="overflow-x:auto">
     <table class="sb-hist">
-        <thead><tr><th>Fecha</th><th>Enfoque</th><th>Modo · temporalidades</th><th>Monedas probadas</th><th>Resultado</th><th style="text-align:right">Acciones</th></tr></thead>
+        <thead><tr><th>Fecha</th><th>Destacadas</th><th>Modo · temporalidades</th><th>Monedas probadas</th><th>Resultado</th><th style="text-align:right">Acciones</th></tr></thead>
         <tbody>
         @foreach($history as $h)
             @php
@@ -114,7 +116,12 @@
             <tr>
                 <td style="white-space:nowrap">{{ $h->created_at?->timezone(config('app.timezone'))->format('d M H:i') }}
                     <span class="sb-sub">#{{ $h->id }}{{ $dur ? ' · ' . $dur : '' }}{{ $h->id === $run->id ? ' · esta' : '' }}</span></td>
-                <td>@if($v3)<span class="sb-badge focus">{{ $focuses[$h->focus] ?? $h->focus }}</span>@else<span class="sb-muted">—</span>@endif</td>
+                {{-- p139 (D-80): en vez del enfoque, cuántas configuraciones tienen cada etiqueta y cuántas la alerta --}}
+                @php $lab = $labelled[$h->id] ?? []; @endphp
+                <td>@if($h->status === 'done' && $lab)
+                        <div class="sb-coins">@foreach($labelDefs as $lk => [$icon, $lname])@if(! empty($lab[$lk]))<span class="sb-coin" style="border-style:solid" title="{{ $lname }}">{{ $icon }} {{ $lab[$lk] }}</span>@endif @endforeach
+                        @if(! empty($lab['loss']))<span class="sb-coin" style="border-style:solid;color:#F87171;border-color:#7F1D1D" title="Pérdidas prolongadas: 3 o más meses seguidos en negativo">⚠️ {{ $lab['loss'] }}</span>@endif</div>
+                    @else<span class="sb-muted">—</span>@endif</td>
                 <td><span class="sb-badge int">{{ $v3 ? ($h->mode === 'symbol' ? 'Por moneda' : 'Por temporalidad') : 'Anterior a v3' }}</span>
                     <span class="sb-sub" style="margin-top:4px">{{ $ivs }}</span></td>
                 <td><div class="sb-coins">@foreach((array) $h->search_symbols as $sym)<span class="sb-coin val" style="border-style:solid">{{ str_replace('USDT', '', $sym) }}</span>@endforeach</div></td>
@@ -170,6 +177,8 @@
     const URL_STRATEGIES = @json(route('strategies.index'));
     const RUN_ID = {{ $run->id }};
     const FOCUS_LABEL = @json($focuses);
+    const LABELS = @json($labelDefs);   // p139 (D-80): clave => [icono, nombre]
+    const LOSS_MONTHS = {{ \App\Support\SearchLabels::LOSS_STREAK_MONTHS }};
     const $ = id => document.getElementById(id);
     let state = null, data = null, rows = [], onlyLate = true, selected = new Set(), pending = new Set(), timer = null, wasActive = false;
 
@@ -327,6 +336,31 @@
 
     // ── v3 ──────────────────────────────────────────────────────────────────────────────────────────────
     let tab = null;
+    let labOn = new Set(), onlyLoss = false, coinF = '';   // p139: filtros (se combinan; etiquetas: cumple TODAS)
+    const labChips = r => {
+        const l = (r.labels || []).map(k => LABELS[k] ? `<span class="sb-coin" style="border-style:solid;font-size:11px">${LABELS[k][0]} ${SB.esc(LABELS[k][1])}</span>` : '').join('');
+        const a = r.loss_alert ? `<span class="sb-coin" style="border-style:solid;font-size:11px;color:#F87171;border-color:#7F1D1D">⚠️ ${SB.num(r.summary.loss_streak, 0)} meses seguidos perdiendo</span>` : '';
+        return l || a ? `<div class="sb-coins" style="margin-top:6px">${l}${a}</div>` : '';
+    };
+    const passes = r => [...labOn].every(k => (r.labels || []).includes(k)) && (!onlyLoss || r.loss_alert)
+        && (!coinF || (r.survivors || []).includes(coinF));
+    function filterBar(list, shown, symMode) {
+        const coins = [...new Set(list.flatMap(r => r.survivors || []))].sort();
+        if (coinF && !coins.includes(coinF)) coinF = '';
+        const btn = (on, attr, txt, red) => `<button type="button" class="sb-coin${on ? ' on' : ''}" ${attr} style="border-style:solid${red ? ';color:#F87171' : ''}">${txt}</button>`;
+        $('sbFilt3').style.display = list.length ? '' : 'none';
+        $('sbFilt3').innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:12px">
+            <b style="color:var(--color-text-secondary)">Filtrar:</b>
+            ${symMode ? '' : `<label>Moneda <select id="sbCoinF" style="font-size:12px;background:var(--color-surface);color:var(--color-text-primary);border:1px solid var(--color-border-strong);border-radius:6px;padding:2px 6px"><option value="">Todas</option>${coins.map(c => `<option value="${SB.esc(c)}"${c === coinF ? ' selected' : ''}>${SB.esc(c.replace('USDT', ''))}</option>`).join('')}</select></label>`}
+            <span class="sb-muted">Etiquetas (cumple todas):</span>
+            ${Object.entries(LABELS).map(([k, [ic, nm]]) => btn(labOn.has(k), `data-lab="${k}"`, `${ic} ${SB.esc(nm)}`)).join('')}
+            ${btn(onlyLoss, 'data-loss="1"', `⚠️ Solo con pérdidas prolongadas (${LOSS_MONTHS}+ meses)`, true)}
+            <span class="sb-muted" style="margin-left:auto">Mostrando ${shown.length} de ${list.length}</span></div>`;
+        document.querySelectorAll('#sbFilt3 [data-lab]').forEach(b => b.onclick = () => {
+            labOn.has(b.dataset.lab) ? labOn.delete(b.dataset.lab) : labOn.add(b.dataset.lab); renderV3(); });
+        document.querySelectorAll('#sbFilt3 [data-loss]').forEach(b => b.onclick = () => { onlyLoss = !onlyLoss; renderV3(); });
+        if ($('sbCoinF')) $('sbCoinF').onchange = e => { coinF = e.target.value; renderV3(); };
+    }
     // Estado de «Crear en historial» (RQ-01.2): conciliado en el servidor con los backtests que existen
     function createdBadge(r) {
         const c = r.created, id = c ? parseInt(c.backtest_id, 10) : NaN;
@@ -390,6 +424,8 @@
         document.querySelectorAll('#sbTabs .sb-tab').forEach(b => b.onclick = () => { tab = b.dataset.tab; renderV3(); });
 
         const list = symMode ? rows.filter(r => r.symbol === tab) : rows;
+        const shown = list.filter(passes);
+        filterBar(list, shown, symMode);
         const near = symMode ? ((data.near || {})[tab] || []) : (Array.isArray(data.near) ? data.near : []);
         const best = list.length ? Math.max(...list.map(r => r.summary.total_return_pct)) : null;
         const testWins = list.filter(r => r.test && r.test.ret > 0).length;
@@ -407,21 +443,21 @@
             ${H('Win rate', 'win_rate')}${H('Consistencia', 'consist_pct')}<th class="r">PF</th><th class="r">Trades</th><th class="r">DD máx</th>
             ${H('Retorno ' + months + ' m', 'total_return_pct')}${g ? `<th class="r">Elegir ${g.choose} m</th><th class="r">Validación ${g.val} m</th><th class="r">Prueba final ${g.test} m</th>`
                 : `<th class="r">Primeros ${first} m</th><th class="r">Últimos ${late} m</th>`}${symMode ? '' : '<th>Monedas que ganan</th>'}<th></th></tr>`;
-        $('sbEmpty3').style.display = list.length ? 'none' : 'block';
-        $('sbTable3').style.display = list.length ? '' : 'none';
+        $('sbEmpty3').style.display = shown.length ? 'none' : 'block';
+        $('sbTable3').style.display = shown.length ? '' : 'none';
         $('sbFoot3').style.display = rows.length ? '' : 'none';
-        $('sbEmpty3').innerHTML = `<b>Ninguna configuración gana ${symMode ? 'en ' + SB.esc(tab.replace('USDT', '')) : 'en ≥ ¾ de las monedas'} ${g ? 'al elegir y en la validación' : 'en los dos tramos'} con +${SB.num(MIN_RET, 0)} % o más en ${months} meses.</b>`
+        $('sbEmpty3').innerHTML = list.length ? '<b>Ninguna configuración cumple los filtros elegidos.</b> Quita alguno para ver más.' : `<b>Ninguna configuración gana ${symMode ? 'en ' + SB.esc(tab.replace('USDT', '')) : 'en ≥ ¾ de las monedas'} ${g ? 'al elegir y en la validación' : 'en los dos tramos'} con +${SB.num(MIN_RET, 0)} % o más en ${months} meses.</b>`
             + (near.length ? '<div class="sb-near" style="margin-top:8px"><span>Las que más se acercaron:</span>' + near.map(n => `<span>· ${nearText(n)}</span>`).join('') + '</div>'
                            : ' Es un resultado válido: con esta estrategia y temporalidades no apareció una ventaja.');
         const coins3 = r => { const w = r.survivors || [], l = r.discarded || [];
             return `<b class="sb-pos">${w.length} de ${w.length + l.length}</b><span class="sb-sub">ganan: ${short(w) || '—'}</span>`
                  + (l.length ? `<span class="sb-sub">pierden: ${short(l)}</span>` : ''); };
-        $('sbRows3').innerHTML = list.map(r => {
+        $('sbRows3').innerHTML = shown.map(r => {
             const m = r.summary, on = selected.has(r.id), pick = canPick(r);
             return `<tr>
               <td><input type="checkbox" class="sb-chk" data-id="${r.id}" aria-label="Elegir configuración" ${on ? 'checked' : ''} ${pick ? '' : 'disabled'}></td>
               <td>${stars(m)}<span class="sb-sub">Sharpe ${SB.num(m.sharpe_ratio, 2)}</span></td>
-              <td>${SB.cfgTags(r.cfg)}${SB.metaTags(r)}<span class="sb-sub" style="margin-top:4px">${SB.LABEL[r.interval] || r.interval}</span>${dupNote(r)}</td>
+              <td>${SB.cfgTags(r.cfg)}${SB.metaTags(r)}<span class="sb-sub" style="margin-top:4px">${SB.LABEL[r.interval] || r.interval}</span>${dupNote(r)}${labChips(r)}</td>
               <td class="r">${SB.num(m.win_rate, 0)}%</td>
               <td class="r">${SB.num(m.consist_pct, 0)}%<span class="sb-sub">${Math.round(m.consist_pct * months / 100)}/${months} meses</span></td>
               <td class="r ${SB.pfCls(m.profit_factor)}">${SB.num(m.profit_factor)}</td>
@@ -433,12 +469,12 @@
               ${symMode ? '' : `<td class="sb-qd">${coins3(r)}</td>`}
               <td>${createdBadge(r)}</td></tr>`;
         }).join('');
-        $('sbCards3').innerHTML = list.map(r => {
+        $('sbCards3').innerHTML = shown.map(r => {
             const m = r.summary, on = selected.has(r.id), pick = canPick(r);
             return `<div class="sb-rc">
               <div class="sb-rc-top"><label class="sb-switch"><input type="checkbox" class="sb-chk" data-id="${r.id}" ${on ? 'checked' : ''} ${pick ? '' : 'disabled'}>
                 ${stars(m)}</label>${createdBadge(r)}</div>
-              ${SB.cfgTags(r.cfg)}${SB.metaTags(r)}<span class="sb-sub" style="margin-top:4px">${SB.LABEL[r.interval] || r.interval}</span>
+              ${SB.cfgTags(r.cfg)}${SB.metaTags(r)}<span class="sb-sub" style="margin-top:4px">${SB.LABEL[r.interval] || r.interval}</span>${labChips(r)}
               <div class="sb-rc-grid"><div><span>Win rate</span><b>${SB.num(m.win_rate, 0)}%</b></div><div><span>Consistencia</span><b>${SB.num(m.consist_pct, 0)}%</b></div>
                 <div><span>Retorno ${months} m</span><b class="${SB.cls(m.total_return_pct)}">${SB.pct(m.total_return_pct)}</b></div>
                 <div><span>${g ? 'Elegir ' + g.choose : 'Primeros ' + first} m</span><b class="${SB.cls(r.is.ret)}">${SB.pct(r.is.ret)}</b></div>
