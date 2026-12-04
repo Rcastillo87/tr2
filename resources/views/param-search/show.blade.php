@@ -93,8 +93,8 @@
 {{-- Búsquedas anteriores --}}
 <div class="sb-card mt-5" style="overflow:hidden">
     <div style="padding:10px 12px;border-bottom:1px solid var(--color-border-soft);display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 16px;align-items:center">
-        <h3 style="margin:0;font-size:13px;font-weight:600;color:var(--color-text-secondary)">Búsquedas anteriores de esta estrategia (últimas {{ $keep }})</h3>
-        <span class="sb-muted" style="font-size:11px">Eliminar quita la búsqueda y sus resultados; los backtests ya creados en el historial no se tocan.</span>
+        <h3 style="margin:0;font-size:13px;font-weight:600;color:var(--color-text-secondary)">Búsquedas de esta estrategia ({{ $history->total() }} en total)</h3>
+        <span class="sb-muted" style="font-size:11px">Solo «Eliminar» borra una búsqueda (quita sus resultados; los backtests ya creados en el historial no se tocan).</span>
     </div>
     @if($history->isEmpty())
         <div class="sb-hrow sb-muted">Sin búsquedas.</div>
@@ -145,6 +145,16 @@
         </tbody>
     </table>
     </div>
+    {{-- p138: páginas para ver las más viejas (20 por página, la más nueva primero) --}}
+    @if($history->hasPages())
+    <div style="padding:10px 12px;border-top:1px solid var(--color-border-soft);display:flex;justify-content:center;align-items:center;gap:16px;font-size:12px">
+        @if($history->onFirstPage())<span class="sb-muted">« Anterior</span>
+        @else<a href="{{ $history->previousPageUrl() }}" style="color:#9DC0F2;text-decoration:underline">« Anterior</a>@endif
+        <span class="sb-muted">Página {{ $history->currentPage() }} de {{ $history->lastPage() }}</span>
+        @if($history->hasMorePages())<a href="{{ $history->nextPageUrl() }}" style="color:#9DC0F2;text-decoration:underline">Siguiente »</a>
+        @else<span class="sb-muted">Siguiente »</span>@endif
+    </div>
+    @endif
     @endif
 </div>
 

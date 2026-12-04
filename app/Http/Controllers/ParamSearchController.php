@@ -24,12 +24,12 @@ class ParamSearchController extends Controller
     {
         $this->service->reapStale();
         $run->load('strategy');
+        // p138: todas las búsquedas de la estrategia (ya no se borran solas), de HISTORY_PER_PAGE en HISTORY_PER_PAGE
         $history = ParamSearchRun::where('strategy_id', $run->strategy_id)->orderByDesc('id')
-            ->limit(ParamSearchService::KEEP_PER_STRATEGY)
             ->select(['id', 'status', 'intervals', 'search_symbols', 'focus', 'mode', 'created_at', 'strategy_code_md5', 'progress_done', 'progress_total',
                       'results', 'strategy_config', 'strategy_id', 'months', 'validation_symbols'])
             ->selectRaw("results->>'tested' AS tested, coalesce(results->>'robust', results->>'survivors') AS robust, coalesce(results->>'survivors', results->>'validated') AS validated, (results->>'version')::int AS version, (results->>'elapsed_s')::float AS elapsed_s")
-            ->get();
+            ->paginate(ParamSearchService::HISTORY_PER_PAGE)->withQueryString();
         // p130: «Resultado» = lo que se muestra al abrirla (D-58: +5 %), por moneda; sin nada, el motivo. Parámetros de la
         // estrategia cambiados desde la búsqueda (las anteriores a p130 no los guardaron: «editada después»).
         $current = (array) ($run->strategy?->config ?? []);
@@ -56,7 +56,6 @@ class ParamSearchController extends Controller
             'found'   => $found,
             'reasons' => $reasons,
             'changed' => $changed,
-            'keep'    => ParamSearchService::KEEP_PER_STRATEGY,
             'labels'  => ['15' => '15m', '60' => '1h', '120' => '2h', '240' => '4h', 'D' => '1D'],
             'focuses' => ParamSearchService::FOCUSES,
             'codeMd5' => $run->strategy?->code !== null ? md5($run->strategy->code) : null,

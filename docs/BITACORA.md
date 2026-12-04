@@ -90,7 +90,23 @@ del dueño, D-69 a D-72 (p120, p123–p125). Resumen: «Cierre del ciclo 6» aba
 | p134 | `30e4506` | BinHV45 e Ichimoku (Freqtrade) en `docs/estrategias/`; pausar estrategias sin Paper activa; vista previa de estrategias nuevas | D-77 |
 | p135 | `69568f6` | Pausar/activar con la ventana SweetAlert de «Eliminar»; el candado explica por qué | D-77 |
 | p136 | `c94bf02` | «Resultado» del historial = lo que muestran las pestañas; la búsqueda ya no guarda lo que no llega a +5 % | D-74 · D-58 |
-| p137 | (este) | Bitácora: limpieza de datos del dueño (búsquedas, operaciones, backtests a «Manual»); sin código | D-78 |
+| p137 | `0a77056` | Bitácora: limpieza de datos del dueño (búsquedas, operaciones, backtests a «Manual»); sin código | D-78 |
+| p138 | (este) | Las búsquedas ya no se borran solas (antes: últimas 10); historial de 20 en 20 | D-79 |
+
+### Las búsquedas ya no se borran solas; historial paginado (p138) — 04-dic · D-79
+- **Defecto (dueño):** al lanzar una búsqueda, `ParamSearchService::start()` llamaba `prune()` y quedaban solo las
+  últimas 10 terminadas por estrategia: las más viejas, con todos sus resultados, se borraban sin avisar (los backtests
+  creados desde ellas se conservaban). La pantalla mostraba solo esas 10.
+- **Cambio manual en producción (revertido):** el dueño había subido el límite a 20 y paginado de 20 en 20 directo en el
+  servidor (3 archivos sin commit). Con el borrado todavía activo la página 2 nunca se llenaba. Se guardó en
+  `/root/respaldos/cambios_manuales_20261204_220207.diff` y se devolvieron los 3 archivos a p137.
+- **Corrección:** sin `prune()` ni `KEEP_PER_STRATEGY`; una búsqueda solo se borra con «Eliminar» (una, no activa) o al
+  borrar su estrategia. Historial completo de la estrategia, más nueva primero, de `HISTORY_PER_PAGE = 20` en 20
+  (`paginate()->withQueryString()`); título con el total y «« Anterior · Página X de Y · Siguiente »» con el estilo de
+  la pantalla (idea del dueño; boceto aprobado).
+- **Pruebas:** `search_history_paging_test.php` (N1–N4, G1–G3, V1–V5; falla con el código anterior); mutaciones 6/6.
+  Regresión completa.
+
 
 ### Limpieza de datos pedida por el dueño (sin código; anotada en p137) — 02-dic · D-78
 - **Pedido:** borrar las búsquedas y las operaciones de Paper y Real (las abiertas, cerrando antes la Real en Bybit, y

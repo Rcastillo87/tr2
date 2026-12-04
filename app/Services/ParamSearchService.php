@@ -31,7 +31,8 @@ class ParamSearchService
     public const MIN_TOTAL_RETURN_PCT = 5.0;
     /** Modo "por moneda": de 1 a MAX_SYMBOLS_SYMBOL_MODE monedas × todas las temporalidades con datos. */
     public const MAX_SYMBOLS_SYMBOL_MODE = 5;
-    public const KEEP_PER_STRATEGY = 10;
+    /** p138 (dueño 04-dic): las búsquedas ya no se borran solas (antes quedaban las últimas 10); el historial se pagina. */
+    public const HISTORY_PER_PAGE = 20;
     /** Tope técnico (no visible): una búsqueda nunca queda colgada. Job y cola tienen márgenes mayores. */
     public const MAX_MINUTES = 420;   // p132: por etapas (~100 pruebas por moneda y temporalidad en vez de 40)
     public const QUEUE_CONNECTION = 'redis-research';
@@ -134,7 +135,6 @@ class ParamSearchService
         }
 
         RunParamSearchJob::dispatch($run->id)->onConnection(self::QUEUE_CONNECTION)->onQueue(self::QUEUE);
-        $this->prune($strategy->id);
 
         return $run;
     }
@@ -203,15 +203,6 @@ class ParamSearchService
              WHERE (status = 'running' AND coalesce(heartbeat_at, started_at, created_at) < now() - interval '3 minutes')
                 OR (status = 'queued' AND created_at < now() - interval '24 hours')"
         );
-    }
-
-    /** Conserva las últimas KEEP_PER_STRATEGY búsquedas terminadas por estrategia. */
-    public function prune(int $strategyId): void
-    {
-        $keep = ParamSearchRun::where('strategy_id', $strategyId)->orderByDesc('id')
-            ->limit(self::KEEP_PER_STRATEGY)->pluck('id');
-        ParamSearchRun::where('strategy_id', $strategyId)->whereNotIn('id', $keep)
-            ->whereNotIn('status', ParamSearchRun::ACTIVE)->delete();
     }
 
     /**
