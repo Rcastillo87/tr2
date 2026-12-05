@@ -94,7 +94,18 @@ del dueño, D-69 a D-72 (p120, p123–p125). Resumen: «Cierre del ciclo 6» aba
 | p138 | `d513de0` | Las búsquedas ya no se borran solas (antes: últimas 10); historial de 20 en 20 | D-79 |
 | p139 | `5989f45` | Etiquetas en los resultados de búsqueda, alerta de pérdidas prolongadas y filtros; «Destacadas» en el historial | D-80 |
 | p140 | `3fde6e5` | Búsqueda unificada (sin «¿Qué buscas?») y mucho más amplia: todas las herramientas del formulario de backtest | D-81 |
-| p141 | (este) | Auditoría de instrumentos: Real arma el trailing fijo del resto al llenarse el parcial; trailing ATR de Real con la mecha de 1m; 1m también en 15m/30m; «Drawdown bajo» con la caída flotante | D-82 |
+| p141 | `ff15ed5` | Auditoría de instrumentos: Real arma el trailing fijo del resto al llenarse el parcial; trailing ATR de Real con la mecha de 1m; 1m también en 15m/30m; «Drawdown bajo» con la caída flotante | D-82 |
+| p142 | (este) | Pantalla de backtest: «← Volver» regresa a la página exacta de donde se vino (con sus filtros); «Implementar en Paper» se queda en el Historial | D-83 |
+
+### Volver sin perder filtros (p142) — 05-dic · D-83
+- **Pedido del dueño:** «← Volver al Historial» de la pantalla de backtest llevaba siempre a `/backtesting/history/{estrategia}`
+  y se perdían los filtros; «que vuelva a la página de donde vino». «Implementar en Paper» llevaba a «Estrategias y
+  Backtesting»; que se quede en la misma página.
+- **Cambio:** `App\Support\ReturnLink::resolve()` toma la dirección anterior (`url()->previous()`): si es del mismo sitio
+  (http/https) y no es la propia pantalla de backtest ni la raíz, el enlace vuelve a ESA dirección (Historial con filtros
+  y página, la búsqueda, Estrategias u otra), con su texto; si no, el destino de siempre. `implementPaper` termina con
+  `back()` y el mensaje, como «Detener» y «Eliminar». Sin cambio de diseño; no toca el motor.
+- **Pruebas:** `return_link_test.php` (R1–R7, I1): falla con el código anterior; mutaciones 9/9; regresión completa.
 
 ### Auditoría de instrumentos: backtest, búsqueda, Paper y Real (p141) — 05-dic · D-82
 - **Pedido del dueño:** auditar cada campo del backtest en backtest, búsqueda, Paper y Real: que haga lo que debe y no
@@ -107,6 +118,8 @@ del dueño, D-69 a D-72 (p120, p123–p125). Resumen: «Cierre del ciclo 6» aba
   para 15m sube de 3 a 5 min por moneda (cada prueba ≈ 4 veces la de 1h).
 - **Pruebas:** `audit_p141_test.py` y `search_floating_dd_test.php` (nuevas); fallan con el código anterior;
   mutaciones 17/17; regresión completa.
+- **Instalado** 05-dic (`ff15ed5`): regresión 94 Python + 49 PHP en el servidor, motor reiniciado sin errores en
+  engine.log, Paper vigilando sus 2 posiciones abiertas, Horizon reiniciado.
 
 ### Búsqueda unificada y más amplia (p140) — 04-dic · D-81
 - **Pedido del dueño (punto 1 del requerimiento):** quitar «¿Qué buscas?» (ganancia / win rate / consistencia) y que

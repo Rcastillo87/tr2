@@ -399,8 +399,8 @@ class BacktestingController extends Controller
 
         $total = count($summary['created']) + count($summary['updated']) + count($summary['unchanged']);
 
-        return redirect()->route('strategies.index')
-            ->with('status', "Backtest #{$backtest->id} implementado: {$total} moneda(s) activas en Paper.");
+        // p142 (dueño, 05-dic): se queda en la misma página (el Historial con sus filtros), como «Detener» y «Eliminar»
+        return back()->with('status', "Backtest #{$backtest->id} implementado: {$total} moneda(s) activas en Paper.");
     }
 
 

@@ -5,7 +5,7 @@
 > validación». **Método (PROMPT_MAESTRO §6.0):** lectura del código (motor `backtesting/engine.py`, `metrics.py`,
 > `api/v1/backtest.py`, `cli/param_search.py`, `trading/paper_trader.py`, `trading/real_trader.py`,
 > `base_strategy.py`) y medición de solo lectura en el servidor (`lectura_intravela.sh`, 05-dic). Clasificación:
-> **defecto**, **sugerencia** o **refutado**. Arreglos en p141 (D-82).
+> **defecto**, **sugerencia** o **refutado**. Arreglos en p141 (D-82), instalado el 05-dic (`ff15ed5`).
 
 ## Conclusión
 El backtest **no infla de forma importante**. La búsqueda usa el mismo motor, la misma carga de velas

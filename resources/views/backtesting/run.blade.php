@@ -136,6 +136,8 @@
             $returnUrl = route('strategies.index');
             $returnLabel = '← Volver a Estrategias';
         }
+        // p142: a la página exacta de donde se vino (con sus filtros); si no hay una válida, el destino de arriba
+        [$returnUrl, $returnLabel] = \App\Support\ReturnLink::resolve(url()->previous(), request()->getHost(), $returnUrl, $returnLabel);
         $activeStrategy = $backtestToLoad->strategy ?? $strategyToLoad ?? null;
     @endphp
     <a href="{{ $returnUrl }}" class="text-[11px] transition-colors" style="color:var(--color-text-muted);">{{ $returnLabel }}</a>
