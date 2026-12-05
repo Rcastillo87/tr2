@@ -58,7 +58,7 @@
         <table class="sb-rs">
             <thead><tr>
                 <th style="width:30px"></th><th>Estrellas</th><th>Configuración</th><th class="r"><span style="color:#C4B5FD">Retorno ↓</span></th>
-                <th>Monedas que quedan</th><th class="r">PF</th><th class="r">Consistencia</th><th class="r">Trades</th><th class="r">DD máx</th><th>Al final</th>
+                <th>Monedas que quedan</th><th class="r">PF</th><th class="r">Consistencia</th><th class="r">Trades</th><th class="r" title="Caída máxima con la operación abierta (la peor del periodo)">DD máx</th><th>Al final</th>
             </tr></thead>
             <tbody id="sbRows"></tbody>
         </table>
@@ -313,7 +313,7 @@
               <td class="sb-qd">${coinsCell(r)}</td>
               <td class="r ${SB.pfCls(m.profit_factor)}">${SB.num(m.profit_factor)}</td>
               <td class="r">${SB.num(m.consist_pct, 0)}%<span class="sb-sub">${Math.round(m.consist_pct * months / 100)}/${months} meses</span></td>
-              <td class="r">${m.total_trades.toLocaleString('es-CO')}</td><td class="r">${SB.num(m.max_drawdown_pct, 1)}%</td>
+              <td class="r">${m.total_trades.toLocaleString('es-CO')}</td><td class="r">${SB.num(m.max_drawdown_floating_pct ?? m.max_drawdown_pct, 1)}%</td>
               <td>${finalCell(r)}</td></tr>`;
         }).join('');
         $('sbCards').innerHTML = list.map(r => {
@@ -326,7 +326,7 @@
               <div class="sb-rc-grid"><div><span>Retorno</span><b class="${SB.cls(m.total_return_pct)}">${SB.pct(m.total_return_pct)}</b></div>
                 <div><span>PF</span><b class="${SB.pfCls(m.profit_factor)}">${SB.num(m.profit_factor)}</b></div>
                 <div><span>Consistencia</span><b>${SB.num(m.consist_pct, 0)}%</b></div><div><span>Trades</span><b>${m.total_trades}</b></div>
-                <div><span>DD máx</span><b>${SB.num(m.max_drawdown_pct, 1)}%</b></div></div></div>`;
+                <div><span>DD máx</span><b>${SB.num(m.max_drawdown_floating_pct ?? m.max_drawdown_pct, 1)}%</b></div></div></div>`;
         }).join('');
         document.querySelectorAll('.sb-chk[data-id]').forEach(c => c.onchange = () => {
             c.checked ? selected.add(c.dataset.id) : selected.delete(c.dataset.id); renderResults(); });
@@ -442,7 +442,7 @@
 
         const H = (label, k, cls = 'r') => `<th class="${cls}${k === key ? ' key' : ''}">${label}${k === key ? ' ↓' : ''}</th>`;
         $('sbHead3').innerHTML = `<tr><th style="width:30px"></th><th>Estrellas</th><th>Configuración</th>
-            ${H('Win rate', 'win_rate')}${H('Consistencia', 'consist_pct')}<th class="r">PF</th><th class="r">Trades</th><th class="r">DD máx</th>
+            ${H('Win rate', 'win_rate')}${H('Consistencia', 'consist_pct')}<th class="r">PF</th><th class="r">Trades</th><th class="r" title="Caída máxima con la operación abierta (la peor del periodo)">DD máx</th>
             ${H('Retorno ' + months + ' m', 'total_return_pct')}${g ? `<th class="r">Elegir ${g.choose} m</th><th class="r">Validación ${g.val} m</th><th class="r">Prueba final ${g.test} m</th>`
                 : `<th class="r">Primeros ${first} m</th><th class="r">Últimos ${late} m</th>`}${symMode ? '' : '<th>Monedas que ganan</th>'}<th></th></tr>`;
         $('sbEmpty3').style.display = shown.length ? 'none' : 'block';
@@ -463,7 +463,7 @@
               <td class="r">${SB.num(m.win_rate, 0)}%</td>
               <td class="r">${SB.num(m.consist_pct, 0)}%<span class="sb-sub">${Math.round(m.consist_pct * months / 100)}/${months} meses</span></td>
               <td class="r ${SB.pfCls(m.profit_factor)}">${SB.num(m.profit_factor)}</td>
-              <td class="r">${m.total_trades.toLocaleString('es-CO')}</td><td class="r">${SB.num(m.max_drawdown_pct, 1)}%</td>
+              <td class="r">${m.total_trades.toLocaleString('es-CO')}</td><td class="r">${SB.num(m.max_drawdown_floating_pct ?? m.max_drawdown_pct, 1)}%</td>
               <td class="r"><b class="${SB.cls(m.total_return_pct)}">${SB.pct(m.total_return_pct)}</b></td>
               <td class="r ${SB.cls(r.is.ret)}">${SB.pct(r.is.ret)}</td>
               <td class="r"><span class="sb-badge late">${SB.pct(r.oos.ret)}</span></td>

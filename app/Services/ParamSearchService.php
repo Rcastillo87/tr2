@@ -45,7 +45,8 @@ class ParamSearchService
     public const CREATE_STALE_AFTER_S = 9 * 3600;
     /** p140: minutos estimados POR MONEDA en cada temporalidad (rango amplio, ~600 pruebas por moneda y temporalidad;
      *  medido p132 ×6 con margen). Es una estimación: se corrige con lo que tarden las primeras búsquedas. */
-    public const MINUTES_PER_COIN = ['15' => 3.0, '60' => 1.2, '120' => 0.8, '240' => 0.6, 'D' => 0.3];
+    // p141 (S-3): 15m ahora se simula con velas de 1m (≈ 4 veces lo que cuesta 1h por prueba, medido 05-dic)
+    public const MINUTES_PER_COIN = ['15' => 5.0, '60' => 1.2, '120' => 0.8, '240' => 0.6, 'D' => 0.3];
     /** p140: pruebas aproximadas por moneda y temporalidad (etapas 1 a 3c de cli/staged_search.py). */
     public const TESTS_PER_UNIT = 600;
 
@@ -225,7 +226,7 @@ class ParamSearchService
         $ratings = $sharpes = [];
         $trades = $wins = 0;
         $gp = $gl = 0.0;
-        $dd = 0.0;
+        $dd = $ddf = 0.0;
         $monthly = [];
         foreach ($symbols as $sym) {
             $s = $bySymbol[$sym];
@@ -242,6 +243,8 @@ class ParamSearchService
             $gp += (float) ($s['gp'] ?? 0);
             $gl += (float) ($s['gl'] ?? 0);
             $dd = max($dd, (float) ($s['dd'] ?? 0));
+            // p141 (D-2): caída flotante (con la operación abierta); las búsquedas anteriores solo guardaban la de cierres
+            $ddf = max($ddf, (float) ($s['ddf'] ?? $s['dd'] ?? 0));
             foreach ($months as $k => $v) {
                 $monthly[$k] = ($monthly[$k] ?? 0.0) + $v;
             }
@@ -261,6 +264,7 @@ class ParamSearchService
             'avg_monthly_pnl'  => $monthly ? round(array_sum($monthly) / count($monthly), 2) : 0.0,
             'consist_pct'      => $monthly ? round($positive / count($monthly) * 100, 1) : 0.0,
             'max_drawdown_pct' => round($dd, 2),
+            'max_drawdown_floating_pct' => round($ddf, 2),
             // p139 (D-80): racha más larga de meses seguidos en negativo (suma de las monedas), para la alerta
             'loss_streak'      => SearchLabels::lossStreak($monthly),
             'winners'          => array_values(array_filter($symbols, fn ($s) => (float) ($bySymbol[$s]['ret'] ?? 0) > 0)),

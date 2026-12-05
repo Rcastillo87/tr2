@@ -36,12 +36,14 @@ final class SearchLabels
     {
         $pf = (float) ($summary['profit_factor'] ?? 0);
         $zone = $row['meta']['zona'] ?? null;
+        $dd = $summary['max_drawdown_floating_pct'] ?? $summary['max_drawdown_pct'] ?? null;
+        $dd = $dd === null ? null : (float) $dd;
         $hit = [
             'gain'   => (float) ($summary['total_return_pct'] ?? 0) > self::MIN_GAIN_PCT,
             'wr'     => (float) ($summary['win_rate'] ?? 0) >= self::MIN_WIN_RATE,
             'cons'   => (float) ($summary['consist_pct'] ?? 0) > self::MIN_CONSIST_PCT,
-            'dd'     => isset($summary['max_drawdown_pct']) && (int) ($summary['total_trades'] ?? 0) > 0
-                        && (float) $summary['max_drawdown_pct'] <= self::MAX_DD_PCT,
+            // p141 (D-2): con la caída flotante (la peor, con la operación abierta); la de cierres sola la subestima
+            'dd'     => $dd !== null && (int) ($summary['total_trades'] ?? 0) > 0 && $dd <= self::MAX_DD_PCT,
             'pf'     => $pf >= self::MIN_PF,
             'robust' => isset($row['test']['ret']) && (float) $row['test']['ret'] > 0 && is_array($zone)
                         && (int) ($zone['vecinos'] ?? 0) >= 1 && (int) ($zone['ganan'] ?? -1) === (int) $zone['vecinos'],

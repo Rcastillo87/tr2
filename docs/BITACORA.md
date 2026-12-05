@@ -93,7 +93,20 @@ del dueño, D-69 a D-72 (p120, p123–p125). Resumen: «Cierre del ciclo 6» aba
 | p137 | `0a77056` | Bitácora: limpieza de datos del dueño (búsquedas, operaciones, backtests a «Manual»); sin código | D-78 |
 | p138 | `d513de0` | Las búsquedas ya no se borran solas (antes: últimas 10); historial de 20 en 20 | D-79 |
 | p139 | `5989f45` | Etiquetas en los resultados de búsqueda, alerta de pérdidas prolongadas y filtros; «Destacadas» en el historial | D-80 |
-| p140 | (este) | Búsqueda unificada (sin «¿Qué buscas?») y mucho más amplia: todas las herramientas del formulario de backtest | D-81 |
+| p140 | `3fde6e5` | Búsqueda unificada (sin «¿Qué buscas?») y mucho más amplia: todas las herramientas del formulario de backtest | D-81 |
+| p141 | (este) | Auditoría de instrumentos: Real arma el trailing fijo del resto al llenarse el parcial; trailing ATR de Real con la mecha de 1m; 1m también en 15m/30m; «Drawdown bajo» con la caída flotante | D-82 |
+
+### Auditoría de instrumentos: backtest, búsqueda, Paper y Real (p141) — 05-dic · D-82
+- **Pedido del dueño:** auditar cada campo del backtest en backtest, búsqueda, Paper y Real: que haga lo que debe y no
+  infle resultados. Detalle, tabla por campo y medición: `docs/VALIDACION_AUDITORIA_INSTRUMENTOS.md`.
+- **Conclusión:** no hay inflación importante; la búsqueda usa el mismo motor, velas y costos que el backtest. Medición
+  en el servidor (10 estrategias, BTC/ETH, 6 meses): 15m con vela completa +0,37 pp de media solo con BE + trailing.
+- **Arreglos:** D-1 (Real) trailing fijo + «solo para el resto»: se arma al llenarse el parcial, no al abrir · D-2
+  (búsqueda) «Drawdown bajo» y «DD máx» con la caída flotante · S-1 (Real) trailing ATR/escalonado con la mecha de 1m
+  de los últimos 3 min · S-3 velas de 1m también en 15m y 30m (backtest y búsqueda); la estimación de la búsqueda
+  para 15m sube de 3 a 5 min por moneda (cada prueba ≈ 4 veces la de 1h).
+- **Pruebas:** `audit_p141_test.py` y `search_floating_dd_test.php` (nuevas); fallan con el código anterior;
+  mutaciones 17/17; regresión completa.
 
 ### Búsqueda unificada y más amplia (p140) — 04-dic · D-81
 - **Pedido del dueño (punto 1 del requerimiento):** quitar «¿Qué buscas?» (ganancia / win rate / consistencia) y que

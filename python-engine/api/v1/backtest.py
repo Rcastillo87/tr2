@@ -199,6 +199,7 @@ def load_strategy(request: BacktestRequest):
 
 
 WARMUP_BARS = 500  # velas previas al inicio para calentar indicadores (paper usa 500)
+ONE_MINUTE_BAR = timedelta(minutes=1)   # p141 (S-3): toda vela mayor que 1m se simula por dentro con 1m
 
 
 def build_monthly_breakdown(trades: list[dict], initial_balance: float,
@@ -395,12 +396,13 @@ async def load_backtest_data(pool: asyncpg.Pool, symbol: str, interval: str, sta
             macro_df = await load_ohlcv(pool, symbol, MACRO_INTERVAL, m_src.broker, m_from, end)
             coverage['macro'] = m_src.as_dict()
 
-    # 2. Velas de 1m para simular la salida dentro de cada vela (interval >= H1).
-    #    Regla de oro 4: solo si cubren TODO el rango del dataset principal.
+    # 2. Velas de 1m para simular la salida dentro de cada vela (toda temporalidad mayor que 1m; p141, S-3: antes solo
+    #    desde H1, y en 15m/30m el break-even y el trailing se evaluaban con la vela completa, algo optimista con
+    #    trailing: medido 05-dic). Regla de oro 4: solo si cubren TODO el rango del dataset principal.
     #    Si no, vela grande con SL primero (pesimista) en TODO el rango: mezclar
     #    ambos métodos daría un backtest con dos criterios distintos según el mes.
     minute_df = None
-    if interval_delta(interval) >= timedelta(hours=1):
+    if interval_delta(interval) > ONE_MINUTE_BAR:
         data_start = max(df['time'].iloc[0].to_pydatetime(), start) if start else df['time'].iloc[0].to_pydatetime()
         data_end = df['time'].iloc[-1].to_pydatetime() + interval_delta(interval)
         cache_key = (symbol, data_start, data_end)

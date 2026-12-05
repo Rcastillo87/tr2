@@ -419,6 +419,8 @@ def evaluate_segments(name, code, scfg, sym, iv, configs, start, cuts, end, tick
         full = dict(n=int(m['total_trades']), wins=int(m['winning_trades']), wr=finite(m['win_rate'], 2),
                     sharpe=finite(m['sharpe_ratio'], 2), pf=finite(m['profit_factor'], 2),
                     ret=finite(m['total_return_pct'], 2), dd=finite(m['max_drawdown_pct'], 2),
+                    # p141 (D-2): caída con la operación abierta (flotante); la de cierres sola la subestima
+                    ddf=finite(m.get('max_drawdown_floating_pct', m['max_drawdown_pct']), 2),
                     gp=finite(m.get('gross_profit', 0.0)), gl=finite(m.get('gross_loss', 0.0)),
                     m=[finite(by_month.get(k, 0.0)) for k in month_keys(start, end)], m1=data.minute_df is not None)
         segs = [segment_stats(trades, a, b, last=(k == len(edges) - 2)) for k, (a, b) in enumerate(zip(edges, edges[1:]))]

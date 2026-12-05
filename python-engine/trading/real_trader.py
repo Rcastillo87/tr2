@@ -82,6 +82,21 @@ def compute_native_trailing_params(entry_price, side, trailing_distance_pct,
         active_price = entry_price * (1 - buffer_pct)
     return round(trailing_stop_price, 8), round(active_price, 8)
 
+def native_trailing_waits(strategy, partial_planned: bool) -> bool:
+    """
+    p141 (D-1): con trailing fijo (nativo de Bybit) y «trailing solo para el resto» (trailing_after_tp1), el trailing NO
+    se arma al abrir si la operación tiene orden parcial en el TP: se arma cuando esa parte se llena, como el backtest y
+    Paper (el trailing empieza después del cierre parcial). Antes Bybit lo movía desde la apertura.
+    """
+    return (getattr(strategy, 'trailing_mode', None) == 'fixed' and bool(getattr(strategy, 'trailing_after_tp1', False))
+            and partial_planned)
+
+
+# p141 (S-1): el trailing del bot (ATR/escalonado) mira también los máximos/mínimos de las velas de 1m CERRADAS de los
+# últimos minutos (el monitor corre cada minuto; 3 cubren un ciclo perdido), como backtest y Paper, que lo mueven con la
+# mecha de cada minuto. Antes solo veía el precio del momento y perdía los picos.
+TRAIL_LOOKBACK = timedelta(minutes=3)
+
 # Circuit breaker: pausar cuenta tras N errores consecutivos de API
 CIRCUIT_BREAKER_THRESHOLD = 3
 
@@ -1301,12 +1316,14 @@ class RealTrader:
 
     async def _minute_extremes_since_entry(self, trade: dict) -> tuple[float | None, float | None]:
         """(máximo, mínimo) de las velas de 1m CERRADAS desde la entrada (mismo dato que usan backtest y paper)."""
+        return await self._minute_extremes_since(trade, trade['entry_time'])
+
+    async def _minute_extremes_since(self, trade: dict, since: datetime) -> tuple[float | None, float | None]:
+        """(máximo, mínimo) de las velas de 1m CERRADAS posteriores a `since`."""
         broker = await resolve_live_broker(self.pool, trade['symbol'], '1', require_fresh=False)
         if broker is None:
             return None, None
-        entry_time = trade['entry_time']
-        if entry_time.tzinfo is None:
-            entry_time = entry_time.replace(tzinfo=timezone.utc)
+        entry_time = since if since.tzinfo else since.replace(tzinfo=timezone.utc)
         async with self.pool.acquire() as conn:
             row = await conn.fetchrow(
                 """
@@ -1341,6 +1358,53 @@ class RealTrader:
         hi, lo = await self._minute_extremes_since_entry(trade)
         best = hi if long else lo
         return best is not None and (best >= active if long else best <= active)
+
+    async def _native_armed(self, trade_id: int) -> bool:
+        """¿Ya se armó el trailing nativo de esta operación? (registro trailing_native_armed)."""
+        async with self.pool.acquire() as conn:
+            raw = await conn.fetchval("SELECT audit_log FROM real_trades WHERE id = $1", trade_id)
+        return any(isinstance(e, dict) and e.get('action') == 'trailing_native_armed' for e in self._audit_list(raw))
+
+    async def _arm_native_after_partial(self, trade: dict, client, strategy, sl: float) -> bool:
+        """
+        D-1: arma el trailing nativo del resto cuando la parte del TP ya se llenó. Si el precio del parcial ya pasó el
+        activePrice (lo normal: el TP está más lejos que la activación), sin activePrice: Bybit lo activa enseguida, como
+        el backtest, que mueve el trailing desde el minuto siguiente al parcial. Si falla, el monitor reintenta.
+        """
+        side = trade['side']
+        buf = getattr(strategy, 'trailing_activation_buffer_pct', None)
+        buffer_pct = (buf if buf and buf > 0 else NATIVE_TRAILING_MIN_BUFFER_PCT) / 100
+        dist, active = compute_native_trailing_params(float(trade['entry_price']), side, strategy.trailing_distance_pct,
+                                                      buffer_pct=buffer_pct)
+        part = float(trade.get('tp1_partial_price') or trade['tp'])
+        reached = part >= active if side == 'long' else part <= active
+        ok = await client.set_trading_stop(trade['symbol'], sl, 0, trailing_stop=dist,
+                                           active_price=None if reached else active)
+        if ok:
+            await self.log_audit(trade['id'], 'trailing_native_armed', {
+                'trailing_stop': dist, 'active_price': None if reached else active, 'after_partial': True})
+            logger.info(f"[REAL] Trailing NATIVO armado tras el parcial: {trade['symbol']} #{trade['id']} "
+                        f"trailingStop={dist}" + ('' if reached else f" activePrice={active}"))
+        else:
+            logger.warning(f"[REAL] #{trade['id']} {trade['symbol']}: trailing nativo tras el parcial no aceptado; "
+                           f"se reintenta el próximo ciclo")
+        return ok
+
+    async def _trail_price(self, trade: dict, current_price: float, gated: bool) -> float:
+        """
+        S-1: precio para el trailing del bot: el más favorable entre el actual y la mecha de las velas de 1m cerradas de
+        los últimos TRAIL_LOOKBACK (nunca antes de la entrada ni, con trailing solo para el resto, antes del parcial).
+        """
+        long = trade['side'] == 'long'
+        bounds = [trade['entry_time'], datetime.now(timezone.utc) - TRAIL_LOOKBACK]
+        if gated and trade.get('tp1_partial_time') is not None:
+            bounds.append(trade['tp1_partial_time'])
+        since = max(b if b.tzinfo else b.replace(tzinfo=timezone.utc) for b in bounds)
+        hi, lo = await self._minute_extremes_since(trade, since)
+        best = hi if long else lo
+        if best is None:
+            return current_price
+        return max(current_price, best) if long else min(current_price, best)
 
     async def _repair_native_sync(self, trade: dict, position: dict | None, fake_sl: float) -> float:
         """
@@ -1986,6 +2050,9 @@ class RealTrader:
                 await self.log_audit(trade_id, 'tp1_partial_skipped', {
                     'size': size, 'fraction': frac, 'min_qty': min_qty, 'qty_step': qty_step,
                     'reason': 'la parte o el resto quedan bajo el mínimo de Bybit: TP de siempre (cierra todo)'})
+        if trailing_stop_price is not None and native_trailing_waits(strategy_instance, tp1_part is not None):
+            trailing_stop_price = active_price = None   # D-1: se arma cuando se llene la parte del TP
+            logger.info(f"[REAL] Trailing nativo de {symbol}: espera al cierre parcial (trailing solo para el resto)")
         ts_ok = await client.set_trading_stop(
             symbol, sl, 0 if tp1_part else tp1, trailing_stop=trailing_stop_price, active_price=active_price
         )
@@ -2517,8 +2584,14 @@ class RealTrader:
 
             # 1c. Trailing nativo (fixed): ¿activado? Si no, un trailing_applied heredado es un SL ficticio (R-12) y se
             #     repara ANTES del BE y de la alineación, que leen el SL de la DB.
+            #     D-1 (p141): con «trailing solo para el resto» y orden parcial, el trailing nativo no existe hasta que
+            #     se llena esa parte; entonces se arma (y se reintenta cada ciclo hasta que Bybit lo acepte).
             native_active = False
-            if strategy.trailing_mode == "fixed":
+            native_waits = native_trailing_waits(
+                strategy, bool(trade.get("tp1_order_link_id")) or trade.get("tp1_partial_size") is not None)
+            if strategy.trailing_mode == "fixed" and not (native_waits and trade.get("tp1_partial_size") is None):
+                if native_waits and not await self._native_armed(trade_id):
+                    await self._arm_native_after_partial(trade, client, strategy, sl)
                 native_active = await self._native_trailing_activated(trade, strategy, price_cache.get(symbol))
                 if not native_active and trade.get("trailing_applied"):
                     sl = await self._repair_native_sync(trade, position, sl)
@@ -2591,7 +2664,13 @@ class RealTrader:
             # 4. Trailing: 'fixed' = nativo de Bybit (armado al abrir); 'stepped'/'atr' = bot
             trail_gated = bool(getattr(strategy, 'trailing_after_tp1', False)) and trade.get("tp1_partial_size") is None
             if strategy.trailing_mode in ("stepped", "atr") and not trail_gated:
-                new_sl = strategy.calculate_trailing_sl(entry, side, current_price, sl, current_atr=closed_atr)
+                # S-1 (p141): con la mecha de 1m de los últimos minutos, como backtest y Paper; si ese SL ya no protege
+                # (el precio volvió por debajo), el del precio actual (Bybit rechazaría un SL del otro lado del precio)
+                gated = bool(getattr(strategy, 'trailing_after_tp1', False))
+                px = await self._trail_price(trade, current_price, gated)
+                new_sl = strategy.calculate_trailing_sl(entry, side, px, sl, current_atr=closed_atr)
+                if px != current_price and not (new_sl < current_price if long else new_sl > current_price):
+                    new_sl = strategy.calculate_trailing_sl(entry, side, current_price, sl, current_atr=closed_atr)
                 if new_sl != sl and await move_sl(new_sl, f"Trailing {strategy.trailing_mode}", ", trailing_applied=true"):
                     sl = new_sl
             elif strategy.trailing_mode == "fixed" and native_active:
