@@ -92,7 +92,40 @@ del dueño, D-69 a D-72 (p120, p123–p125). Resumen: «Cierre del ciclo 6» aba
 | p136 | `c94bf02` | «Resultado» del historial = lo que muestran las pestañas; la búsqueda ya no guarda lo que no llega a +5 % | D-74 · D-58 |
 | p137 | `0a77056` | Bitácora: limpieza de datos del dueño (búsquedas, operaciones, backtests a «Manual»); sin código | D-78 |
 | p138 | `d513de0` | Las búsquedas ya no se borran solas (antes: últimas 10); historial de 20 en 20 | D-79 |
-| p139 | (este) | Etiquetas en los resultados de búsqueda, alerta de pérdidas prolongadas y filtros; «Destacadas» en el historial | D-80 |
+| p139 | `5989f45` | Etiquetas en los resultados de búsqueda, alerta de pérdidas prolongadas y filtros; «Destacadas» en el historial | D-80 |
+| p140 | (este) | Búsqueda unificada (sin «¿Qué buscas?») y mucho más amplia: todas las herramientas del formulario de backtest | D-81 |
+
+### Búsqueda unificada y más amplia (p140) — 04-dic · D-81
+- **Pedido del dueño (punto 1 del requerimiento):** quitar «¿Qué buscas?» (ganancia / win rate / consistencia) y que
+  una sola búsqueda recorra un rango mucho más amplio que cubra lo de los tres, con todas las herramientas del
+  formulario de backtest actual, sin nada retirado. «No importa» el tiempo (el dueño buscará con 1–2 monedas).
+- **Hallazgo:** desde p132 los tres enfoques probaban exactamente las mismas opciones; solo cambiaba el orden con que
+  pasaban de etapa. Los textos de las tarjetas («objetivos amplios», «break-even temprano», «filtros de régimen») y de
+  la ventana («40 combinaciones», «16 y 8 meses», tiempo) eran de la búsqueda al azar de antes (defecto de p132).
+- **Revisión contra el formulario (`backtesting/run.blade.php`, 39 campos):** se incluyen todas sus herramientas; se
+  dejan fuera las retiradas o sin pantalla (trailing escalonado —cerrado en F-04—, horario, fin de semana, horas/días
+  bloqueados, TP2–TP4, protección por volatilidad, que vive en el JSON) y lo que no decide si gana (riesgo, comisión,
+  slippage, saldo). Los parámetros propios de la estrategia quedan fuera (propuesta del asistente; se puede agregar
+  como etapa aparte). Cada herramienta nueva corre igual en Paper y Real (base_strategy / auto_levels compartidos;
+  `trailing_after_tp1` en los tres desde p129).
+- **Etapas (`cli/staged_search.py`):** 1) SL fijo 0,5–5 % (10) × TP 1–6 veces el SL (9), SL ATR 1–3 (5) × TP 1–4 veces el
+  SL (5) y × TP ATR 1,5–4 (4) = 135, por zona; 2a) BE sin / ⅓ / ½ / al ganar lo arriesgado × trailing sin / ATR 1,5·2·3 /
+  fijo 1·1,5·2,5 %; 2b) activación 0 / 1 %; 2c) cierre en el TP 70/50/30 × trailing solo para el resto; 3a) filtros de a
+  uno (régimen si sirve, macro, volumen, BTC, señal opuesta, duración 24/48/96 siempre o solo en ganancia); 3b) juntos
+  (una duración); 3c) ajustes: ADX 20/30, ambiguo = tendencia, quitando un régimen permitido, volumen 50 / ×1,5.
+  En cada etapa pasan las **5 mejores por ganancia + 5 por win rate (PF ≥ 1,2) + 5 por consistencia**, sin repetir
+  (`best_union`); un filtro «mejora» si sube algún objetivo sin bajar la ganancia. ≈ 600 pruebas por moneda y
+  temporalidad (antes ≈ 100): con datos sintéticos, 400–560.
+- **Búsquedas nuevas = `focus 'all'`** (migración `2026_12_04_01_param_search_focus_all`, con bajada); el servidor lo
+  fija siempre. Sin el filtro «PF ≥ 1,2» del enfoque win rate (lo marca la etiqueta ⚖️). Las de antes se muestran con su
+  enfoque. Resultados ordenados por retorno; las etiquetas de p139 filtran.
+- **Ventana:** sin «¿Qué buscas?»; «Qué se prueba» con las etapas reales; la regla real (Elegir 1–14 y Validación 15–19,
+  +5 % en 24 meses, la Prueba final no descarta); estimación por moneda y temporalidad (`MINUTES_PER_COIN`, aproximada:
+  corregir con las primeras búsquedas reales). Crear desde la búsqueda lleva los regímenes permitidos; las etiquetas de
+  configuración muestran trailing solo para el resto, cierre solo en ganancia y ajustes de régimen.
+- **Pruebas:** `staged_search_test.py` reescrita (A1–A9, B1–B8, C, D, E1–E3) y `search_unified_test.php` (nueva: U1–U7,
+  M1–M4, C1–C2, T1); ajustes en `staged_search_laravel_test` (T4, V1) y `levels_laravel_test` (S2). Fallan con el código
+  anterior; mutaciones 11/11. Regresión completa.
 
 ### Etiquetas, alerta de pérdidas prolongadas y filtros en la búsqueda (p139) — 04-dic · D-80
 - **Pedido del dueño (requerimiento «Mejora del módulo Param Search», puntos 2–5):** etiquetas automáticas, no

@@ -23,13 +23,21 @@ window.SB = window.SB || (function () {
         if (c.trailing_mode === 'fixed') t.push(['Trailing fijo ' + c.trailing_distance_pct + '% · act. ' + c.trailing_activation_buffer_pct + '%']);
         else if (c.trailing_mode === 'atr') t.push(['Trailing ATR ×' + c.trailing_atr_mult + ' · act. ' + c.trailing_activation_buffer_pct + '%']);
         else t.push(['Sin trailing']);
-        if (Number(c.tp1_close_pct) > 0 && Number(c.tp1_close_pct) < 100) t.push(['Cierre en el TP ' + c.tp1_close_pct + '%', 2]);   // D-73
-        if (c.regime_filter) t.push(['Régimen', 1]);
+        if (Number(c.tp1_close_pct) > 0 && Number(c.tp1_close_pct) < 100) t.push(['Cierre en el TP ' + c.tp1_close_pct + '%'
+            + (c.trailing_after_tp1 ? ' · trailing solo para el resto' : ''), 2]);   // D-73; p140: trailing solo para el resto
+        if (c.regime_filter) {   // p140: ajustes del régimen (ADX, ambiguo, regímenes permitidos) si no son los de siempre
+            const RG = { TRENDING: 'tendencia', RANGING: 'lateral', VOLATILE: 'volátil' };
+            const d = [];
+            if (Number(c.regime_adx_trending) !== 25) d.push('ADX ' + c.regime_adx_trending);
+            if (String(c.regime_ambiguous_as).toUpperCase() === 'TRENDING') d.push('ambiguo = tendencia');
+            if (Array.isArray(c.allowed_regimes)) d.push('solo ' + c.allowed_regimes.map(r => RG[r] || r).join(' + '));
+            t.push(['Régimen' + (d.length ? ' · ' + d.join(' · ') : ''), 1]);
+        }
         if (c.macro_trend_filter) t.push(['Macro H4', 1]);
         if (c.btc_trend_filter) t.push(['Tendencia BTC', 1]);
         if (c.volume_filter) t.push(['Volumen ' + c.volume_filter_period + ' ×' + c.volume_filter_mult, 1]);
         if (c.close_on_opposite) t.push(['Señal opuesta', 1]);
-        t.push([Number(c.max_duration) > 0 ? 'Máx ' + c.max_duration + ' velas' : 'Sin límite de duración']);
+        t.push([Number(c.max_duration) > 0 ? 'Máx ' + c.max_duration + ' velas' + (c.max_duration_profit ? ' (cierra solo en ganancia)' : '') : 'Sin límite de duración']);
         return '<div class="sb-cfg">' + t.map(([s, y]) => '<span class="sb-tag' + (y === 2 ? ' b' : (y ? ' y' : '')) + '">' + esc(s) + '</span>').join('') + '</div>';
     }
     // p132: etapa de la búsqueda, zona de SL/TP (vecinos que ganan) y filtro que se probó

@@ -111,7 +111,8 @@ class ParamSearchController extends Controller
             'strategy'          => ['id' => $strategy->id, 'name' => $strategy->name],
             'intervals'         => ParamSearchService::INTERVALS,
             'symbols'           => $byInterval,
-            'minutes'           => ParamSearchService::MINUTES_PER_INTERVAL,
+            'minutes_per_coin'  => ParamSearchService::MINUTES_PER_COIN,   // p140: estimación por moneda y temporalidad
+            'tests_per_unit'    => ParamSearchService::TESTS_PER_UNIT,
             // min_symbols/max_symbols: compatibilidad con la ventana actual (hasta las pantallas del paso 4)
             'limits'            => ['min_symbols' => 1, 'max_symbols' => max(1, ...array_values(array_map('count', $byInterval))),
                                     'max_symbols_symbol_mode' => ParamSearchService::MAX_SYMBOLS_SYMBOL_MODE,
@@ -165,7 +166,7 @@ class ParamSearchController extends Controller
             'symbols.*'   => ['string', 'max:30'],
         ]);
         $data['mode'] ??= count($data['intervals'] ?? []) === 1 ? 'interval' : 'symbol';
-        $data['focus'] ??= 'gain';
+        $data['focus'] = 'all';   // p140 (D-81): una sola búsqueda, sin enfoque (ganancia, win rate y consistencia a la vez)
         $data['sltp'] = 'both';   // p132: la búsqueda por etapas prueba fijos y automáticos (ya no se elige)
 
         return $data;

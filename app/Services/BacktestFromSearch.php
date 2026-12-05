@@ -77,6 +77,11 @@ class BacktestFromSearch
         if (! empty($cfg['trailing_after_tp1'])) {
             $f['trailing_after_tp1'] = 'on';
         }
+        // p140 (D-81, etapa 3c): régimen quitando uno de los permitidos (como los chips «Regímenes permitidos» del formulario)
+        if (isset($cfg['allowed_regimes']) && is_array($cfg['allowed_regimes'])) {
+            $f['allowed_regimes_present'] = '1';
+            $f['allowed_regimes'] = array_values($cfg['allowed_regimes']);
+        }
         foreach (['max_duration_profit', 'close_on_opposite', 'regime_filter', 'macro_trend_filter', 'volume_filter',
                   'btc_trend_filter'] as $cb) {
             if (! empty($cfg[$cb])) {

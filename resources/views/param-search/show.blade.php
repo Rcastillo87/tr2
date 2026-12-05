@@ -198,7 +198,9 @@
         $('sbMeta').textContent = meta;
         $('sbSyms').innerHTML = '<b>Monedas:</b> ' + short(s.search_symbols);
         $('sbFocusLine').style.display = s.focus ? '' : 'none';
-        if (s.focus) $('sbFocusLine').innerHTML = `<span class="sb-badge focus">Enfoque: ${SB.esc(FOCUS_LABEL[s.focus] || s.focus)}</span>
+        if (s.focus) $('sbFocusLine').innerHTML = `<span class="sb-badge focus">${s.focus === 'all' ? 'Búsqueda unificada · ganancia, win rate y consistencia'
+                : 'Enfoque: ' + SB.esc(FOCUS_LABEL[s.focus] || s.focus)}</span>`   // p140: las nuevas son unificadas
+            + `
             <span class="sb-muted" style="margin-left:6px">${s.mode === 'symbol' ? 'Por moneda: cada moneda tiene su propio ranking.'
             : 'Por temporalidad: se acepta si gana en ≥ ¾ de las monedas; métricas de todas.'} Ninguna moneda se descarta después de ver el resultado.</span>`;
         $('sbOutdated').style.display = s.outdated ? 'block' : 'none';

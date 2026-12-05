@@ -23,11 +23,13 @@ class ParamSearchService
     public const SAMPLES = 40;
     public const MODES = ['interval', 'symbol'];
     /** Enfoque (v3): qué combinaciones se prueban (cli/param_search.py SPACES) y cómo se ordenan los resultados. */
-    public const FOCUSES = ['gain' => 'Mayor ganancia', 'wr' => 'Win rate alto', 'cons' => 'Consistencia alta'];
+    /** p140 (D-81): las búsquedas nuevas son 'all' (unificada: ganancia, win rate y consistencia a la vez); las otras
+     *  claves quedan para mostrar las búsquedas de antes. */
+    public const FOCUSES = ['all' => 'Unificada', 'gain' => 'Mayor ganancia', 'wr' => 'Win rate alto', 'cons' => 'Consistencia alta'];
     /** Orden de los resultados por enfoque: métrica principal de summarize() (desempate: retorno total, estrellas). */
     /** D-45 (p93): qué SL/TP se prueban. 'fixed' = como siempre (default). */
     public const SLTPS = ['fixed' => 'Fijos (como hoy)', 'auto' => 'Automáticos', 'both' => 'Los dos y comparar'];
-    public const FOCUS_SORT = ['gain' => 'total_return_pct', 'wr' => 'win_rate', 'cons' => 'consist_pct'];
+    public const FOCUS_SORT = ['all' => 'total_return_pct', 'gain' => 'total_return_pct', 'wr' => 'win_rate', 'cons' => 'consist_pct'];
     /** D-58 (p103): solo se muestran (y se pueden crear) las configuraciones con este retorno total en 24 meses o más. */
     public const MIN_TOTAL_RETURN_PCT = 5.0;
     /** Modo "por moneda": de 1 a MAX_SYMBOLS_SYMBOL_MODE monedas × todas las temporalidades con datos. */
@@ -41,8 +43,11 @@ class ParamSearchService
     /** «Crear en historial» en curso más viejo que esto = interrumpido (espera en cola tras una búsqueda de hasta
      *  MAX_MINUTES + timeout del job de 3900 s, con margen). RQ-01.2 */
     public const CREATE_STALE_AFTER_S = 9 * 3600;
-    /** Minutos medidos/estimados por intervalo (4 monedas + validación). 4h medido: ~3 min. */
-    public const MINUTES_PER_INTERVAL = ['15' => 20, '60' => 13, '120' => 8, '240' => 8, 'D' => 3];   // p132: ×2,5 por etapas
+    /** p140: minutos estimados POR MONEDA en cada temporalidad (rango amplio, ~600 pruebas por moneda y temporalidad;
+     *  medido p132 ×6 con margen). Es una estimación: se corrige con lo que tarden las primeras búsquedas. */
+    public const MINUTES_PER_COIN = ['15' => 3.0, '60' => 1.2, '120' => 0.8, '240' => 0.6, 'D' => 0.3];
+    /** p140: pruebas aproximadas por moneda y temporalidad (etapas 1 a 3c de cli/staged_search.py). */
+    public const TESTS_PER_UNIT = 600;
 
     /** Monedas de Bybit activas en el collector para TODOS los intervalos pedidos. */
     public function availableSymbols(array $intervals): array
@@ -56,22 +61,22 @@ class ParamSearchService
         return $sets ? array_values(array_intersect(...$sets)) : [];
     }
 
-    public function estimateMinutes(array $intervals): int
+    public function estimateMinutes(array $intervals, int $coins = 1): int
     {
-        return (int) array_sum(array_map(fn ($iv) => self::MINUTES_PER_INTERVAL[$iv] ?? 5, $intervals));
+        return (int) ceil(max(1, $coins) * array_sum(array_map(fn ($iv) => self::MINUTES_PER_COIN[$iv] ?? 1.0, $intervals)));
     }
 
     /**
      * Crea la búsqueda y la encola (cola research: corren de a una, en orden de llegada).
      *  - mode "interval": UNA temporalidad y de 1 a todas las monedas con datos en ella.
      *  - mode "symbol":   de 1 a MAX_SYMBOLS_SYMBOL_MODE monedas y TODAS las temporalidades con datos para ellas.
-     *  - focus: gain | wr | cons (FOCUSES).
+     *  - focus: p140 siempre 'all' (unificada); gain | wr | cons solo por compatibilidad.
      * Una sola búsqueda en cola o corriendo por estrategia (índice único en la base).
      *
      * @throws DomainException con un mensaje para el usuario
      */
     public function start(Strategy $strategy, string $mode, array $intervals, array $symbols, ?int $userId,
-                          string $focus = 'gain', string $sltp = 'fixed'): ParamSearchRun
+                          string $focus = 'all', string $sltp = 'fixed'): ParamSearchRun
     {
         if (! $strategy->active) {
             throw new DomainException("«{$strategy->name}» está pausada: actívala en Estrategias para buscar.");
@@ -145,7 +150,7 @@ class ParamSearchService
      *
      * @return array{created: array<int, string>, skipped: array<string, string>}
      */
-    public function startAll(string $mode, array $intervals, array $symbols, ?int $userId, string $focus = 'gain',
+    public function startAll(string $mode, array $intervals, array $symbols, ?int $userId, string $focus = 'all',
                              string $sltp = 'fixed'): array
     {
         $created = $skipped = [];

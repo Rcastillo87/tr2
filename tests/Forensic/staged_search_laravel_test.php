@@ -25,12 +25,13 @@ preg_match("/'redis-research' => \[.*?'retry_after' => (\d+),/s", $read('config/
 $check('T1: tope 420 min (≈ 2,5× por etapas)', $max === 420, $max);
 $check('T2: tope < job = Horizon < retry_after', $max * 60 < $job && $job === $hz && $job < $retry, [$max * 60, $job, $hz, $retry]);
 $check('T3: «crear» colgado solo después de la búsqueda más larga + el job de crear (3900 s)', $stale > $max * 60 + 3900, $stale);
-$check('T4: estimación de minutos ×2,5', str_contains($svc, "MINUTES_PER_INTERVAL = ['15' => 20, '60' => 13, '120' => 8, '240' => 8, 'D' => 3]"));
+$check('T4: estimación por moneda y temporalidad (p140: rango amplio, ~600 pruebas)', str_contains($svc, "MINUTES_PER_COIN = ['15' => 3.0, '60' => 1.2, '120' => 0.8, '240' => 0.6, 'D' => 0.3]")
+    && str_contains($svc, 'public const TESTS_PER_UNIT = 600;'));
 
 $ctl = $read('app/Http/Controllers/ParamSearchController.php');
 $modal = $read('resources/views/param-search/_modal.blade.php');
 $check('V1: siempre «both» (fijos y automáticos) y la ventana no tiene selector de SL/TP', str_contains($ctl, "\$data['sltp'] = 'both'")
-       && ! str_contains($modal, 'id="sbSltp"') && ! str_contains($modal, "\$('sbSltp')") && str_contains($modal, 'Por etapas'));
+       && ! str_contains($modal, 'id="sbSltp"') && ! str_contains($modal, "\$('sbSltp')") && str_contains($modal, 'Una sola búsqueda, por etapas'));   // p140
 $check('V2: los resultados llevan etapa/zona/filtro de cada fila', str_contains($ctl, "'meta'       => \$row['meta'] ?? null"));
 $help = $read('resources/views/param-search/_helpers.blade.php');
 $check('V3: etiquetas: cierre en el TP (solo < 100) y zona/filtro/etapa; metaTags exportada',

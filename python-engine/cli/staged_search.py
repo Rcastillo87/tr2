@@ -1,45 +1,54 @@
 """
-Búsqueda por etapas (dueño, 30-nov; p132). En lugar de sortear 40 combinaciones con todo al azar, cada etapa prueba
-TODAS las opciones de su parte y pasa a la siguiente solo con las mejores. Todas eligen SOLO con el tramo «elegir»
-(primer 60 %); la validación y la prueba final no cambian (cli/param_search.py: accept, symbol/interval_mode_rows).
+Búsqueda por etapas (p132; ampliada y unificada en p140, D-81). Cada etapa prueba TODAS las opciones de su parte y pasa
+a la siguiente solo con las mejores. Todas eligen SOLO con el tramo «elegir» (primer 60 %); la validación y la prueba
+final no cambian (cli/param_search.py: accept, symbol/interval_mode_rows).
 
-  1  SL y TP en cuadrícula (fijos 5×4 y automáticos 3×3), sin gestión ni filtros. Se elige por ZONA: la puntuación
-     propia junto con la de sus vecinos de la cuadrícula (un paso de SL o de TP). Un pico rodeado de pérdidas es suerte.
-  2a gestión: break-even (sin / mitad del TP / al ganar lo que arriesga) × trailing (sin / ATR 2 / ATR 3 / fijo 1,5 %).
-  2b cierre en el TP (D-73): 70 / 50 / 30 % en las que tienen trailing (sin trailing no tiene sentido partir).
-  3a filtros, de a uno: régimen (si la estrategia limita regímenes), macro, volumen, BTC, duración máxima, señal opuesta.
-  3b juntos los filtros que mejoraron a cada una.
-Pasan TOP las mejores de cada etapa. El enfoque decide cómo se ordena: ganancia = retorno; win rate = % de ganadas con
-PF ≥ 1,2; consistencia = % de meses positivos.
-
+p140 (dueño 04-dic): una sola búsqueda, sin enfoque. En cada etapa pasan las TOP mejores por GANANCIA, más las TOP mejores
+por WIN RATE (con PF ≥ 1,2) y las TOP mejores por CONSISTENCIA, sin repetir (best_union). Rango más fino y todas las
+herramientas del formulario de backtest actual (backtesting/run.blade.php), nada de lo retirado (escalonado, horario…):
+  1   SL y TP en cuadrícula: SL fijo 10 × TP 9 (veces el SL) · SL ATR 5 × TP 5 (veces el SL) · SL ATR 5 × TP ATR 4.
+      Se elige por ZONA: la puntuación propia junto con la de sus vecinos (un paso de SL o de TP, misma familia).
+  2a  gestión: break-even (sin / ⅓ / ½ del TP / al ganar lo que arriesga) × trailing (sin / ATR 1,5 · 2 · 3 /
+      fijo 1 · 1,5 · 2,5 %), activación 0,5 %.
+  2b  activación del trailing: 0 / 1 % (además del 0,5 %), solo con trailing.
+  2c  cierre en el TP 70 / 50 / 30 % × «trailing solo para el resto» (no / sí), solo con trailing.
+  3a  filtros de a uno: régimen (si la estrategia limita regímenes), macro H4, volumen, BTC, señal opuesta, duración
+      máxima 24 / 48 / 96 velas (cerrando siempre o solo en ganancia).
+  3b  juntos los filtros que mejoraron a cada base (una sola duración: la mejor).
+  3c  ajustes: régimen (ADX 20 / 30 en vez de 25, ambiguo como tendencia, quitando un régimen permitido) y volumen
+      (periodo 50, multiplicador 1,5), solo en las que ya usan ese filtro.
 Puro (sin base ni motor): tests/Forensic/staged_search_test.py.
 """
 from __future__ import annotations
-
 import json
 
-TOP = 3
+TOP = 5                        # p140: las 5 mejores de cada objetivo (antes 3 del enfoque)
+OBJECTIVES = ('gain', 'wr', 'cons')
 STAGE_MIN_TRADES = 18          # mínimo en «elegir» (≈ 60 % de las 30 operaciones de 24 meses) para poder ordenar
 WR_MIN_PF = 1.2
-SL_GRID = (1.0, 1.5, 2.0, 2.5, 3.0)          # SL fijo (%)
-R_GRID = (1.5, 2.0, 3.0, 4.0)                # TP = R × SL
-ATR_SL_GRID = (1.5, 2.0, 2.5)                # SL automático: veces el ATR
-ATR_R_GRID = (1.5, 2.0, 3.0)                 # TP automático: veces el SL
+SL_GRID = (0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0)     # SL fijo (%)
+R_GRID = (1.0, 1.25, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0)            # TP = R × SL (fijo y SL automático)
+ATR_SL_GRID = (1.0, 1.5, 2.0, 2.5, 3.0)                            # SL automático: veces el ATR
+ATR_R_GRID = (1.0, 1.5, 2.0, 3.0, 4.0)                             # TP automático: veces el SL
+ATR_TP_GRID = (1.5, 2.0, 3.0, 4.0)                                 # TP automático: veces el ATR
+SL_MIN_PCT, SL_MAX_PCT = 0.8, 5.0                                  # topes del SL automático (los del formulario)
 NO_BE_PCT, NO_BE_R = 99.0, 20.0              # «sin break-even» (como la búsqueda de siempre)
-TRAILINGS = (None, ('atr', 2.0), ('atr', 3.0), ('fixed', 1.5))
+BES = ('none', 'third', 'half', 'r1')
+TRAILINGS = (None, ('atr', 1.5), ('atr', 2.0), ('atr', 3.0), ('fixed', 1.0), ('fixed', 1.5), ('fixed', 2.5))
+ACTIVATION = 0.5                             # activación del trailing de la etapa 2a
+ACTIVATIONS = (0.0, 1.0)                     # 2b: además de 0,5
 PARTIALS = (70.0, 50.0, 30.0)
-MAX_DURATION_BARS = 48
-STAGES = ('1', '2a', '2b', '3a', '3b')
-
+DURATIONS = (24, 48, 96)
+STAGES = ('1', '2a', '2b', '2c', '3a', '3b', '3c')
 BASE = dict(be_pct=NO_BE_PCT, trailing_mode=None, trailing_atr_mult=2.0, trailing_distance_pct=1.0,
             trailing_activation_buffer_pct=0.0, regime_filter=False, macro_trend_filter=False, volume_filter=False,
             volume_filter_period=20, volume_filter_mult=1.2, max_duration=0, max_duration_profit=False,
             close_on_opposite=False, regime_adx_trending=25.0, regime_adx_ranging=20.0, regime_ambiguous_as='RANGING',
-            btc_trend_filter=False, tp1_close_pct=100.0)
+            btc_trend_filter=False, tp1_close_pct=100.0, trailing_after_tp1=False)
 
 
 def key(cfg: dict) -> str:
-    """Identidad de una configuración (sin la marca de cuadrícula)."""
+    """Identidad de una configuración (sin las marcas internas _grid / _filter)."""
     return json.dumps({k: v for k, v in cfg.items() if not k.startswith('_')}, sort_keys=True)
 
 
@@ -50,7 +59,8 @@ def clean(cfg: dict) -> dict:
 # ─────────────────────────────── etapas ───────────────────────────────
 
 def stage1() -> list[dict]:
-    """Cuadrícula de SL/TP: 20 fijas + 9 automáticas, sin gestión ni filtros. _grid = (familia, i, j) para las zonas."""
+    """Cuadrícula de SL/TP sin gestión ni filtros. _grid = (familia, i, j) para las zonas:
+    'fixed' SL % × TP veces el SL · 'auto' SL ATR × TP veces el SL · 'auto_atr' SL ATR × TP veces el ATR."""
     out = []
     for i, sl in enumerate(SL_GRID):
         for j, r in enumerate(R_GRID):
@@ -59,47 +69,80 @@ def stage1() -> list[dict]:
         for j, r in enumerate(ATR_R_GRID):
             # sl_pct / tp_pct de respaldo (sin ATR), como el formulario
             out.append(dict(BASE, sl_pct=2.0, tp_pct=round(2.0 * r, 2), sl_level_mode='atr', sl_atr_mult=k,
-                            sl_min_pct=0.8, sl_max_pct=5.0, be_r_mult=NO_BE_R, tp_level_mode='r', tp_r_mult=r,
+                            sl_min_pct=SL_MIN_PCT, sl_max_pct=SL_MAX_PCT, be_r_mult=NO_BE_R, tp_level_mode='r', tp_r_mult=r,
                             _grid=('auto', i, j)))
+        for j, t in enumerate(ATR_TP_GRID):
+            out.append(dict(BASE, sl_pct=2.0, tp_pct=4.0, sl_level_mode='atr', sl_atr_mult=k, sl_min_pct=SL_MIN_PCT,
+                            sl_max_pct=SL_MAX_PCT, be_r_mult=NO_BE_R, tp_level_mode='atr', tp_atr_mult=t,
+                            _grid=('auto_atr', i, j)))
     return out
 
 
 def _with_be(cfg: dict, be: str) -> dict:
-    """be: 'none' | 'half' (a la mitad del TP) | 'r1' (al ganar lo que arriesga)."""
+    """be: 'none' | 'third' (a ⅓ del TP) | 'half' (a la mitad del TP) | 'r1' (al ganar lo que arriesga).
+    Con SL automático va en veces el SL (con TP por ATR, ⅓ y ½ se toman de 3 veces el SL)."""
     c = clean(cfg)
     if c.get('sl_level_mode') == 'atr':
-        c['be_r_mult'] = {'none': NO_BE_R, 'half': round(c.get('tp_r_mult', 2.0) / 2, 2), 'r1': 1.0}[be]
+        r = c.get('tp_r_mult', 3.0) if c.get('tp_level_mode') == 'r' else 3.0
+        c['be_r_mult'] = {'none': NO_BE_R, 'third': round(r / 3, 2), 'half': round(r / 2, 2), 'r1': 1.0}[be]
     else:
-        c['be_pct'] = {'none': NO_BE_PCT, 'half': round(c['tp_pct'] / 2, 2), 'r1': c['sl_pct']}[be]
+        c['be_pct'] = {'none': NO_BE_PCT, 'third': round(c['tp_pct'] / 3, 2), 'half': round(c['tp_pct'] / 2, 2),
+                       'r1': c['sl_pct']}[be]
     return c
 
 
-def _with_trailing(cfg: dict, tr) -> dict:
+def _with_trailing(cfg: dict, tr, activation: float = ACTIVATION) -> dict:
     c = dict(cfg)
     c['trailing_mode'] = tr[0] if tr else None
     c['trailing_atr_mult'] = tr[1] if tr and tr[0] == 'atr' else 2.0
     c['trailing_distance_pct'] = tr[1] if tr and tr[0] == 'fixed' else 1.0
-    c['trailing_activation_buffer_pct'] = 0.5 if tr else 0.0
+    c['trailing_activation_buffer_pct'] = activation if tr else 0.0
     return c
 
 
 def stage2a(bases: list[dict]) -> list[dict]:
-    return [_with_trailing(_with_be(b, be), tr) for b in bases for be in ('none', 'half', 'r1') for tr in TRAILINGS]
+    """Break-even × trailing (sin duplicados: dos BE pueden coincidir en un SL/TP chico)."""
+    out, seen = [], set()
+    for b in bases:
+        for be in BES:
+            for tr in TRAILINGS:
+                c = _with_trailing(_with_be(b, be), tr)
+                if key(c) not in seen:
+                    seen.add(key(c))
+                    out.append(c)
+    return out
 
 
 def stage2b(bases: list[dict]) -> list[dict]:
-    return [dict(clean(b), tp1_close_pct=p) for b in bases if b.get('trailing_mode') for p in PARTIALS]
+    """Activación del trailing 0 / 1 % (además de la de 2a), solo con trailing."""
+    return [dict(clean(b), trailing_activation_buffer_pct=a) for b in bases if b.get('trailing_mode') for a in ACTIVATIONS
+            if a != b.get('trailing_activation_buffer_pct')]
 
 
-FILTERS = ('regime_filter', 'macro_trend_filter', 'volume_filter', 'btc_trend_filter', 'max_duration', 'close_on_opposite')
+def stage2c(bases: list[dict]) -> list[dict]:
+    """Cierre en el TP (70/50/30 %) × trailing solo para el resto, solo con trailing (sin trailing no tiene sentido partir)."""
+    return [dict(clean(b), tp1_close_pct=p, trailing_after_tp1=after)
+            for b in bases if b.get('trailing_mode') for p in PARTIALS for after in (False, True)]
+
+
+# Filtros de la etapa 3a: nombre (lo que se muestra) -> cambios. Las duraciones son un solo grupo (en 3b, una sola).
+FILTERS = {
+    'regime_filter': dict(regime_filter=True),
+    'macro_trend_filter': dict(macro_trend_filter=True),
+    'volume_filter': dict(volume_filter=True),
+    'btc_trend_filter': dict(btc_trend_filter=True),
+    'close_on_opposite': dict(close_on_opposite=True),
+    **{f'duración {n}': dict(max_duration=n, max_duration_profit=False) for n in DURATIONS},
+    **{f'duración {n} en ganancia': dict(max_duration=n, max_duration_profit=True) for n in DURATIONS},
+}
+
+
+def _group(f: str) -> str:
+    return 'duración' if f.startswith('duración') else f
 
 
 def _with_filter(cfg: dict, f: str) -> dict:
-    c = clean(cfg)
-    if f == 'max_duration':
-        c['max_duration'] = MAX_DURATION_BARS
-    else:
-        c[f] = True
+    c = dict(clean(cfg), **FILTERS[f])
     c['_filter'] = f
     return c
 
@@ -109,16 +152,47 @@ def stage3a(bases: list[dict], regime: bool) -> list[dict]:
 
 
 def stage3b(bases: list[dict], improved: dict[str, list[str]]) -> list[dict]:
-    """Cada base con TODOS los filtros que la mejoraron por separado (si fueron 2 o más)."""
+    """Cada base con TODOS los filtros que la mejoraron por separado (si fueron 2 o más grupos): de las duraciones
+    que mejoraron, solo la primera de la lista (improved_filters las ordena de mejor a peor)."""
     out = []
     for b in bases:
-        fs = improved.get(key(b), [])
+        fs, groups = [], set()
+        for f in improved.get(key(b), []):
+            if _group(f) not in groups:
+                groups.add(_group(f))
+                fs.append(f)
         if len(fs) >= 2:
             c = clean(b)
             for f in fs:
-                c = _with_filter(c, f)
+                c = dict(c, **FILTERS[f])
             c['_filter'] = '+'.join(fs)
             out.append(c)
+    return out
+
+
+def stage3c(bases: list[dict], regimes: list[str] | None) -> list[dict]:
+    """Ajustes de los filtros que ya usa cada base: régimen (ADX 20 o 30 en vez de 25 —lateral 5 menos—, ambiguo como
+    tendencia, quitando uno de los regímenes permitidos de la estrategia) y volumen (periodo 50, ×1,5)."""
+    out, seen = [], set()
+
+    def add(c, tag):
+        c = dict(c, _filter=tag)
+        if key(c) not in seen:
+            seen.add(key(c))
+            out.append(c)
+
+    for b in bases:
+        c0 = clean(b)
+        if c0.get('regime_filter'):
+            for adx in (20.0, 30.0):
+                add(dict(c0, regime_adx_trending=adx, regime_adx_ranging=adx - 5), f'régimen ADX {adx:g}')
+            add(dict(c0, regime_ambiguous_as='TRENDING'), 'régimen ambiguo = tendencia')
+            if regimes and len(regimes) > 1:
+                for r in regimes:
+                    add(dict(c0, allowed_regimes=[x for x in regimes if x != r]), f'régimen sin {r}')
+        if c0.get('volume_filter'):
+            for per, mult in ((50, 1.2), (20, 1.5), (50, 1.5)):
+                add(dict(c0, volume_filter_period=per, volume_filter_mult=mult), f'volumen {per} ×{mult:g}')
     return out
 
 
@@ -143,7 +217,7 @@ def choose_stats(entries: list[tuple], split_idx: int) -> dict:
 
 
 def value(st: dict, focus: str) -> float:
-    """Lo que ordena el enfoque (más es mejor). Win rate: con PF < 1,2 queda por debajo de cualquiera que lo cumpla."""
+    """Lo que ordena cada objetivo (más es mejor). Win rate: con PF < 1,2 queda por debajo de cualquiera que lo cumpla."""
     if focus == 'wr':
         return (st['wins'] / st['n'] * 100) if st['n'] and st['pf'] >= WR_MIN_PF else st['pf'] - 100
     if focus == 'cons':
@@ -175,7 +249,7 @@ def zones(cfgs: list[dict], stats: dict[str, dict], focus: str) -> dict[str, dic
 
 
 def best(cfgs: list[dict], stats: dict[str, dict], focus: str, zone: dict | None = None, top: int = TOP) -> list[dict]:
-    """Las TOP mejores (con operaciones suficientes en «elegir»), sin repetir. zone: puntuación de zona (etapa 1)."""
+    """Las TOP mejores de UN objetivo (con operaciones suficientes en «elegir»), sin repetir. zone: zona (etapa 1)."""
     seen, ranked = set(), []
     for c in cfgs:
         k = key(c)
@@ -187,19 +261,36 @@ def best(cfgs: list[dict], stats: dict[str, dict], focus: str, zone: dict | None
     return [c for _, c in ranked[:top]]
 
 
-def improved_filters(bases: list[dict], tried: list[dict], stats: dict[str, dict], focus: str) -> dict[str, list[str]]:
-    """Etapa 3a: por base, los filtros que la mejoraron (mayor puntuación y con operaciones suficientes)."""
-    out: dict[str, list[str]] = {}
+def best_union(cfgs: list[dict], stats: dict[str, dict], top: int = TOP, with_zones: bool = False) -> list[dict]:
+    """p140: las TOP mejores por ganancia + las TOP por win rate + las TOP por consistencia, sin repetir (en ese
+    orden). with_zones (etapa 1): cada objetivo ordena por su propia zona."""
+    out, seen = [], set()
+    for f in OBJECTIVES:
+        for c in best(cfgs, stats, f, zones(cfgs, stats, f) if with_zones else None, top):
+            if key(c) not in seen:
+                seen.add(key(c))
+                out.append(c)
+    return out
+
+
+def _improves(cand: dict, base: dict) -> bool:
+    """Mejora a su base en ALGÚN objetivo sin empeorar la ganancia."""
+    return cand['ret'] >= base['ret'] and any(value(cand, f) > value(base, f) for f in OBJECTIVES)
+
+
+def improved_filters(bases: list[dict], tried: list[dict], stats: dict[str, dict]) -> dict[str, list[str]]:
+    """Etapa 3a: por base, los filtros (de a uno) que la mejoraron, de mejor a peor por retorno."""
+    out: dict[str, list[tuple]] = {}
     for b in bases:
         kb = key(b)
         if kb not in stats:
             continue
         for c in tried:
             f = c.get('_filter')
-            if not f or '+' in f:
+            if not f or '+' in f or f not in FILTERS:
                 continue
             kc = key(c)
-            base_of = key({**clean(c), **({'max_duration': b['max_duration']} if f == 'max_duration' else {f: b[f]})})
-            if base_of == kb and kc in stats and valid(stats[kc]) and value(stats[kc], focus) > value(stats[kb], focus):
-                out.setdefault(kb, []).append(f)
-    return out
+            base_of = key({**clean(c), **{k: b.get(k, BASE.get(k)) for k in FILTERS[f]}})
+            if base_of == kb and kc in stats and valid(stats[kc]) and _improves(stats[kc], stats[kb]):
+                out.setdefault(kb, []).append((stats[kc]['ret'], f))
+    return {k: [f for _, f in sorted(v, key=lambda x: -x[0])] for k, v in out.items()}

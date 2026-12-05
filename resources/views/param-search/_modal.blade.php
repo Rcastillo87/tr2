@@ -1,4 +1,4 @@
-{{-- Ventana "Buscar configuración" (Estrategias). Enfoque: ganancia | win rate | consistencia. Modos: por temporalidad
+{{-- Ventana "Buscar configuración" (Estrategias). p140 (D-81): una sola búsqueda, sin enfoque. Modos: por temporalidad
      (1 temporalidad, 1..N monedas) | por moneda (1..5 monedas, todas las temporalidades con datos, cada moneda por separado).
      Para una estrategia o para todas (en cola). Requiere _styles y _helpers. --}}
 <div class="sb-overlay" id="sbModal" role="dialog" aria-modal="true" aria-labelledby="sbTitle">
@@ -9,16 +9,16 @@
         </div>
         <div class="sb-mb" id="sbBody">
             <div id="sbActive" class="sb-alert warn" style="display:none;order:0"></div>
-            <div style="order:0">
-                <span class="sb-t">¿Qué buscas?</span>
-                <div class="sb-focus" id="sbFocus"></div>
-                <div class="sb-help">En los tres enfoques solo se aceptan configuraciones que ganan. El enfoque decide cómo se ordena en cada etapa y el orden de los resultados.</div>
-            </div>
-            {{-- p132: sin selector de SL/TP: la búsqueda por etapas prueba todo (fijos y automáticos, cierre en el TP) --}}
+            {{-- p140 (D-81): sin selector de enfoque: en cada etapa pasan las mejores por ganancia, win rate y consistencia --}}
             <div style="order:0">
                 <span class="sb-t">Qué se prueba</span>
-                <div class="sb-help">Por etapas: primero SL y TP (fijos y automáticos, eligiendo zonas que ganan y no picos sueltos),
-                    después break-even, trailing y cierre en el TP (100/70/50/30 %), y al final los filtros de a uno.</div>
+                <div class="sb-help">Una sola búsqueda, por etapas, con todas las herramientas del formulario de backtest:
+                    <b>1)</b> SL y TP (fijos de 0,5 a 5 % con TP de 1 a 6 veces el SL, y automáticos según el ATR), eligiendo zonas
+                    que ganan y no picos sueltos; <b>2)</b> break-even, trailing (fijo y ATR) y su activación, y cierre en el TP
+                    (70/50/30 %, con o sin trailing para el resto); <b>3)</b> filtros de a uno (régimen, macro H4, volumen, BTC,
+                    señal opuesta, duración máxima), juntos los que mejoran, y sus ajustes (ADX, regímenes, volumen).
+                    En cada etapa pasan las mejores por <b>ganancia</b>, por <b>win rate</b> y por <b>consistencia</b>, sin repetir;
+                    en los resultados, las etiquetas (💰 🎯 📅 🛡️ ⚖️ 🧱) muestran en qué destaca cada una.</div>
             </div>
             <div style="order:0">
                 <span class="sb-t">¿Cómo quieres buscar?</span>
@@ -59,13 +59,7 @@
     const URL_START_ALL = @json(route('strategies.search.start-all'));
     const URL_SHOW = @json(route('strategies.search.show', '__RUN__'));
     const PREFERRED = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'XRPUSDT'];
-    const FOCUS = {
-        gain: ['Ordena por retorno total de 24 meses.', 'Prueba objetivos amplios y trailing.', 'Se ordena por retorno total.'],
-        wr:   ['Ordena por % de trades ganadores.', 'Prueba objetivos cercanos y break-even temprano.',
-               'Además exige profit factor ≥ 1,2, para que ganar seguido no signifique perder plata.'],
-        cons: ['Ordena por % de meses en positivo.', 'Prueba filtros de régimen, macro y volumen.', 'Se ordena por meses en positivo; empates, por retorno.'],
-    };
-    let opt = null, target = null, mode = 'interval', iv = null, coins = new Set(), focus = 'gain', sltp = 'both';
+    let opt = null, target = null, mode = 'interval', iv = null, coins = new Set(), sltp = 'both';
     // D-45 (p93): qué SL/TP se prueban. 'fixed' = como siempre (default)
     const SLTP = {
         fixed: ['SL y TP en %: 1 % / 2 %, 1,5 % / 3 %…', 'Prueba solo SL y TP fijos, exactamente como hasta ahora.'],
@@ -85,14 +79,11 @@
     function render() {
         document.querySelectorAll('#sbModes button').forEach(b => {
             b.classList.toggle('on', b.dataset.mode === mode); b.setAttribute('aria-pressed', b.dataset.mode === mode); });
-        $('sbFocus').innerHTML = Object.entries(opt.focuses || {}).map(([k, label]) => `<button type="button" data-focus="${k}"
-            class="${k === focus ? 'on' : ''}" aria-pressed="${k === focus}"><b>${SB.esc(label)}</b><small>${SB.esc(FOCUS[k][0])}</small>
-            <small class="sb-sub">${SB.esc(FOCUS[k][1])}</small></button>`).join('');
-        document.querySelectorAll('#sbFocus button').forEach(b => b.onclick = () => { focus = b.dataset.focus; render(); });
-        $('sbRule').innerHTML = `Una configuración se acepta solo si <b>gana en los primeros 16 meses</b> (donde se elige) <b>y también en los
-            últimos 8</b> (que nunca se usan para elegir), con <b>${opt.limits.min_trades ?? 30} o más operaciones</b>`
-            + (mode === 'interval' ? ', en al menos <b>¾ de las monedas</b> elegidas (las métricas son de todas).' : ', en cada moneda por separado.')
-            + ` <span class="sb-muted">${SB.esc(FOCUS[focus][2])}</span>`;
+        // p140: la regla real de la búsqueda por etapas (tres tramos de los 24 meses)
+        $('sbRule').innerHTML = `Una configuración entra a la lista solo si <b>gana al Elegir (meses 1–14)</b> y <b>también en la Validación
+            (meses 15–19)</b>, que nunca se usa para elegir, con <b>${opt.limits.min_trades ?? 30} o más operaciones</b>`
+            + (mode === 'interval' ? ', en al menos <b>¾ de las monedas</b> elegidas (las métricas son de todas),' : ', en cada moneda por separado,')
+            + ` y con <b>+5 % o más en los 24 meses</b>. La <b>Prueba final</b> (meses 20–24) se muestra, pero no descarta.`;
         const avail = available();
         [...coins].forEach(c => { if (!avail.includes(c)) coins.delete(c); });
 
@@ -125,10 +116,13 @@
 
         const ok = coins.size > 0 && (mode === 'interval' ? !!iv : ivsFor([...coins]).length > 0);
         const nIv = mode === 'interval' ? (iv ? 1 : 0) : ivsFor([...coins]).length;
-        const bt = coins.size * nIv * opt.limits.samples;
+        // p140: estimación por moneda y temporalidad (rango amplio); es aproximada
+        const ivList = mode === 'interval' ? (iv ? [iv] : []) : ivsFor([...coins]);
+        const bt = coins.size * nIv * (opt.tests_per_unit || 600);
+        const mins = Math.max(1, Math.ceil(coins.size * ivList.reduce((a, i) => a + ((opt.minutes_per_coin || {})[i] ?? 1), 0)));
         $('sbEst').style.display = bt ? '' : 'none';
-        $('sbEst').innerHTML = `<span>${coins.size} moneda(s) × ${nIv} temporalidad(es) × ${opt.limits.samples} combinaciones = ${bt.toLocaleString('es-CO')} backtests</span>
-            <b>≈ ${Math.max(1, Math.round((bt * 0.35 + coins.size * 10) / 60))} min</b>`;
+        $('sbEst').innerHTML = `<span>${coins.size} moneda(s) × ${nIv} temporalidad(es) × ≈ ${(opt.tests_per_unit || 600).toLocaleString('es-CO')} pruebas = ≈ ${bt.toLocaleString('es-CO')} backtests</span>
+            <b>≈ ${mins < 60 ? mins + ' min' : Math.floor(mins / 60) + ' h ' + (mins % 60) + ' min'}</b>`;
         $('sbStart').disabled = !!(opt.active && !target.all) || !ok;
 
         document.querySelectorAll('#sbIntervals button.sb-opt:not([disabled])').forEach(b => b.onclick = () => {
@@ -148,7 +142,7 @@
         coins = new Set(b.dataset.all === '1' ? available() : []); render(); });
 
     async function open(t, optionsId) {
-        target = t; opt = null; mode = 'interval'; iv = '240'; coins = new Set(); focus = 'gain'; sltp = 'both';
+        target = t; opt = null; mode = 'interval'; iv = '240'; coins = new Set(); sltp = 'both';
         $('sbTitle').textContent = t.all ? '🔍 Buscar en todas las estrategias' : '🔍 Buscar configuración';
         $('sbSub').textContent = 'Cargando opciones…';
         $('sbStart').textContent = t.all ? `Buscar en las ${t.all} estrategias` : 'Iniciar búsqueda';
@@ -157,7 +151,7 @@
         try { opt = await SB.api(URL_OPTIONS.replace('__ID__', optionsId)); }
         catch (e) { $('sbSub').textContent = 'No se pudieron cargar las opciones: ' + e.message; return; }
 
-        const what = `prueba ${opt.limits.samples} combinaciones por temporalidad y te muestra solo las que ganan. No crea nada hasta que tú elijas.`;
+        const what = `una sola búsqueda por etapas (≈ ${(opt.tests_per_unit || 600).toLocaleString('es-CO')} pruebas por moneda y temporalidad) que te muestra solo las que ganan, con sus etiquetas. No crea nada hasta que tú elijas.`;
         $('sbSub').textContent = t.all ? `Una búsqueda por estrategia activa (${t.all}); quedan en cola y corren una tras otra · ${what}` : `${t.name} · ${what}`;
         $('sbFixed').innerHTML = `<div><span>Periodo</span>${opt.limits.months} meses</div><div><span>Comisión</span>${opt.fixed.commission_pct}% por lado</div>
             <div><span>Slippage</span>${opt.fixed.slippage_pct}% por lado</div><div><span>Riesgo</span>${opt.fixed.risk_pct}% por operación</div>`;
@@ -177,7 +171,7 @@
 
     window.sbStart = async function () {
         $('sbStart').disabled = true;
-        const body = JSON.stringify({ mode, focus, sltp, intervals: mode === 'interval' ? [iv] : [], symbols: [...coins] });
+        const body = JSON.stringify({ mode, sltp, intervals: mode === 'interval' ? [iv] : [], symbols: [...coins] });
         try {
             if (target.all) {
                 const r = await SB.api(URL_START_ALL, { method: 'POST', body });

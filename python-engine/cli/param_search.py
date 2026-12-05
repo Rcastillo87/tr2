@@ -71,7 +71,8 @@ TRAILING = [None, ('atr', 2.0), ('atr', 3.0), ('fixed', 1.5)]
 # Módulo Estrategias (v3): el enfoque elegido decide dónde se busca (y cómo se ordena: lo hace Laravel).
 #   gain: objetivos amplios y trailing (dejar correr) · wr: objetivos cercanos y break-even temprano (cerrar seguido)
 #   cons: objetivos medios con filtros de régimen/macro/volumen más frecuentes (evitar meses malos)
-FOCUSES = ('gain', 'wr', 'cons')
+FOCUSES = ('gain', 'wr', 'cons')          # espacios de los modos de consola (SPACES) y búsquedas de antes
+RUN_FOCUSES = ('all',) + FOCUSES          # p140: 'all' = unificada (las búsquedas nuevas)
 SPACES = {
     'gain': dict(sltp=[(1.5, 3.0), (2.0, 4.0), (1.5, 4.5), (2.5, 5.0), (3.0, 6.0), (2.0, 6.0)],
                  trailing=[None, ('atr', 2.0), ('atr', 3.0), ('fixed', 1.5), ('fixed', 2.5)],
@@ -126,6 +127,16 @@ def regime_useful(code: str) -> bool:
         return frozenset(_compile_strategy_class(code).allowed_regimes) != ALL_REGIMES
     except Exception:
         return True   # si no compila aquí, fallará igual en evaluate(); no se decide nada
+
+
+def strategy_regimes(code: str) -> list:
+    """p140: regímenes que permite la estrategia (orden fijo), para «quitando uno» de la etapa 3c."""
+    from backtesting.strategies.loader import _compile_strategy_class
+    try:
+        allowed = set(_compile_strategy_class(code).allowed_regimes)
+    except Exception:
+        return []
+    return [r for r in ('TRENDING', 'RANGING', 'VOLATILE') if r in allowed]
 
 
 def with_auto_levels(cfg: dict, rng: random.Random, focus: str | None) -> dict:
@@ -533,6 +544,10 @@ def row_cfg(config: dict) -> dict:
     out = {**{k: config[k] for k in BASE_KEYS}, **{k: config[k] for k in AUTO_KEYS if k in config}}
     if float(config.get('tp1_close_pct', 100) or 100) < 100:   # D-73 (p132): cierre en el TP de la búsqueda por etapas
         out['tp1_close_pct'] = config['tp1_close_pct']
+        if config.get('trailing_after_tp1'):                  # p140: trailing solo para el resto
+            out['trailing_after_tp1'] = True
+    if config.get('allowed_regimes') is not None:             # p140 (3c): régimen quitando uno de los permitidos
+        out['allowed_regimes'] = list(config['allowed_regimes'])
     return out
 
 
@@ -595,34 +610,46 @@ def sltp_id(cfg: dict) -> tuple:
     return (cfg.get('sl_level_mode'), cfg['sl_pct'], cfg['tp_pct'], cfg.get('sl_atr_mult'), cfg.get('tp_r_mult'))
 
 
-def staged_plan(units: list, evaluate_stage, stats_fn, focus: str, regime: bool) -> dict:
+def staged_plan(units: list, evaluate_stage, stats_fn, focus: str, regime: bool, regimes: list | None = None) -> dict:
     """
-    Búsqueda por etapas (p132, cli/staged_search.py) sobre varias unidades a la vez. unidad = (intervalo, monedas):
-    por moneda, una por moneda; por temporalidad, una con todas las monedas (se ordena con la suma de todas).
-    evaluate_stage(etapa, {unidad: configs}) corre los backtests; stats_fn(unidad, configs) -> {clave: «elegir»}.
-    Devuelve las zonas de la etapa 1 por (unidad, SL/TP).
+    Búsqueda por etapas (p132; ampliada y unificada en p140, cli/staged_search.py) sobre varias unidades a la vez.
+    unidad = (intervalo, monedas): por moneda, una por moneda; por temporalidad, una con todas las monedas (se ordena
+    con la suma de todas). evaluate_stage(etapa, {unidad: configs}) corre los backtests; stats_fn(unidad, configs) ->
+    {clave: «elegir»}. p140: en cada etapa pasan las mejores por ganancia, win rate y consistencia (best_union); el
+    enfoque (focus) ya no decide (se conserva el parámetro por las búsquedas en cola de antes). regimes: los regímenes
+    que permite la estrategia (para «quitando uno» en 3c). Devuelve las zonas de la etapa 1 por (unidad, SL/TP).
     """
     from cli import staged_search as ss
     zone_by, bases, cands = {}, {}, {u: ss.stage1() for u in units}
     evaluate_stage('1', cands)
     for u in units:
         st = stats_fn(u, cands[u])
-        z = ss.zones(cands[u], st, focus)
+        z = ss.zones(cands[u], st, 'gain')   # la de ganancia: «vecinos que ganan» no depende del objetivo
         for c in cands[u]:
             if ss.key(c) in z:
                 zone_by[(u, sltp_id(c))] = z[ss.key(c)]
-        bases[u] = ss.best(cands[u], st, focus, z)
-    cands = {u: ss.stage2a(bases[u]) for u in units}
-    evaluate_stage('2a', cands)
-    bases = {u: ss.best(cands[u], stats_fn(u, cands[u]), focus) for u in units}
-    cands = {u: ss.stage2b(bases[u]) for u in units}
-    evaluate_stage('2b', cands)
-    bases = {u: ss.best(bases[u] + cands[u], stats_fn(u, bases[u] + cands[u]), focus) for u in units}
+        bases[u] = ss.best_union(cands[u], st, with_zones=True)
+
+    def step(stage, make, keep_bases=False):
+        nonlocal bases
+        cs = {u: make(bases[u]) for u in units}
+        evaluate_stage(stage, cs)
+        pool = {u: (bases[u] + cs[u]) if keep_bases else cs[u] for u in units}
+        bases = {u: ss.best_union(pool[u], stats_fn(u, pool[u])) for u in units}
+        return cs
+
+    step('2a', ss.stage2a)
+    step('2b', ss.stage2b, keep_bases=True)
+    step('2c', ss.stage2c, keep_bases=True)
     cands = {u: ss.stage3a(bases[u], regime) for u in units}
     evaluate_stage('3a', cands)
-    improved = {u: ss.improved_filters(bases[u], cands[u], stats_fn(u, bases[u] + cands[u]), focus) for u in units}
-    cands = {u: ss.stage3b(bases[u], improved[u]) for u in units}
-    evaluate_stage('3b', cands)
+    improved = {u: ss.improved_filters(bases[u], cands[u], stats_fn(u, bases[u] + cands[u])) for u in units}
+    pool = {u: bases[u] + cands[u] for u in units}
+    cands3b = {u: ss.stage3b(bases[u], improved[u]) for u in units}
+    evaluate_stage('3b', cands3b)
+    pool = {u: pool[u] + cands3b[u] for u in units}
+    bases = {u: ss.best_union(pool[u], stats_fn(u, pool[u])) for u in units}
+    evaluate_stage('3c', {u: ss.stage3c(bases[u], regimes) for u in units})
     return zone_by
 
 
@@ -649,7 +676,7 @@ def run_mode(run_id: int, max_minutes: float) -> int:
     try:
         intervals = [str(x) for x in json.loads(row['intervals'])]
         search = [str(x) for x in json.loads(row['search_symbols'])]
-        focus = row['focus'] if row['focus'] in FOCUSES else 'gain'
+        focus = row['focus'] if row['focus'] in RUN_FOCUSES else 'all'
         sltp = row.get('sltp') if row.get('sltp') in SLTP_CHOICES else 'fixed'   # D-45 (columna de p93)
         mode = row['mode'] if row['mode'] in ('interval', 'symbol') else 'interval'
         bad = [iv for iv in intervals if iv not in ALLOWED_INTERVALS]
@@ -671,6 +698,7 @@ def run_mode(run_id: int, max_minutes: float) -> int:
 
         deadline = t0 + max_minutes * 60
         use_regime = regime_useful(code)
+        regimes = strategy_regimes(code)   # p140: para «quitando uno» (3c)
         # p132: búsqueda por etapas (cli/staged_search.py). Elige solo con «elegir»; la validación no cambia.
         from cli import staged_search as ss
         mk = month_keys(start, end_n)
@@ -723,7 +751,7 @@ def run_mode(run_id: int, max_minutes: float) -> int:
                 units = [(iv, (sym,)) for iv in intervals if DATA.get((sym, iv)) is not None]
                 zone_by.update(staged_plan(
                     units, lambda st, cands: [eval_unit(st, u[0], sym, cs) for u, cs in cands.items()],
-                    stats_fn, focus, use_regime))
+                    stats_fn, focus, use_regime, regimes))
                 drop_data([sym])
         else:
             # Por temporalidad: cada etapa ordena con la suma de TODAS las monedas -> una pasada por moneda y etapa
@@ -738,7 +766,7 @@ def run_mode(run_id: int, max_minutes: float) -> int:
                             eval_unit(st, u[0], sym, cs)
                     drop_data([sym])
 
-            zone_by = staged_plan(units, eval_stage, stats_fn, focus, use_regime)
+            zone_by = staged_plan(units, eval_stage, stats_fn, focus, use_regime, regimes)
 
         configs: dict = {}
         per_cfg: dict = {}
