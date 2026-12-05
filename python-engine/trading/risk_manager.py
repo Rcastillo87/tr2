@@ -29,3 +29,9 @@ class RiskManager:
                 """
             )
         return row is not None
+
+    async def is_paper_paused(self) -> bool:
+        """p143 (D-84): Paper pausado desde su pantalla (clave paper_paused_at). Solo Paper: Real no la lee."""
+        async with self.pool.acquire() as conn:
+            row = await conn.fetchrow("SELECT key FROM python_engine_state WHERE key = 'paper_paused_at'")
+        return row is not None

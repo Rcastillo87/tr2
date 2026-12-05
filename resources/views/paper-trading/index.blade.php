@@ -5,6 +5,37 @@
 @section('content')
 <style>button, a[href] { cursor: pointer; }</style>
 
+{{-- p143 (D-84): pausa de Paper (solo Paper; Real sigue igual) --}}
+@if (session('status'))
+    <div class="rounded-lg border p-3 mb-3 text-sm" style="background:#16331F; border-color:#1E4A2E; color:var(--color-profit);">{{ session('status') }}</div>
+@endif
+@if (session('error'))
+    <div class="rounded-lg border p-3 mb-3 text-sm" style="background:#3A1A1C; border-color:#5A2226; color:var(--color-loss);">{{ session('error') }}</div>
+@endif
+<div id="paperPauseBar" class="flex items-center justify-between gap-2 mb-3 flex-wrap">
+    <div>
+        @if ($pausedAt)
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-medium border" style="background:#3A2E12; color:#F5C451; border-color:#5A4A1E;">
+                ⏸ PAUSADO desde {{ $pausedAt->copy()->setTimezone('America/Bogota')->format('d-m H:i') }} · no abre operaciones nuevas; las abiertas se siguen vigilando
+            </span>
+        @endif
+    </div>
+    @can('viewAnalysisTools')
+        @if ($pausedAt)
+            <form method="POST" action="{{ route('paper-control.resume') }}" id="paperResumeForm" class="inline">
+                @csrf
+                <input type="hidden" name="mode" id="paperResumeMode" value="keep">
+                <button type="button" onclick="paperResume()" class="text-xs px-3 py-1.5 rounded border font-medium" style="background:#16331F; color:var(--color-profit); border-color:#1E4A2E;">▶ Encender Paper</button>
+            </form>
+        @else
+            <form method="POST" action="{{ route('paper-control.pause') }}" id="paperPauseForm" class="inline">
+                @csrf
+                <button type="button" onclick="paperPause()" class="text-xs px-3 py-1.5 rounded border font-medium" style="background:#3A2E12; color:#F5C451; border-color:#5A4A1E;">⏸ Pausar Paper</button>
+            </form>
+        @endif
+    @endcan
+</div>
+
 {{-- Filtros --}}
 <form method="GET" action="{{ route('paper-trading.index') }}" id="filterForm">
     <div class="flex items-center gap-2 mb-4 flex-wrap">
@@ -292,6 +323,33 @@
 @endsection
 
 @push('scripts')
+<script>
+// p143 (D-84): pausar y encender Paper con SweetAlert
+const PAPER_SWAL = { background: '#11161F', color: '#E5E9F0', cancelButtonColor: '#232B38', customClass: { popup: 'rounded-xl border' } };
+function paperPause() {
+    Swal.fire(Object.assign({}, PAPER_SWAL, {
+        title: '¿Pausar Paper?', text: 'No abrirá operaciones nuevas; las abiertas se siguen vigilando. Real no cambia.',
+        icon: 'warning', showCancelButton: true, confirmButtonText: 'Pausar', cancelButtonText: 'Cancelar', confirmButtonColor: '#B8860B',
+    })).then(r => { if (r.isConfirmed) document.getElementById('paperPauseForm').submit(); });
+}
+function paperResume() {
+    const c = @json($pauseCounts ?? ['open' => 0, 'closed' => 0]);
+    Swal.fire(Object.assign({}, PAPER_SWAL, {
+        title: 'Encender Paper',
+        html: '¿Deseas borrar el historial de Paper antes de volver a encenderlo?<br><br>' +
+              '<b>Sí, borrar</b> elimina TODAS las operaciones de Paper: cerradas y abiertas (' + c.closed + ' cerradas, ' +
+              c.open + ' abiertas). Las configuraciones se conservan.',
+        icon: 'question', showDenyButton: true, showCancelButton: true,
+        confirmButtonText: 'Sí, borrar y encender', denyButtonText: 'No, solo encender', cancelButtonText: 'Cancelar',
+        confirmButtonColor: '#F2545B', denyButtonColor: '#1E4A2E',
+    })).then(r => {
+        if (r.isConfirmed || r.isDenied) {
+            document.getElementById('paperResumeMode').value = r.isConfirmed ? 'wipe' : 'keep';
+            document.getElementById('paperResumeForm').submit();
+        }
+    });
+}
+</script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <script>
 const equityData = {!! json_encode($equityCurvePct) !!};

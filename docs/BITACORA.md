@@ -95,7 +95,24 @@ del dueño, D-69 a D-72 (p120, p123–p125). Resumen: «Cierre del ciclo 6» aba
 | p139 | `5989f45` | Etiquetas en los resultados de búsqueda, alerta de pérdidas prolongadas y filtros; «Destacadas» en el historial | D-80 |
 | p140 | `3fde6e5` | Búsqueda unificada (sin «¿Qué buscas?») y mucho más amplia: todas las herramientas del formulario de backtest | D-81 |
 | p141 | `ff15ed5` | Auditoría de instrumentos: Real arma el trailing fijo del resto al llenarse el parcial; trailing ATR de Real con la mecha de 1m; 1m también en 15m/30m; «Drawdown bajo» con la caída flotante | D-82 |
-| p142 | (este) | Pantalla de backtest: «← Volver» regresa a la página exacta de donde se vino (con sus filtros); «Implementar en Paper» se queda en el Historial | D-83 |
+| p142 | `a0bb9f6` | Pantalla de backtest: «← Volver» regresa a la página exacta de donde se vino (con sus filtros); «Implementar en Paper» se queda en el Historial | D-83 |
+| p143 | (este) | Pausar / encender Paper desde su pantalla (solo Paper); al encender, opción de borrar todo su historial con respaldo | D-84 |
+
+### Pausar y encender Paper (p143) — 05-dic · D-84
+- **Pedido del dueño:** pausar Paper desde su pantalla; al encender, una ventana pregunta si se borra el historial de
+  Paper (operaciones cerradas y abiertas): «Sí, borrar y encender» / «No, solo encender» / «Cancelar».
+- **Cómo funciona:** solo Paper (Real sigue igual; el kill switch global frena los dos y sigue existiendo, sin
+  pantalla). Pausado = clave `paper_paused_at` en `python_engine_state` (sin migración). El motor la lee en cada tick
+  (`RiskManager.is_paper_paused`): no abre operaciones nuevas ni reversas; las abiertas se siguen vigilando (SL, TP,
+  trailing, duración, cierre por señal opuesta). Motivo en el diagnóstico: «Paper pausado».
+- **Encender borrando** (`App\Services\PaperPause::resume`): en una transacción con la tabla bloqueada, respaldo JSON de
+  TODAS las operaciones en `storage/app/paper_backups/paper_trades_<fecha>.json` y luego el borrado; si el respaldo
+  falla no se borra nada y Paper sigue pausado. Las configuraciones no se tocan. Solo administración.
+- **Pruebas:** `paper_pause_test.py` (P1–P5, motor) y `paper_pause_test.php` (S1–S5 con base simulada en memoria, sin
+  PostgreSQL —D-56—; C, V, D): fallan con el código anterior; mutaciones 13/13; regresión completa.
+- **BinHV45 e Ichimoku (D-77):** cargadas y probadas; descartadas por el dueño («ya son pésimas»). Lectura del 05-dic:
+  Ichimoku −23 % a −60 % en 6 meses (BTC/ETH, 15m/1h); BinHV45 2–3 operaciones en 6 meses (pensada para 1–5 min en
+  Freqtrade). Recomendado pausarlas con el candado de Estrategias.
 
 ### Volver sin perder filtros (p142) — 05-dic · D-83
 - **Pedido del dueño:** «← Volver al Historial» de la pantalla de backtest llevaba siempre a `/backtesting/history/{estrategia}`

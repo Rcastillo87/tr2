@@ -855,6 +855,7 @@ class PaperTrader:
         evaluations: list[dict] = []   # decisión de cada config en este tick (diagnóstico RQ-01.5)
 
         kill = await self.risk_manager.is_kill_switch_active()
+        paused = await self.risk_manager.is_paper_paused()   # p143 (D-84): pausa de Paper (Real sigue)
 
         # Solo el kill switch manual (igual que real); sin pausas automáticas (no las simula el backtest).
         # Con kill switch no se abren posiciones nuevas, pero las abiertas se siguen gestionando: la salida por
@@ -879,6 +880,9 @@ class PaperTrader:
             exit_rule = self._opposite_rule(open_row) if open_row is not None else None
             if kill and exit_rule is None:
                 decide('kill_switch', "KILL SWITCH activo — sin nuevas entradas")
+                continue
+            if paused and exit_rule is None:
+                decide('paper_paused', "Paper PAUSADO — sin nuevas entradas")
                 continue
             if open_row is not None and exit_rule is None:
                 decide('open_position', f"{symbol}: ya tiene posicion abierta")
@@ -956,7 +960,7 @@ class PaperTrader:
                     continue
                 signal_close = candle_open + interval_delta(interval)   # como el motor: sale en el open siguiente
                 await self.close_trade(open_row, px, 'opposite_signal', (signal_close, signal_close))
-                if exit_rule == 'exit' or kill:
+                if exit_rule == 'exit' or kill or paused:   # pausado: cierra por señal opuesta, sin reversa
                     decide('closed_opposite', f"{symbol}: CERRADA {open_row['side']} por señal opuesta @ {px}")
                     continue
                 if not regime_ok:

@@ -29,6 +29,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/',     [PaperTradingController::class, 'index'])->name('index');
         Route::get('/live', [PaperTradingController::class, 'live'])->name('live');
     });
+    // p143 (D-84): pausar / encender Paper; solo administración (la sección Paper es de solo mirar para el consultor)
+    Route::middleware('can:viewAnalysisTools')->prefix('paper-control')->name('paper-control.')->group(function () {
+        Route::post('/pausar', [PaperTradingController::class, 'pause'])->name('pause');
+        Route::post('/encender', [PaperTradingController::class, 'resume'])->name('resume');
+    });
 
     // Backtesting
     Route::middleware('can:viewAnalysisTools')->prefix('backtesting')->name('backtesting.')->group(function () {

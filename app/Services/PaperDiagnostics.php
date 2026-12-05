@@ -18,6 +18,7 @@ class PaperDiagnostics
     /** Motivo del motor => [grupo, texto]. Grupos en orden de prioridad para la pantalla. */
     public const CODES = [
         'kill_switch'           => ['problem', 'Kill switch'],
+        'paper_paused'          => ['problem', 'Paper pausado'],
         'build_error'           => ['problem', 'Error de la estrategia'],
         'collector_stale'       => ['problem', 'Collector atrasado'],
         'insufficient_data'     => ['problem', 'Datos insuficientes'],

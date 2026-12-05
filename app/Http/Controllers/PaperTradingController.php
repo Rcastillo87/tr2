@@ -102,7 +102,12 @@ class PaperTradingController extends Controller
             $diagnostics = null;
         }
 
+        $pause = app(\App\Services\PaperPause::class);
+        $pausedAt = $pause->pausedAt();
+
         return view('paper-trading.index', [
+            'pausedAt'        => $pausedAt,                                   // p143 (D-84)
+            'pauseCounts'     => $pausedAt ? $pause->counts() : null,
             'diagnostics'     => $diagnostics,
             'openTrades'      => $openTrades,
             'closedTrades'    => $closedTrades,
@@ -120,6 +125,34 @@ class PaperTradingController extends Controller
             'filterInterval'  => $filterInterval,
             'filterResult'    => $filterResult,
         ]);
+    }
+
+    /** p143 (D-84): pausa solo Paper; las abiertas se siguen vigilando. */
+    public function pause()
+    {
+        \Illuminate\Support\Facades\Gate::authorize('viewAnalysisTools');
+        app(\App\Services\PaperPause::class)->pause(auth()->id());
+
+        return back()->with('status', 'Paper pausado: no abrirá operaciones nuevas; las abiertas se siguen vigilando.');
+    }
+
+    /** p143 (D-84): enciende Paper; mode=wipe borra antes todas sus operaciones (con respaldo), mode=keep las conserva. */
+    public function resume(Request $request)
+    {
+        \Illuminate\Support\Facades\Gate::authorize('viewAnalysisTools');
+        $mode = $request->validate(['mode' => 'required|in:keep,wipe'])['mode'];
+        try {
+            $r = app(\App\Services\PaperPause::class)->resume($mode === 'wipe', auth()->id());
+        } catch (\Throwable $e) {
+            Log::error('[PAPER] no se pudo encender: ' . $e->getMessage());
+
+            return back()->with('error', 'No se pudo encender Paper (sigue pausado y no se borró nada): ' . $e->getMessage());
+        }
+        $msg = $mode === 'wipe'
+            ? "Paper encendido desde cero: se borraron {$r['closed']} operación(es) cerradas y {$r['open']} abierta(s)."
+            : 'Paper encendido con su historial.';
+
+        return back()->with('status', $msg);
     }
 
     public function live(Request $request)
