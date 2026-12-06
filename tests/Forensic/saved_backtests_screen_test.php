@@ -116,9 +116,7 @@ try {
         $html = 'EXCEPCION: ' . $e->getMessage() . ' @ ' . basename($e->getFile()) . ':' . $e->getLine();
     }
     $firstActive = $truth->where('paper', 'active')->keys()->first();
-    $redir = app(BacktestingController::class)->saved(Request::create('/backtesting/guardados', 'GET', ['paper' => 'none']));
-    $check('P0: la dirección vieja /guardados redirige al Historial con sus filtros', $redir->getStatusCode() === 302
-        && str_contains($redir->getTargetUrl(), '/backtesting/history') && str_contains($redir->getTargetUrl(), 'paper=none'), $redir->getTargetUrl());
+    // p152: la dirección vieja /guardados se quitó (redirigía al Historial)
     $check('P1: la pantalla renderiza con el filtro «Operando», trae la tarjeta de un backtest operando y la cabecera de totales',
         ! str_starts_with($html, 'EXCEPCION') && str_contains($html, 'operando en Paper')
         && ($firstActive === null || str_contains($html, 'id="bt-' . $firstActive . '"')), substr($html, 0, 200));

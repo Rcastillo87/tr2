@@ -87,16 +87,14 @@ r = asyncio.run(run(slippage=0.0, funding=False, problems=['Aviso: BTCUSDT 60 ti
 check('E2: slippage 0 + sin funding + huecos -> quality_ok False con 3 motivos y ready_for_paper False',
       r.get('quality_ok') is False and len(r.get('quality_reasons') or []) == 3 and r.get('ready_for_paper') is False,
       (r.get('quality_ok'), r.get('quality_reasons'), r.get('ready_for_paper')))
-check('E2: los motivos de calidad aparecen en pass_reasons (los muestra el Excel)',
+check('E2: los motivos de calidad aparecen en pass_reasons (los muestra la pantalla del backtest)',
       sum(1 for x in r.get('pass_reasons', []) if x.startswith('Calidad:')) == 3, r.get('pass_reasons'))
 r = asyncio.run(run(commission=0.02))
 check('E3: comisión 0.02% -> no lista para Paper', r.get('quality_ok') is False and r.get('ready_for_paper') is False,
       r.get('quality_reasons'))
 
-xl = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'app', 'Exports', 'BacktestMonthlyExport.php'),
-          encoding='utf-8').read()
-check("X1: el Excel muestra «Aprobada» con ready_for_paper (y passed solo para resultados anteriores)",
-      "$result['ready_for_paper'] ?? $result['passed'] ?? false" in xl)
+check("X1: sin exportación a Excel (D-88): el archivo ya no existe",
+      not os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'app', 'Exports', 'BacktestMonthlyExport.php')))
 
 print(f"\nRESULTADO: {'TODO OK' if fails == 0 else f'{fails} FALLO(S)'}")
 sys.exit(1 if fails else 0)

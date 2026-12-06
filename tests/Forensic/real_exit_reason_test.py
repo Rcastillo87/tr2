@@ -122,71 +122,14 @@ async def part_settle():
 
 
 # ── Endpoint de reclasificación de los históricos ──
-async def part_reclassify():
-    rows = [
-        {'id': 92, 'symbol': 'ENAUSDT', 'side': 'short', 'entry_price': 0.13687, 'entry_time': now - timedelta(days=5),
-         'exit_time': now - timedelta(days=5) + timedelta(hours=10), 'exit_price': 0.1308, 'trailing_applied': False},
-        {'id': 94, 'symbol': 'DOGEUSDT', 'side': 'short', 'entry_price': 0.06459, 'entry_time': now - timedelta(days=5),
-         'exit_time': now - timedelta(days=5) + timedelta(hours=2), 'exit_price': 0.064, 'trailing_applied': False},
-    ]
-    orders = {'ENAUSDT': {'stopOrderType': 'TakeProfit'}, 'DOGEUSDT': {'stopOrderType': 'UNKNOWN', 'createType': 'CreateByUser'}}
-
-    class RConn(rr.RecConn):
-        async def fetch(self, sql, *a):
-            return rows if "exit_reason = 'closed_other'" in sql else []
-
-    class RPool(rr.RecPool):
-        def acquire(self):
-            pool = self
-
-            class _C:
-                async def __aenter__(self_):
-                    return RConn(pool.s)
-
-                async def __aexit__(self_, *e):
-                    return False
-            return _C()
-
-    class RClient(rp.FakeClient):
-        windows = []
-
-        async def get_closed_pnl_history(self, symbol, entry, since, limit=20, end_time_ms=None):
-            RClient.windows.append((since, end_time_ms))
-            r = next(x for x in rows if x['symbol'] == symbol)
-            return [rec(r['exit_time'], float(r['exit_price']), order_id='O-' + symbol, entry=float(r['entry_price']))]
-
-        async def get_close_order(self, symbol, order_id, around_ms):
-            return orders[symbol]
-
-    async def run(apply):
-        s = {'exec': []}
-        pool = RPool(s)
-
-        async def _pool():
-            return pool
-        api.get_json_pool, api.RealTrader, api._build_broker_client = _pool, RealTrader, (lambda acc: RClient())
-        acc = api.AccountPayload(id=11, broker='bybit', account_type='demo', api_key='k', api_secret='s', subscriptions=[])
-        out = await api.reclassify_exits(api.ReclassifyRequest(accounts=[acc], apply=apply), x_internal_api_key=api.INTERNAL_API_KEY)
-        return s, out
-
-    s, out = await run(False)
-    res = {r['trade_id']: r for r in out['results']}
-    upd = [a for sql, a in s['exec'] if 'SET exit_reason' in sql]
-    check('R1 sin apply: propone #92 -> take_profit_1, #94 sin dato; no escribe nada',
-          res[92]['to'] == 'take_profit_1' and res[94]['to'] is None and not upd, (res, upd))
-    check('R2 el closed-pnl se pide con ventana hasta el cierre (Bybit da 7 días sin ventana)',
-          RClient.windows and all(w[1] is not None and w[1] - w[0] <= 7 * 86_400_000 for w in RClient.windows), RClient.windows)
-    s, out = await run(True)
-    upd = [a for sql, a in s['exec'] if 'SET exit_reason' in sql]
-    audit = s.get('audit') or []
-    check('R3 con apply: actualiza solo #92 (la de dato de Bybit) y solo si sigue closed_other',
-          upd == [('take_profit_1', 92)] and any("exit_reason = 'closed_other'" in sql for sql, a in s['exec'] if 'SET exit_reason' in sql), upd)
-    check("R4 deja 'exit_reason_corrected' con la orden de Bybit en el historial",
-          any(e.get('action') == 'exit_reason_corrected' and e['data'].get('to') == 'take_profit_1'
-              and e['data'].get('stop_order_type') == 'TakeProfit' for e in audit), [e.get('action') for e in audit])
+def part_reclassify():
+    # p152 (dueño 06-dic): la reclasificación de una sola vez (R-16) ya se aplicó (0 «closed_other» en el servidor):
+    # su endpoint y su comando se quitaron. La regla (close_trigger_reason) sigue en el cierre de cada operación.
+    check('R1: p152: sin el endpoint ni el comando de reclasificación de una sola vez',
+          not hasattr(api, 'reclassify_exits') and not hasattr(api, 'ReclassifyRequest')
+          and not os.path.exists(os.path.join(os.getcwd(), '..', 'app', 'Console', 'Commands', 'RealReclassifyExits.php')))
 
 
-# ── Ventana del closed-pnl en el cliente real ──
 async def part_window():
     seen = []
 
@@ -226,7 +169,7 @@ async def part_window():
 
 
 asyncio.run(part_settle())
-asyncio.run(part_reclassify())
+part_reclassify()
 asyncio.run(part_window())
 print(f"\nRESULTADO: {'TODO OK' if fails == 0 else f'{fails} FALLO(S)'}")
 sys.exit(1 if fails else 0)

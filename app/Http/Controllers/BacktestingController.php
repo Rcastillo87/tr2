@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use App\Models\CollectorConfig;
 use App\Models\PaperStrategyConfig;
@@ -431,12 +430,6 @@ class BacktestingController extends Controller
         return view('backtesting.history', compact('rows', 'filters', 'strategies', 'symbols', 'totals', 'canSearch', 'preferredHolders'));
     }
 
-    /** Dirección anterior de «Backtests guardados» (p53): ahora es el Historial. */
-    public function saved(Request $request)
-    {
-        return redirect()->route('backtesting.history', $request->query());
-    }
-
     public function destroyBacktest(Backtest $backtest, StrategyConfigSync $sync)
     {
         Gate::authorize('viewAnalysisTools');
@@ -629,52 +622,5 @@ class BacktestingController extends Controller
         return $ok
             ? redirect()->route('backtesting.run', ['backtest_id' => $extra['backtest_id'] ?? null])->with('status', $message)
             : back()->withErrors(['error' => $message]);
-    }
-
-    /**
-     * Endpoint AJAX: devuelve el rango de fechas disponible para un simbolo/intervalo,
-     * usado para calibrar el selector de meses en el formulario.
-     */
-    public function dataRange(string $symbol, string $interval)
-    {
-        try {
-            $response = Http::withHeaders([
-                'X-Internal-API-Key' => config('trading.python_internal_api_key'),
-            ])->timeout(10)->get(
-                config('trading.python_engine_url') . "/v1/backtest/data-range/{$symbol}/{$interval}"
-            );
-
-            if ($response->successful()) {
-                return response()->json($response->json('data'));
-            }
-        } catch (\Throwable $e) {
-            Log::warning('Backtesting: error obteniendo rango de fechas — ' . $e->getMessage());
-        }
-
-        return response()->json(null);
-    }
-
-    /**
-     * Exporta el ultimo resultado de backtest (desglose mensual) a Excel.
-     * Recibe el resultado completo como JSON en el request (enviado por el formulario
-     * tras correr el backtest, para no tener que re-ejecutar el backtest).
-     */
-    public function exportExcel(Request $request)
-    {
-        $request->validate([
-            'result' => ['required', 'string'],
-        ]);
-
-        $result = json_decode($request->input('result'), true);
-
-        if (!$result || empty($result['monthly_breakdown'])) {
-            return back()->withErrors(['result' => 'No hay datos de desglose mensual para exportar.']);
-        }
-
-        $strategy = $result['strategy'] ?? 'backtest';
-        $symbol   = $result['symbol'] ?? '';
-        $filename = 'backtest_' . str_replace(' ', '_', $strategy) . '_' . $symbol . '_' . now()->format('Ymd_His') . '.xlsx';
-
-        return \App\Exports\BacktestMonthlyExport::download($result, $filename);
     }
 }

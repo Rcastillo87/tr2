@@ -23,7 +23,7 @@ from collectors.bars import bars_frame
 from collectors.funding_collector import FundingData, load_funding
 from backtesting.strategies.loader import build_strategy
 from collectors.broker_resolver import (
-    SESSION_MARKET_BROKERS, coverage_by_broker, interval_delta, pick_best_source, resolve_backtest_source,
+    SESSION_MARKET_BROKERS, coverage_by_broker, interval_delta, resolve_backtest_source,
 )
 
 load_dotenv()
@@ -528,32 +528,6 @@ async def run_backtest(request: BacktestRequest):
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         logger.error(f"Backtest error: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
-
-
-@router.get("/backtest/data-range/{symbol}/{interval}")
-async def get_data_range(symbol: str, interval: str):
-    """Rango disponible de la MEJOR fuente única (la unión de fuentes sobrestima la historia real)."""
-    try:
-        pool = await get_pool()
-        try:
-            src = pick_best_source(await coverage_by_broker(pool, symbol, interval))
-        finally:
-            await pool.close()
-
-        if src is None:
-            return {"status": "ok", "data": None}
-
-        return {
-            "status": "ok",
-            "data": {
-                "first_date": src.first_bar.isoformat(),
-                "last_date":  src.last_bar.isoformat(),
-                "total_bars": src.bars,
-                "broker":     src.broker,
-            }
-        }
-    except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
 

@@ -15,7 +15,7 @@ registrado no es el de Bybit, no se separa: queda como control en el historial (
 Estados (`real_trades.executions_status`): NULL pendiente (lo toma el tick) · 'open_ok' apertura registrada y
 cuadrada · 'ok' apertura y cierre cuadrados · 'mismatch' 24 h después del cierre Bybit sigue dando cantidad, precio o
 comisión que no cuadran (aviso `executions_mismatch`; no se separan los costos) · 'missing' Bybit no dio una de las
-patas 24 h después del cierre · 'historical' anterior a p89 (lo toma el comando `real:executions-backfill`).
+patas 24 h después del cierre · 'historical' anterior a p89 (comando de una sola vez, ya aplicado y quitado en p152).
 
 C5-01 (p99): «ok» solo con todo verificado. Una pata guardada que no cuadra (faltan partes o comisiones) se vuelve a
 pedir; un error o una respuesta incompleta de Bybit es «no sé» (se reintenta cada RETRY_EVERY), nunca «no hay»; una

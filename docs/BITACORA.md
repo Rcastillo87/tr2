@@ -28,7 +28,7 @@ del dueño, D-69 a D-72 (p120, p123–p125). Resumen: «Cierre del ciclo 6» aba
    están en automático.
 3. **Pendientes de antes:** nueva búsqueda de VWAP Tendencia; decidir NEAR #65 (D-43); pantallas con boceto (`cross` en
    la búsqueda N-03, separación maestra/config/suscripción CFG-06/07/09, funding en pantalla, «código desactualizado»
-   en Paper); botón de exportación a Excel del backtest (C5-12); limpieza de `docs/01–03`.
+   en Paper). (Exportación a Excel y `docs/01–03`: quitados en p152.)
 4. **Opcional:** walk-forward real (D-67); base `tr2test` en el servidor (D-65, el dueño no la quiso).
 5. **Seguridad:** sin cambios (los `.env` 664 dentro de `/home/tr2` 770; no poner 600).
 - **Tarea manual del dueño:** pegar `docs/PROMPT_MAESTRO.md` (V7.6, con la regla C6-06 en §6.5) en las instrucciones del
@@ -103,8 +103,30 @@ del dueño, D-69 a D-72 (p120, p123–p125). Resumen: «Cierre del ciclo 6» aba
 | p147 | `7088e97` | ↻ Rebuscar (desde 1 mes): relanza la búsqueda completa y al terminar la reemplaza (se mantiene / ya no cumple / nueva, con registro) | D-86 |
 | p148 | `106c92b` | «Resultados de búsqueda» de ~60 s a menos de 1 s (el JSON se leía varias veces por fila); aviso al ejecutar con prefiltro; panel de avance de las búsquedas en curso | D-86 |
 | p149 | `572e828` | Limpieza de búsquedas: código, columnas y datos en desuso fuera (tapadas, de estrategias pausadas, fallidas viejas; con respaldo y registro); el aviso al ejecutar ya no falla en silencio; indicador de carga | D-86 |
-| p150 | (pendiente) | La búsqueda abarca lo que hacía bien la vieja y más: etapa 1 con y sin trailing, historial, sorteo de configuraciones completas y refinamiento; orden «gana la prueba final → retorno → estrellas» | D-87 |
-| p151 | (este) | Auditoría de cobertura de la búsqueda: compara la búsqueda con una completa de ≈ 9.300 configuraciones en un caso real (solo lectura) | D-87 |
+| p150 | 6228f7c | La búsqueda abarca lo que hacía bien la vieja y más: etapa 1 con y sin trailing, historial, sorteo de configuraciones completas y refinamiento; orden «gana la prueba final → retorno → estrellas» | D-87 |
+| p151 | (pendiente) | Auditoría de cobertura de la búsqueda: compara la búsqueda con una completa de ≈ 9.300 configuraciones en un caso real (solo lectura) | D-87 |
+| p152 | (este) | Limpieza general: código, rutas, vistas, comandos y endpoints del motor sin uso; exportación a Excel y documentos viejos | D-88 |
+
+### Limpieza general (p152) — 06-dic · D-88
+- **Pedido del dueño:** «no quiero código obsoleto» (revisión de todo el proyecto, solo lectura, 06-dic); aprobado
+  «si no lo uso, quítalo»; Excel y documentos viejos: «no lo necesito, quítalo».
+- **Laravel:** vistas `welcome`, `layouts/navigation` y el componente `regime-badge` (nadie las usaba);
+  `CollectorConfigController::toggleActive` (sin ruta); rutas `POST /backtesting/run` (el formulario usa la AJAX),
+  `/backtesting/data-range` y la redirección `/backtesting/guardados` con sus métodos; el modelo `RiskControl` (la tabla
+  la usa solo el motor, kill switch); la exportación a Excel (`exportExcel`, `App\Exports\BacktestMonthlyExport`;
+  el paquete `phpoffice/phpspreadsheet` queda en composer.json: quitarlo pide `composer remove`, opcional).
+- **Correcciones de una sola vez ya aplicadas** (0 pendientes en el servidor, 06-dic): comandos `real:executions-backfill`,
+  `real:costs-split`, `real:reclassify-exits` y sus endpoints del motor. La regla de motivo de salida y el libro de
+  ejecuciones del tick siguen igual.
+- **Motor:** endpoints que nadie llamaba en 30 días (registro del servicio, 06-dic): `/collector/initial-load`,
+  `/collector/status`, `/collector/coverage`, `/collector/symbols`, `/paper/summary`, `/paper/trades/{estrategia}`,
+  `/real/period-pnl` (módulo entero) y `/backtest/data-range`. Se reinicia el motor (corre como servicio).
+- **Documentos:** fuera `docs/01–03` (julio), `RESULTADOS_CICLO_07NOV`, `VALIDACION_AUDITORIA_13NOV`, `_CICLO5`,
+  `_CICLO6` y `PENDIENTES_AUDITORIA` (cerrados; su resumen y SHA están aquí). README y PROMPT_MAESTRO apuntan a la
+  bitácora y a la validación vigente.
+- **Pruebas:** `project_cleanup_test.php`; se ajustan las que fijaban lo quitado (`execution_ledger_test` C2/C5,
+  `real_exit_reason_test` R1, `break_even_reason_test` Q7, `saved_backtests_test` W5, `quality_gate_test` X1,
+  `backtest_drawdown_columns_static_test` Excel); regresión completa.
 
 ### Auditoría de cobertura (p151) — 06-dic · D-87
 - **Para qué:** saber si «la mejor» de la búsqueda es de verdad la mejor o hay otras que no se probaron (dueño).

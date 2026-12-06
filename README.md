@@ -92,11 +92,9 @@ tests/Forensic/                            pruebas forenses (ver §7)
 docs/PROMPT_MAESTRO.md                     instrucciones para quien retome el proyecto (V7.3)
 docs/BITACORA.md                           bitácora de cambios (incluye base de datos y servidor)
 docs/CERTIFICACION_AUDITORIA.md            estado de los 70 hallazgos de las auditorías externas (parche y prueba de cada uno)
-docs/RESULTADOS_CICLO_07NOV.md             evidencia del 3.er ciclo de fixes para el auditor (09–10 nov)
 docs/DECISIONES_DUENO.md                   decisiones del dueño vigentes (consultar antes de preguntar; no se cambian sin su pedido)
-docs/PENDIENTES_AUDITORIA.md               pendientes vigentes (empezar aquí)
+docs/VALIDACION_AUDITORIA_INSTRUMENTOS.md  última validación (instrumentos: backtest, búsqueda, Paper, Real)
 docs/FASE12_ESTADISTICA.md                 decisiones estadísticas pendientes del dueño
-docs/01–03_*.md                            documentación de julio 2026 (secciones clave actualizadas hasta V7.3)
 docs/archive/                              documentos y resultados viejos
 ```
 
@@ -283,8 +281,8 @@ bash ops/dbsql.sh                        # psql con las credenciales del .env (s
 bash ops/dbsql.sh -c "SELECT id, status FROM param_search_runs WHERE status IN ('queued','running');"
 
 php artisan collector:watchdog --dry                       # diagnóstico del collector
-php artisan real:executions-backfill [--apply]             # ejecuciones de Bybit de operaciones Real anteriores a p89 (sin --apply: vista previa)
-php artisan real:costs-split [--apply]                     # separa comisión y funding de las Real ya registradas (R-24; sin --apply: vista previa)
+php artisan search:limpiar [--pausadas]                    # búsquedas tapadas / fallidas viejas (y de estrategias pausadas) con respaldo
+bash ops/search_audit.sh "Estrategia" MONEDA TEMPORALIDAD  # auditoría de cobertura de la búsqueda (solo lectura)
 cd python-engine
 venv/bin/python cli/collector_validate.py [--solo BTCUSDT]   # validar contra Bybit
 venv/bin/python cli/collector_repair.py --dry-run            # qué repararía (sin escribir)
@@ -406,7 +404,6 @@ Regresión oficial (86 Python + 41 PHP): lista en `docs/CERTIFICACION_AUDITORIA.
 - `trading2-horizon` corre como root (propuesta: `tr2`).
 - Funding en pantalla (diseño listo).
 - Medir slippage de altcoins en demo (`real_demo_roundtrip.py` con SOL, SUI, LINK).
-- Reescribir `docs/01–03` (julio 2026).
-- Lista completa y orden: `docs/PENDIENTES_AUDITORIA.md`.
+- Lista completa y orden: «Próximo paso» al inicio de `docs/BITACORA.md`.
 
 Bitácora de decisiones, commits y cambios de base/servidor: `docs/BITACORA.md`.

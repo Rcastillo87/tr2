@@ -39,13 +39,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::middleware('can:viewAnalysisTools')->prefix('backtesting')->name('backtesting.')->group(function () {
         Route::get('/',                               [BacktestingController::class, 'index'])->name('index');
         Route::get('/run',                            [BacktestingController::class, 'run'])->name('run');
-        Route::post('/run',                           [BacktestingController::class, 'run'])->name('execute');
         Route::post('/execute-ajax',                   [\App\Http\Controllers\BacktestingController::class, 'executeAjax'])->name('execute-ajax');
         Route::post('/save',                          [\App\Http\Controllers\BacktestingController::class, 'saveBacktest'])->name('save');
-        Route::get('/data-range/{symbol}/{interval}', [BacktestingController::class, 'dataRange'])->name('data-range');
-        Route::post('/export-excel',                  [BacktestingController::class, 'exportExcel'])->name('export-excel');
                 Route::get('/history/{strategy?}',            [BacktestingController::class, 'history'])->name('history');
-        Route::get('/guardados',                      [BacktestingController::class, 'saved'])->name('saved');
         Route::post('/backtest/{backtest}/implement-paper', [\App\Http\Controllers\BacktestingController::class, 'implementPaper'])->name('implement-paper');
         Route::post('/backtest/{backtest}/stop-paper', [\App\Http\Controllers\BacktestingController::class, 'stopPaper'])->name('stop-paper');
         Route::post('/backtest/{backtest}/preferida', [\App\Http\Controllers\BacktestingController::class, 'togglePreferred'])->name('toggle-preferred');   // p144 (D-85)

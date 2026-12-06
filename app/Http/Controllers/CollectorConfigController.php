@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\CollectorConfig;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
@@ -285,17 +284,5 @@ class CollectorConfigController extends Controller
         } catch (\Throwable $e) {
             return back()->withErrors(['symbol' => 'Error: ' . $e->getMessage()]);
         }
-    }
-
-    public function toggleActive(CollectorConfig $config)
-    {
-        Gate::authorize('manageUsers');
-
-        $config->active = !$config->active;
-        $config->save();
-
-        return back()->with('status',
-            ($config->active ? 'Activado' : 'Desactivado') . ": {$config->symbol}/{$config->interval}"
-        );
     }
 }

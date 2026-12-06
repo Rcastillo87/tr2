@@ -79,10 +79,8 @@ foreach ([['max_drawdown_pct' => 8.4, 'max_drawdown_floating_pct' => 11.9], ['ma
 }
 $check('consolidación: BTC 8.4/11.9 y ETH 10.2/14.6 → 10.2 / 14.6', $maxDd === 10.2 && $maxDdFloat === 14.6, [$maxDd, $maxDdFloat]);
 
-// Excel
-$x = file_get_contents($root . '/app/Exports/BacktestMonthlyExport.php');
-$check('Excel: fila «Max drawdown flotante (%)» después de «Max drawdown (%)» y «—» sin dato',
-    preg_match("/\['Max drawdown \(%\)',\s+\\\$agg\['max_drawdown_pct'\] \?\? 0\],\s*\n\s*\['Max drawdown flotante \(%\)', \\\$agg\['max_drawdown_floating_pct'\] \?\? '—'\],/", $x) === 1);
+// Excel (D-88): la exportación se quitó; el DD flotante se ve en pantalla
+$check('Excel: sin exportación (D-88)', ! is_file($root . '/app/Exports/BacktestMonthlyExport.php'));
 
 // Motor: el dato existe en las métricas que el controlador recibe
 $e = file_get_contents($root . '/python-engine/backtesting/engine.py');

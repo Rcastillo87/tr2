@@ -123,9 +123,6 @@ def real_cases():
     check('Q6 Real: el cierre por Bybit pasa la operación y la regla por precio usa la regla común',
           "close_trigger_reason(order, bool(trade.get('trailing_applied')), trade)" in src
           and "sl_label = stop_exit_reason(trade['side'], sl, float(trade['entry_price'])" in src)
-    api = open(os.path.join(os.getcwd(), 'api', 'v1', 'real_trading.py'), encoding='utf-8').read()
-    check('Q7 reclasificación (real:reclassify-exits) con la misma regla',
-          "close_trigger_reason(order, bool(r['trailing_applied']), dict(r))" in api and 'sl, be_activated' in api)
 
 
 async def main():

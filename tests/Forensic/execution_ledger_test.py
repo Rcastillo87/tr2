@@ -150,19 +150,14 @@ api = (ROOT / 'python-engine' / 'api' / 'v1' / 'real_trading.py').read_text(enco
 check('C1: el tick lo llama después de las señales, dentro de try/except (nunca frena la gestión)',
       bool(re.search(r'account_results\["signals"\] = signal_results\s*\n\s*#[^\n]*\n\s*try:\s*\n\s*account_results\["executions"\] = '
                      r'len\(await execution_ledger\.process_pending\(trader\.pool, trader, client, account\.id\)\)\s*\n\s*except Exception', api)))
-check('C2: endpoint del historial solo con la clave interna y con vista previa (apply por defecto False)',
-      "@router.post('/real/executions/backfill')" in api and 'class ExecutionsBackfillRequest(BaseModel):\n    accounts: list[AccountPayload]\n    apply: bool = False' in api)
-cmd = (ROOT / 'app' / 'Console' / 'Commands' / 'RealExecutionsBackfill.php').read_text(encoding='utf-8') \
-    if (ROOT / 'app' / 'Console' / 'Commands' / 'RealExecutionsBackfill.php').exists() else ''
-check('C3: comando real:executions-backfill con --apply y respuesta del motor sin datos sensibles en el log',
-      "'real:executions-backfill {--apply" in cmd and "'/v1/real/executions/backfill'" in cmd and 'SafeLogBody::of(' in cmd)
-cs = (ROOT / 'app' / 'Console' / 'Commands' / 'RealCostsSplit.php')
-cs = cs.read_text(encoding='utf-8') if cs.exists() else ''
-check('C4: R-24: endpoint /real/costs/split con vista previa y comando real:costs-split con --apply',
-      "@router.post('/real/costs/split')" in api and "funding IS NULL" in api and "'real:costs-split {--apply" in cs
-      and "'/v1/real/costs/split'" in cs and 'SafeLogBody::of(' in cs)
-check('C5: el tick y los dos endpoints leen las columnas de costos (TRADE_COLS con pnl, net_pnl, commission, funding)',
-      'pnl, net_pnl, commission, funding' in led.TRADE_COLS and api.count('execution_ledger.TRADE_COLS') == 2
+# p152 (dueño 06-dic): el historial de partes (MEJ-004) y la separación de costos (R-24) ya se aplicaron (0 pendientes en el
+# servidor): sus endpoints y comandos de una sola vez se quitaron. El libro de ejecuciones del tick sigue igual.
+check('C2: p152: sin los endpoints ni los comandos de corrección de una sola vez',
+      "@router.post('/real/executions/backfill')" not in api and "@router.post('/real/costs/split')" not in api
+      and not (ROOT / 'app' / 'Console' / 'Commands' / 'RealExecutionsBackfill.php').exists()
+      and not (ROOT / 'app' / 'Console' / 'Commands' / 'RealCostsSplit.php').exists())
+check('C5: el libro del tick lee las columnas de costos (TRADE_COLS con pnl, net_pnl, commission, funding)',
+      'pnl, net_pnl, commission, funding' in led.TRADE_COLS and api.count('execution_ledger.TRADE_COLS') == 0
       and 'SELECT {TRADE_COLS}' in (ROOT / 'python-engine' / 'trading' / 'execution_ledger.py').read_text(encoding='utf-8'))
 
 # ── B. Con PostgreSQL ──

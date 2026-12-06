@@ -3,7 +3,7 @@
 > Documento para entregar a la persona o IA que retome el proyecto. Léelo completo antes de proponer cualquier cambio.
 > Versión 7.6 · 2026-11-24 · Reemplaza a la V7.5 (agrega el ciclo 5 de auditoría, p91–p112: Real a prueba de fallos de Bybit y de la base, criterio defecto / sugerencia / refutado, pruebas aisladas de producción, pruebas en Bybit Demo, límites de riesgo con pausa y «sin límite», con sus lecciones). V7.5 · 2026-11-20 reemplazó a la V7.4 (agrega p81–p90: paridad por snapshot, VWAP corregido, protección contra estrategias que miran el futuro, R-22, huella del código, permisos por rol, libro de ejecuciones y funding de Real, con sus lecciones). V7.4 · 2026-11-19 reemplazó a la V7.3 (agrega p46–p72: RQ-01, estrategias BNF/Triángulo y la validación de la auditoría del 13-nov con sus lecciones). V7.3 · 2026-11-10 reemplazó a la V7.2 (agrega los cambios p32–p45 de la auditoría del 07-nov, la política de borrado del collector, las pruebas de integración en la instalación y sus lecciones). V7.2 (06-nov) agregó el protocolo de instalación sin subida de archivos y p19–p30.
 > **Decisiones del dueño (reglas de negocio vigentes): `docs/DECISIONES_DUENO.md`. Consultarlo ANTES de preguntar; no se cambian salvo pedido explícito del dueño (13-nov).**
-> Complementos: `README.md` (cómo funciona y cómo se opera), `docs/BITACORA.md` (qué cambió, por qué y cómo se verificó, **incluidos los cambios de base de datos y servidor que no viven en git**), `docs/CERTIFICACION_AUDITORIA.md` (estado de los 70 hallazgos de auditoría), `docs/VALIDACION_AUDITORIA_CICLO5.md` (ciclo 5: estado de cada punto, resueltos aparte), `docs/VALIDACION_AUDITORIA_13NOV.md` (auditoría del 13-nov) y `docs/PENDIENTES_AUDITORIA.md` (histórico hasta p56).
+> Complementos: `README.md` (cómo funciona y cómo se opera), `docs/BITACORA.md` (qué cambió, por qué y cómo se verificó, **incluidos los cambios de base de datos y servidor que no viven en git**), `docs/CERTIFICACION_AUDITORIA.md` (estado de los 70 hallazgos de auditoría), `docs/DECISIONES_DUENO.md` (decisiones vigentes) y `docs/VALIDACION_AUDITORIA_INSTRUMENTOS.md` (última validación). p152: los informes de auditoría ya cerrados (13-nov, ciclos 5 y 6, 07-nov, pendientes hasta p56) y `docs/01–03` (julio) se quitaron; su resumen y sus SHA están en la bitácora.
 
 ---
 
@@ -105,7 +105,7 @@ Actúas como **ingeniero de software senior y arquitecto** (Laravel, Python, Pos
    dueño, nunca como «arreglo») o **refutado** (se explica y se cierra).
 3. Proponer en español simple y con un ejemplo concreto; si el dueño no entiende, explicar de nuevo más corto (C5-13).
 4. Construir: prueba que falla con el código anterior, mutaciones, regresión completa; `pNN_instalar.sh` + `pNN_revertir.sh`.
-5. Registrar en `BITACORA`, `VALIDACION_AUDITORIA_CICLO5` y, si hay decisión, en `DECISIONES_DUENO` (aunque no haya arreglo).
+5. Registrar en `BITACORA`, en el documento de validación vigente (`docs/VALIDACION_*`) y, si hay decisión, en `DECISIONES_DUENO` (aunque no haya arreglo).
 6. Lo nuevo lleva vuelta atrás en tres niveles (D-49): valor por defecto por config / cuenta, interruptor general en el
    `.env` y `pNN_revertir.sh`. Pantallas solo con boceto aprobado.
 
@@ -206,11 +206,11 @@ Detalle en `docs/BITACORA.md` (sección «Auditoría del 07-nov»); estado en `d
 - **Collector y motor:** borrado solo por recarga/invalidación con registro (p44); clave interna que falla cerrada, `add-symbol` validado, fechas sin zona = UTC (p41). `ohlcv_data.time` es `timestamptz`: pasar fechas con zona.
 
 ### Cambios del 11–12 nov 2026 (p46–p58) **[V7.4]**
-- **RQ-01 (p48–p56):** gestión de configuraciones Paper, diagnóstico de Paper (`paper_eval_log`), origen del backtest, crear desde el historial, historial único con filtros. Tabla en `docs/PENDIENTES_AUDITORIA.md` §0.
+- **RQ-01 (p48–p56):** gestión de configuraciones Paper, diagnóstico de Paper (`paper_eval_log`), origen del backtest, crear desde el historial, historial único con filtros. Detalle en `docs/BITACORA.md`.
 - **p57–p58:** estrategias BNF y Triángulo. Detalle en `docs/BITACORA.md`.
 
 ### Cambios del 13–19 nov 2026 (p59–p80, validación de la auditoría del 13-nov) **[V7.4]**
-Estado de cada punto y lo que falta: `docs/VALIDACION_AUDITORIA_13NOV.md`. Reglas del dueño: `docs/DECISIONES_DUENO.md` (D-02..D-05, D-15..D-17, D-31).
+Estado de cada punto: `docs/BITACORA.md`. Reglas del dueño: `docs/DECISIONES_DUENO.md` (D-02..D-05, D-15..D-17, D-31).
 - **Fuentes únicas nuevas (usarlas, no duplicar):** `App\Services\UserDeactivation` (inactivar usuarios y purgar suscripciones), `RealStrategySubscription::runnable()/windingDown()` (quién entra y quién solo termina su ciclo; `entries_allowed`), `App\Support\RealTickResults` (resultado del tick por cuenta), `App\Support\SafeLogBody` (cuerpo de respuesta apto para el log), `BrokerAccount::hasLiveTrades()`, `close_trigger_reason()`/`last_close_order_id()` (motivo de salida según la orden de cierre de Bybit), `BACKTEST_SLOT` + `_simulate` (backtest en un hilo, de a uno), `BaseStrategy.calculate_tp1` (único TP).
 - **Real:** trailing nativo solo se sincroniza activado (R-12, p60); el tick espera el turno y Laravel registra el omitido sin romper (R-14, p61); closed-pnl desde la **apertura** en los 5 puntos de liquidación (R-09, p69); motivo de salida = `stopOrderType` de la orden de cierre, precio como respaldo (R-16, p70); no se borran cuenta ni suscripción con operaciones vivas u `orphaned` (R-04, p64).
 - **Usuarios (p62):** inactivo = sin entradas y sin suscripciones (las vivas terminan su ciclo y se eliminan solas); borrado propio deshabilitado.
@@ -235,10 +235,10 @@ Detalle, lecturas y mutaciones en `docs/BITACORA.md`; reglas en `docs/DECISIONES
 - **Huella del código (p86, MEJ-002):** `paper_trades` y `real_trades`.`strategy_code_md5` = md5 del código del snapshot (generada, también para las históricas).
 - **Permisos (p87, D-46):** Paper admin y consultor (solo mirar); Real admin e inversionista; backtesting, búsquedas, estrategias, collector y usuarios solo admin.
 - **Limpieza (p88):** imports y `use` sin usar fuera; `unused_imports_test.py` y `unused_uses_static_test.php` impiden que vuelvan.
-- **Real (p89–p90, MEJ-004, R-23, R-24, D-47):** libro `real_trade_executions` (partes de Bybit de apertura y cierre; controles de cantidad y precio; `close_order_id` de los cierres de Bybit); el tick registra hasta 2 pendientes por cuenta. `commission` = comisiones de las partes y `funding` aparte (positivo = pagado, como Paper), solo si el neto es el closed-pnl de Bybit. Comandos: `real:executions-backfill`, `real:costs-split` (vista previa / `--apply`).
+- **Real (p89–p90, MEJ-004, R-23, R-24, D-47):** libro `real_trade_executions` (partes de Bybit de apertura y cierre; controles de cantidad y precio; `close_order_id` de los cierres de Bybit); el tick registra hasta 2 pendientes por cuenta. `commission` = comisiones de las partes y `funding` aparte (positivo = pagado, como Paper), solo si el neto es el closed-pnl de Bybit. (Los comandos de una sola vez `real:executions-backfill` y `real:costs-split` ya se aplicaron y se quitaron en p152.)
 
 ### Ciclo 5 de auditoría, 21–24 nov 2026 (p91–p112) **[V7.6]**
-Detalle por punto en `docs/VALIDACION_AUDITORIA_CICLO5.md` (resueltos con SHA) y `docs/BITACORA.md` («Cierre del ciclo 5»);
+Detalle por punto en `docs/BITACORA.md` («Cierre del ciclo 5», con SHA);
 reglas D-50 a D-66 en `docs/DECISIONES_DUENO.md`.
 - **Real a prueba de fallos:** parciales canceladas nunca «fallidas»; apertura sin guardar → aviso y conciliación
   adelantada; huérfanas supervisadas y contadas en el máximo; con una operación dudosa la cuenta no abre (D-50); sin
@@ -339,8 +339,8 @@ reglas D-50 a D-66 en `docs/DECISIONES_DUENO.md`.
 3. **Pantallas con boceto:** funding en Paper y Real, `cross` en la búsqueda, separación maestra/config/suscripción,
    «código desactualizado».
 4. **Opcional:** base `tr2test` en el servidor para las pruebas Demo con base (el dueño no la quiso, D-65);
-   comprobaciones de TimescaleDB en el vigilante (solo lectura); botón de la exportación a Excel del backtest.
-5. **Preventivo:** R-10 (D-16). **Limpieza:** reescribir `docs/01–03`.
+   comprobaciones de TimescaleDB en el vigilante (solo lectura). (Exportación a Excel: el dueño no la necesita; quitada en p152.)
+5. **Preventivo:** R-10 (D-16).
 
 ---
 
