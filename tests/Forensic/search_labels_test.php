@@ -50,27 +50,22 @@ $svc = (string) file_get_contents("{$root}/app/Services/ParamSearchService.php")
 $ctl = (string) file_get_contents("{$root}/app/Http/Controllers/ParamSearchController.php");
 $check('S1: summarize() ordena los meses y da la racha de la suma de las monedas', str_contains($svc, "ksort(\$monthly);")
     && strpos($svc, 'ksort($monthly);') < strpos($svc, "'loss_streak'      => SearchLabels::lossStreak(\$monthly),"));
-$check('S2: resultados: etiquetas y alerta de la MISMA summary que la fila muestra', str_contains($ctl, '$summary = $this->service->summarize($row, $this->service->symbolsFor($run, $row, $mode));')
-    && str_contains($ctl, "'labels'     => SearchLabels::for(\$summary, \$row),") && str_contains($ctl, "'loss_alert' => SearchLabels::lossAlert(\$summary),")
-    && str_contains($ctl, '+ $summary,'));
-preg_match('/private function labelCounts\(.*?\n    \}\n/s', $ctl, $m);
-$lc = $m[0] ?? '';
-$check('S3: historial: cuenta solo lo que se puede crear y las de «mismo resultado» una vez', $lc !== ''
-    && str_contains($lc, '! $this->service->creatable($h, $row)') && str_contains($lc, 'SearchResultSummary::sameResultKey($row, $sum)')
-    && str_contains($lc, "symbolsFor(\$h, \$row, 'survivors')") && str_contains($lc, "\$out['loss'] = (\$out['loss'] ?? 0) + 1;")
-    && str_contains($ctl, '$labelled[$h->id] = $this->labelCounts($h, $rows);'));
+$check('S2: resultados: etiquetas y alerta de la MISMA summary que la fila muestra (p145: en ParamSearchService::displayRows)',
+    str_contains($svc, '$summary = $this->summarize($row, $this->symbolsFor($run, $row, $mode));')
+    && str_contains($svc, "'labels'     => SearchLabels::for(\$summary, \$row),") && str_contains($svc, "'loss_alert' => SearchLabels::lossAlert(\$summary),")
+    && str_contains($svc, '+ $summary,'));
+$check('S3: p145 (D-86): la tabla de búsquedas con «Destacadas» se reemplazó por «Resultados de búsqueda»',
+    ! str_contains($ctl, 'labelCounts') && ! is_file("{$root}/resources/views/param-search/show.blade.php"));
 
-$v = (string) file_get_contents("{$root}/resources/views/param-search/show.blade.php");
-$check('V1: historial: «Destacadas» (iconos y cantidades) en vez de «Enfoque»', str_contains($v, '<th>Fecha</th><th>Destacadas</th>')
-    && ! str_contains($v, '<th>Enfoque</th>') && str_contains($v, "@foreach(\$labelDefs as \$lk => [\$icon, \$lname])") && str_contains($v, "⚠️ {{ \$lab['loss'] }}"));
-$check('V2: filtros combinables: etiquetas = cumple TODAS, alerta y moneda', str_contains($v, "const passes = r => [...labOn].every(k => (r.labels || []).includes(k)) && (!onlyLoss || r.loss_alert)")
-    && str_contains($v, "&& (!coinF || (r.survivors || []).includes(coinF));") && str_contains($v, 'Etiquetas (cumple todas):'));
-$check('V3: la tabla y las tarjetas muestran lo filtrado, con sus etiquetas y la alerta', str_contains($v, "const shown = list.filter(passes);")
-    && str_contains($v, "\$('sbRows3').innerHTML = shown.map(r => {") && str_contains($v, "\$('sbCards3').innerHTML = shown.map(r => {")
+$v = (string) file_get_contents("{$root}/resources/views/param-search/board.blade.php");
+$check('V2: filtros combinables: etiquetas = cumple TODAS y alerta (moneda, estrategia y temporalidad van en la dirección)',
+    str_contains($v, "const passes = r => [...labOn].every(k => (r.labels || []).includes(k)) && (!onlyLoss || r.loss_alert);")
+    && str_contains($v, 'Etiquetas (cumple todas):'));
+$check('V3: la tabla y las tarjetas muestran lo filtrado, con sus etiquetas y la alerta', str_contains($v, "const shown = rows.filter(passes);")
+    && str_contains($v, "\$('sbBoardRows').innerHTML = list.map(r => {") && str_contains($v, "\$('sbBoardCards').innerHTML = list.map(r => {")
     && substr_count($v, '${labChips(r)}') === 2 && str_contains($v, 'meses seguidos perdiendo'));
-$check('V4: «Mostrando X de Y» y aviso si los filtros no dejan nada', str_contains($v, 'Mostrando ${shown.length} de ${list.length}')
-    && str_contains($v, 'Ninguna configuración cumple los filtros elegidos.'));
-$check('V5: en «por moneda» las pestañas ya filtran la moneda (sin selector repetido)', str_contains($v, "\${symMode ? '' : `<label>Moneda <select id=\"sbCoinF\""));
+$check('V4: «Mostrando X de Y» y aviso si los filtros no dejan nada', str_contains($v, 'Mostrando ${shown.length} de ${rows.length}')
+    && str_contains($v, 'Ninguna configuración cumple las etiquetas elegidas.'));
 $check('V6: los nombres llegan escapados', str_contains($v, '${LABELS[k][0]} ${SB.esc(LABELS[k][1])}') && str_contains($v, '`${ic} ${SB.esc(nm)}`'));
 
 echo $fails === 0 ? "RESULTADO: TODO OK\n" : "RESULTADO: {$fails} FALLO(S)\n";

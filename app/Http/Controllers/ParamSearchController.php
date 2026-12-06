@@ -6,6 +6,7 @@ use App\Jobs\CreateBacktestsFromSearchJob;
 use App\Models\ParamSearchRun;
 use App\Models\Strategy;
 use App\Services\ParamSearchService;
+use App\Services\SearchResultsBoard;
 use App\Support\SearchLabels;
 use App\Support\SearchResultSummary;
 use DomainException;
@@ -20,79 +21,51 @@ class ParamSearchController extends Controller
     {
     }
 
-    /** Página de la búsqueda: progreso en vivo, resultados y búsquedas anteriores de la estrategia. */
+    /**
+     * p145 (D-86): la página de cada búsqueda (con «Búsquedas de esta estrategia») se reemplazó por «Resultados de
+     * búsqueda»; los enlaces viejos (avisos, Historial, Estrategias) llevan ahí, filtrados por su estrategia.
+     */
     public function show(ParamSearchRun $run)
     {
-        $this->service->reapStale();
-        $run->load('strategy');
-        // p138: todas las búsquedas de la estrategia (ya no se borran solas), de HISTORY_PER_PAGE en HISTORY_PER_PAGE
-        $history = ParamSearchRun::where('strategy_id', $run->strategy_id)->orderByDesc('id')
-            ->select(['id', 'status', 'intervals', 'search_symbols', 'focus', 'mode', 'created_at', 'strategy_code_md5', 'progress_done', 'progress_total',
-                      'results', 'strategy_config', 'strategy_id', 'months', 'validation_symbols'])
-            ->selectRaw("results->>'tested' AS tested, coalesce(results->>'robust', results->>'survivors') AS robust, coalesce(results->>'survivors', results->>'validated') AS validated, (results->>'version')::int AS version, (results->>'elapsed_s')::float AS elapsed_s")
-            ->paginate(ParamSearchService::HISTORY_PER_PAGE)->withQueryString();
-        // p130: «Resultado» = lo que se muestra al abrirla (D-58: +5 %), por moneda; sin nada, el motivo. Parámetros de la
-        // estrategia cambiados desde la búsqueda (las anteriores a p130 no los guardaron: «editada después»).
-        $current = (array) ($run->strategy?->config ?? []);
-        $editedAt = $run->strategy?->updated_at;
-        $found = $reasons = $changed = $labelled = [];
-        foreach ($history as $h) {
-            $rows = (array) ($h->results['rows'] ?? []);
-            $labelled[$h->id] = $this->labelCounts($h, $rows);
-            // p136: con el mismo filtro que la pantalla de resultados (se puede crear y las de «mismo resultado» una vez)
-            $found[$h->id] = SearchResultSummary::countsBySymbol($rows, fn (array $row) => $this->service->creatable($h, $row),
-                fn (array $row) => SearchResultSummary::sameResultKey($row, $this->service->summarize($row, $this->service->symbolsFor($h, $row, 'survivors'))));
-            $reasons[$h->id] = $h->status === 'done'
-                // p136: desde entonces la búsqueda ya no guarda lo que no llega a +5 %: cuántas ganaron en los dos tramos lo dice passed_both
-                ? SearchResultSummary::emptyReason((array) ($h->results ?? []), (int) ($h->results['passed_both'] ?? count($rows)), array_sum($found[$h->id])) : null;
-            $changed[$h->id] = $h->strategy_config !== null
-                ? SearchResultSummary::changedParams((array) $h->strategy_config, $current)
-                : ($editedAt && $h->created_at && $editedAt->gt($h->created_at) ? ['la estrategia se editó después de esta búsqueda'] : []);
-            $h->unsetRelations();
-            $h->setAttribute('results', null);   // no viaja a la vista (puede ser grande)
-        }
+        return redirect()->route('strategies.search.board', ['strategy' => $run->strategy_id]);
+    }
 
-        return view('param-search.show', [
-            'run'     => $run,
-            'history' => $history,
-            'found'   => $found,
-            'reasons' => $reasons,
-            'changed' => $changed,
-            'labelled' => $labelled,
+    /** p145 (D-86): «Resultados de búsqueda»: filtros por estrategia, moneda y temporalidad (quedan en la dirección). */
+    public function board(Request $request)
+    {
+        $this->service->reapStale();
+
+        return view('param-search.board', [
+            'filters'   => $this->boardFilters($request),
             'labelDefs' => SearchLabels::LABELS,
-            'labels'  => ['15' => '15m', '60' => '1h', '120' => '2h', '240' => '4h', 'D' => '1D'],
-            'focuses' => ParamSearchService::FOCUSES,
-            'codeMd5' => $run->strategy?->code !== null ? md5($run->strategy->code) : null,
+            'labels'    => ['15' => '15m', '60' => '1h', '120' => '2h', '240' => '4h', 'D' => '1D'],
         ]);
     }
 
-    /**
-     * p139 (D-80): cuántas configuraciones de la búsqueda tienen cada etiqueta y cuántas la alerta ('loss'), contando
-     * lo mismo que muestra la pantalla (se pueden crear; las de «mismo resultado» una vez).
-     * @return array<string,int>
-     */
-    private function labelCounts(ParamSearchRun $h, array $rows): array
+    /** p145: filas de «Resultados de búsqueda» y búsquedas en cola o en curso (para la barra de arriba). */
+    public function boardData(Request $request, SearchResultsBoard $board): JsonResponse
     {
-        $out = $seen = [];
-        foreach ($rows as $row) {
-            if (! is_array($row) || ! $this->service->creatable($h, $row)) {
-                continue;
-            }
-            $sum = $this->service->summarize($row, $this->service->symbolsFor($h, $row, 'survivors'));
-            $key = SearchResultSummary::sameResultKey($row, $sum);
-            if (isset($seen[$key])) {
-                continue;
-            }
-            $seen[$key] = true;
-            foreach (SearchLabels::for($sum, $row) as $l) {
-                $out[$l] = ($out[$l] ?? 0) + 1;
-            }
-            if (SearchLabels::lossAlert($sum)) {
-                $out['loss'] = ($out['loss'] ?? 0) + 1;
-            }
-        }
+        $this->service->reapStale();
+        $data = $board->rows($this->boardFilters($request));
+        $active = ParamSearchRun::with('strategy:id,name,code')->whereIn('status', ParamSearchRun::ACTIVE)->orderBy('id')->get()
+            ->map(fn (ParamSearchRun $r) => $this->state($r))->all();
 
-        return $out;
+        return response()->json($data + ['active' => $active,
+            'history_url' => route('backtesting.history'), 'fresh_days' => SearchResultsBoard::FRESH_DAYS,
+            'stale_days' => SearchResultsBoard::STALE_DAYS]);
+    }
+
+    /** @return array{strategy: ?int, symbol: ?string, interval: ?string} */
+    private function boardFilters(Request $request): array
+    {
+        $f = $request->validate([
+            'strategy' => 'nullable|integer|min:1',
+            'symbol'   => 'nullable|string|max:20|regex:/^[A-Z0-9]+$/',
+            'interval' => 'nullable|string|in:' . implode(',', ParamSearchService::INTERVALS),
+        ]);
+
+        return ['strategy' => isset($f['strategy']) ? (int) $f['strategy'] : null, 'symbol' => $f['symbol'] ?? null,
+                'interval' => $f['interval'] ?? null];
     }
 
     /** Datos para la ventana: monedas con datos por temporalidad, búsqueda activa y estimación de tiempo. */
@@ -206,48 +179,9 @@ class ParamSearchController extends Controller
     public function results(Request $request, ParamSearchRun $run): JsonResponse
     {
         $mode = $request->query('symbols') === 'all' ? 'all' : 'survivors';
-        $created = $this->service->createdStates($run);   // conciliado con los backtests que existen (RQ-01.2)
-        $rows = [];
-        foreach ($run->results['rows'] ?? [] as $row) {
-            if (! $this->service->meetsMinReturn($run, $row)) {   // D-58: menos de +5 % en 24 meses: no se muestra
-                continue;
-            }
-            $summary = $this->service->summarize($row, $this->service->symbolsFor($run, $row, $mode));
-            $rows[] = [
-                'id'         => $row['id'],
-                'symbol'     => $row['symbol'] ?? null,
-                'interval'   => $row['interval'],
-                'cfg'        => $row['cfg'],
-                'survivors'  => $row['survivors'] ?? array_keys($row['symbols'] ?? []),
-                'discarded'  => $row['discarded'] ?? [],
-                'oos_ok'     => $row['oos_ok'] ?? (($row['oos']['ret'] ?? 0) > 0),
-                // v2: toda fila guardada sobrevivió (compatibilidad con la pantalla actual)
-                'robusta'    => $row['robusta'] ?? ! empty($row['survivors']),
-                'validada'   => $row['validada'] ?? ! empty($row['survivors']),
-                'creatable'  => $this->service->creatable($run, $row),
-                'is'         => $row['is'],
-                'oos'        => $row['oos'],
-                'val'        => $row['val'] ?? null,
-                // v4 (D-38 1A): prueba final, el último 20 % que no eligió ni aceptó; solo se muestra
-                'test'       => $row['test'] ?? null,
-                // p132: etapa en que se probó, zona de SL/TP (vecinos que ganan) y filtro probado
-                'meta'       => $row['meta'] ?? null,
-                // symbols: lista para la columna "Monedas que ganan" (sobrevivientes + descartadas); las métricas son de las sobrevivientes
-                'summary'    => ['symbols' => array_values(array_unique(array_merge($this->service->symbolsFor($run, $row, $mode), $row['discarded'] ?? [])))]
-                                + $summary,
-                // p139 (D-80): etiquetas (varias a la vez) y alerta de pérdidas prolongadas, calculadas con lo guardado
-                'labels'     => SearchLabels::for($summary, $row),
-                'loss_alert' => SearchLabels::lossAlert($summary),
-                'detail'     => array_map(fn ($s) => ['role' => in_array($s['role'] ?? 'search', ['survivor', 'discarded'], true) ? 'search' : ($s['role'] ?? 'search'), 'why' => $s['why'] ?? null, 'ret' => $s['ret'] ?? null,
-                                                      'pf' => $s['pf'] ?? null, 'n' => $s['n'] ?? 0, 'dd' => $s['dd'] ?? null,
-                                                      'm1' => $s['m1'] ?? null], $row['symbols']),
-                'created'    => isset($created[$row['id']]) ? array_diff_key($created[$row['id']], ['token' => true]) : null,
-            ];
-        }
-        // Orden: métrica del enfoque ↓ (v3; antes, retorno total), luego retorno total, estrellas y consistencia
-        $key = ParamSearchService::FOCUS_SORT[$run->results['focus'] ?? 'gain'] ?? 'total_return_pct';
-        usort($rows, fn ($a, $b) => [$b['summary'][$key], $b['summary']['total_return_pct'], $b['summary']['rating'], $b['summary']['consist_pct']]
-            <=> [$a['summary'][$key], $a['summary']['total_return_pct'], $a['summary']['rating'], $a['summary']['consist_pct']]);
+        $rows = $this->service->displayRows($run, $mode);
+        // p145 (D-86): un solo orden en todas las pantallas: retorno, consistencia, PF, menor caída y estrellas
+        usort($rows, [SearchResultSummary::class, 'compareRows']);
 
         return response()->json(['run' => $this->state($run->fresh('strategy')), 'symbols_mode' => $mode,
                                  'version' => (int) ($run->results['version'] ?? 1), 'min_trades' => $run->results['min_trades'] ?? null,

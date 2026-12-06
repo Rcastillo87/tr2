@@ -13,6 +13,7 @@ final class ReturnLink
     private const LABELS = [
         '/backtesting/history' => '← Volver al Historial',
         '/strategies/busquedas/' => '← Volver a la búsqueda',
+        '/strategies/resultados' => '← Volver a Resultados',   // p145 (D-86)
         '/strategies' => '← Volver a Estrategias',
         '/backtesting' => '← Volver a Backtesting',
     ];

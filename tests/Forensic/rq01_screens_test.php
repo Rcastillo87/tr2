@@ -114,8 +114,9 @@ try {
     }
 
     // Búsqueda
-    $p = $render(fn () => app(ParamSearchController::class)->show($run));
-    $check('B1: la página de la búsqueda renderiza con las insignias nuevas', ! str_starts_with($p, 'EXCEPCION')
+    // p145 (D-86): la página de cada búsqueda se reemplazó por «Resultados de búsqueda»
+    $p = $render(fn () => app(ParamSearchController::class)->board(request()));
+    $check('B1: «Resultados de búsqueda» renderiza con las insignias nuevas', ! str_starts_with($p, 'EXCEPCION')
         && str_contains($p, 'borrado · disponible') && str_contains($p, '#bt-${id}'), substr($p, 0, 200));
 } finally {
     DB::rollBack();

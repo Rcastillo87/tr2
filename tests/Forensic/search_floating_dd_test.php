@@ -41,11 +41,11 @@ $check('F4: sin flotante guardada: la de cierres (6 % → sí; 12 % → no); sin
     L::for($base + ['max_drawdown_pct' => 6.0], []) === ['dd'] && L::for($base + ['max_drawdown_pct' => 12.0], []) === []
     && L::for(['total_trades' => 0, 'max_drawdown_floating_pct' => 0.0] + $base, []) === []);
 
-$view = (string) file_get_contents("{$root}/resources/views/param-search/show.blade.php");
-$check('F5: la pantalla muestra la flotante (respaldo: la de cierres) en las 3 vistas y explica la columna',
-    substr_count($view, 'SB.num(m.max_drawdown_floating_pct ?? m.max_drawdown_pct, 1)') === 3
+$view = (string) file_get_contents("{$root}/resources/views/param-search/board.blade.php");   // p145: «Resultados de búsqueda»
+$check('F5: la pantalla muestra la flotante (respaldo: la de cierres) en tabla y tarjetas y explica la columna',
+    substr_count($view, 'SB.num(m.max_drawdown_floating_pct ?? m.max_drawdown_pct, 1)') === 2
     && substr_count($view, 'SB.num(m.max_drawdown_pct, 1)') === 0
-    && substr_count($view, 'title="Caída máxima con la operación abierta (la peor del periodo)">DD máx') === 2);
+    && substr_count($view, 'title="Caída máxima con la operación abierta (la peor del periodo)">DD máx') === 1);
 
 $check('F6: S-3: la estimación de tiempo de 15m sube (ahora con velas de 1m)', ParamSearchService::MINUTES_PER_COIN['15'] >= 4.0
     && ParamSearchService::MINUTES_PER_COIN['60'] === 1.2);

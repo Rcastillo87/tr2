@@ -34,10 +34,10 @@ $check('H2: Historial: origen con BacktestOrigin::describe y enlace a la búsque
 $check('H3: Historial: Trades/mes con la misma regla que las configs (StrategyConfigSync::tradesPerMonth)',
     str_contains($sv, 'StrategyConfigSync::tradesPerMonth($m, $cp,') && str_contains($hv, "['Trades/mes', \$fmtTpm(\$r['tpm']), null]"));
 
-$ps = $read('resources/views/param-search/show.blade.php');
-$check('B1: Búsqueda: una sola función de insignia (createdBadge) para las dos vistas',
-    substr_count($ps, 'function createdBadge(') === 1 && str_contains($ps, 'const st = createdBadge(r);')
-    && substr_count($ps, '✓ Creado #') === 2);
+$ps = $read('resources/views/param-search/board.blade.php');   // p145 (D-86): «Resultados de búsqueda»
+$check('B1: Búsqueda: una sola función de insignia (createdBadge) para tabla y tarjetas',
+    substr_count($ps, 'function createdBadge(') === 1 && substr_count($ps, '${createdBadge(r)}') === 2
+    && substr_count($ps, '✓ Historial #') === 1);
 $check('B2: Búsqueda: deleted -> «borrado · disponible»; done -> enlace al historial; queued -> En cola',
     str_contains($ps, "c.status === 'deleted'") && str_contains($ps, 'borrado · disponible')
     && str_contains($ps, '#bt-${id}') && str_contains($ps, "c.phase === 'queued'"));

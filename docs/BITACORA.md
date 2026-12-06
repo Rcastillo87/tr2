@@ -96,8 +96,33 @@ del dueño, D-69 a D-72 (p120, p123–p125). Resumen: «Cierre del ciclo 6» aba
 | p140 | `3fde6e5` | Búsqueda unificada (sin «¿Qué buscas?») y mucho más amplia: todas las herramientas del formulario de backtest | D-81 |
 | p141 | `ff15ed5` | Auditoría de instrumentos: Real arma el trailing fijo del resto al llenarse el parcial; trailing ATR de Real con la mecha de 1m; 1m también en 15m/30m; «Drawdown bajo» con la caída flotante | D-82 |
 | p142 | `a0bb9f6` | Pantalla de backtest: «← Volver» regresa a la página exacta de donde se vino (con sus filtros); «Implementar en Paper» se queda en el Historial | D-83 |
-| p143 | (pendiente) | Pausar / encender Paper desde su pantalla (solo Paper); al encender, opción de borrar todo su historial con respaldo | D-84 |
-| p144 | (este) | Estrategia preferida por moneda para Real (★ en el Historial): decide cuál abre si dos de la misma moneda dan señal a la vez | D-85 |
+| p143 | `a9381d7` | Pausar / encender Paper desde su pantalla (solo Paper); al encender, opción de borrar todo su historial con respaldo | D-84 |
+| p144 | `872acbe` | Estrategia preferida por moneda para Real (★ en el Historial): decide cuál abre si dos de la misma moneda dan señal a la vez | D-85 |
+| p145 | (este) | «Resultados de búsqueda»: todas las búsquedas juntas con filtros por estrategia, moneda y temporalidad; reemplaza la página de cada búsqueda | D-86 |
+
+### «Resultados de búsqueda» (p145) — 05-dic · D-86 (1 de 3)
+- **Pedido del dueño:** buscar estrategias, categorizarlas y al final decidir cuál usar, sin abrir búsqueda por
+  búsqueda; elegir una moneda (o una estrategia) y ver todo lo que salió, con la más rentable primero. «Búsquedas de
+  esta estrategia» queda obsoleta. Requerimiento completo en D-86; entrega en 3 parches (p145 pantalla, p146 borrar
+  seleccionadas + aviso al ejecutar + auditoría, p147 rebúsqueda y banderas).
+- **Pantalla** (`strategies/resultados`, `ParamSearchController::board`/`boardData`, `App\Services\SearchResultsBoard`):
+  - filtros estrategia / moneda / temporalidad en la dirección (se conservan al volver); etiquetas y alerta de p139;
+  - de cada estrategia + temporalidad + moneda cuenta la búsqueda MÁS RECIENTE que la probó; estrategias pausadas fuera;
+    filas tal como las da la búsqueda (`ParamSearchService::displayRows`, movido del controlador), las de varias monedas
+    enteras con detalle por moneda; sin repetidas; 50 por página;
+  - columna «Búsqueda» con #, fecha, fechas de los 24 meses y de cada tramo, y bandera de antigüedad (punto y borde de la
+    fila: < 1 mes, 1–3 meses naranja, > 3 meses rojo); avisos de código o parámetros cambiados;
+  - búsquedas en cola o en curso arriba, con avance y «Cancelar»; «Crear en historial» por búsqueda.
+- **Orden único** (`SearchResultSummary::compareRows`, también en la lista de cada búsqueda): retorno ↓, consistencia ↓,
+  PF ↓, menor caída (flotante) ↑, estrellas ↓.
+- **Se quitó:** la página de cada búsqueda (`param-search/show`, su dirección lleva a «Resultados» filtrada por su
+  estrategia: avisos, Historial y Estrategias siguen funcionando) con «Búsquedas de esta estrategia», su paginación
+  (p138) y «Destacadas» (p139). Estrategias: botón «📊 Resultados de búsqueda» y el estado de cada estrategia abre la
+  pantalla filtrada. «← Volver» del backtest reconoce la pantalla.
+- **Pruebas:** `search_board_test.php` (orden, armado puro, cableado) nueva; ajustadas las que leían la página vieja
+  (`search_labels`, `search_floating_dd`, `search_min_return`, `search_result_summary`, `search_unified`,
+  `search_period_labels`, `search_three_segments_static`, `staged_search_laravel`, `rq01_screens_static`,
+  `search_history_paging`); mutaciones 13/13; regresión completa.
 
 ### Estrategia preferida por moneda para Real (p144) — 05-dic · D-85
 - **Pedido del dueño:** Real admite varias suscripciones de la misma moneda; si dos quieren abrir a la vez, abría la

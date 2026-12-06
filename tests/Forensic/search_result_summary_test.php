@@ -102,23 +102,18 @@ $f0 = \App\Services\BacktestFromSearch::formFields($cfg, 1, '60', ['BTCUSDT'], 2
 $check('C4: el backtest creado lleva los parámetros de la búsqueda como el cuadro del formulario; sin ellos, como antes',
        json_decode($f1['strategy_config_override'] ?? 'null', true) === ['slow_period' => 22.2] && ! isset($f0['strategy_config_override']), $f1['strategy_config_override'] ?? null);
 $check('C5: el job pasa los parámetros de la búsqueda', str_contains($code('app/Jobs/CreateBacktestsFromSearchJob.php'), '$origin, $run->strategy_config)'));
-$ctl = $code('app/Http/Controllers/ParamSearchController.php');
-$check('C6: el historial cuenta lo que se muestra (se puede crear, «mismo resultado» una vez; p136) y calcula motivo y cambios',
-       str_contains($ctl, 'SearchResultSummary::countsBySymbol($rows, fn (array $row) => $this->service->creatable($h, $row),')
-       && str_contains($ctl, "fn (array \$row) => SearchResultSummary::sameResultKey(\$row, \$this->service->summarize(\$row, \$this->service->symbolsFor(\$h, \$row, 'survivors'))))")
-       && str_contains($ctl, "SearchResultSummary::emptyReason((array) (\$h->results ?? []), (int) (\$h->results['passed_both'] ?? count(\$rows)),")
-       && str_contains($ctl, 'SearchResultSummary::changedParams(')
-       && str_contains($ctl, "'found'   => \$found") && str_contains($ctl, "'changed' => \$changed"));
-$view = $read('resources/views/param-search/show.blade.php');
-$check('C9: la clave del historial usa los mismos campos que dedupe() de la pantalla (si cambia uno, cambiar el otro)',
-       str_contains($view, "const key = [r.interval, m.total_return_pct, m.total_trades, m.consist_pct, m.profit_factor, m.max_drawdown_pct, (r.survivors || []).join()].join('|');")
-       && str_contains($view, 'rows = dedupe(data.rows.filter(r => r.creatable));')
+// p145 (D-86): la tabla «Búsquedas de esta estrategia» se reemplazó por «Resultados de búsqueda» (SearchResultsBoard)
+$board = $code('app/Services/SearchResultsBoard.php');
+$check('C6: «Resultados de búsqueda» muestra lo que se puede crear y calcula los parámetros cambiados de cada búsqueda',
+       str_contains($board, "if (empty(\$row['creatable'])) {") && str_contains($board, 'SearchResultSummary::changedParams((array) $run->strategy_config,'));
+$view = $read('resources/views/param-search/board.blade.php');
+$check('C9: «mismo resultado» con la misma clave que el servidor (sameResultKey), una vez por estrategia',
+       str_contains($board, "\$key = \$r['strategy_id'] . '|' . SearchResultSummary::sameResultKey(\$r, \$r['summary']);")
+       && str_contains($view, 'const dupNote = r => r.dups.length')
        && str_contains($code('app/Support/SearchResultSummary.php'), "\$summary['consist_pct'] ?? null, \$summary['profit_factor'] ?? null, \$summary['max_drawdown_pct'] ?? null"));
-$check('C7: «Resultado» muestra monedas, «Ninguna con +5 %» con motivo, y ya no el conteo de la búsqueda',
-       str_contains($view, '@foreach($fnd as $coin => $cnt)') && str_contains($view, 'Ninguna con +5 %') && str_contains($view, '$reasons[$h->id]')
-       && ! str_contains($view, "{{ (int) \$h->validated }} {{ \$v3 ? 'ganan en los dos tramos'"));
-$check('C8: aviso de parámetros cambiados en el historial y en los resultados', substr_count($view, '$changed[') >= 3
-       && str_contains($view, 'Los backtests que crees desde aquí usan los de la búsqueda'));
+$check('C7: sin resultados con los filtros: lo dice y sugiere qué hacer', str_contains($view, 'No hay resultados con estos filtros.'));
+$check('C8: aviso de parámetros cambiados en cada fila (el backtest se crea con los de la búsqueda)',
+       str_contains($view, '⚠️ parámetros de la estrategia cambiados: ${r.changed.map(SB.esc).join') && str_contains($view, 'El backtest se crea con los de la búsqueda.'));
 $run = $read('resources/views/backtesting/run.blade.php');
 $check('C9: el formulario avisa en diario con VWAP', str_contains($run, 'id="daily_session_hint"') && str_contains($run, 'onchange="toggleDailyHint()"')
        && str_contains($run, "iv.value === 'D'"));

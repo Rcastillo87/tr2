@@ -34,8 +34,6 @@ class ParamSearchService
     public const MIN_TOTAL_RETURN_PCT = 5.0;
     /** Modo "por moneda": de 1 a MAX_SYMBOLS_SYMBOL_MODE monedas × todas las temporalidades con datos. */
     public const MAX_SYMBOLS_SYMBOL_MODE = 5;
-    /** p138 (dueño 04-dic): las búsquedas ya no se borran solas (antes quedaban las últimas 10); el historial se pagina. */
-    public const HISTORY_PER_PAGE = 20;
     /** Tope técnico (no visible): una búsqueda nunca queda colgada. Job y cola tienen márgenes mayores. */
     public const MAX_MINUTES = 420;   // p132: por etapas (~100 pruebas por moneda y temporalidad en vez de 40)
     public const QUEUE_CONNECTION = 'redis-research';
@@ -303,6 +301,55 @@ class ParamSearchService
      * Monedas con las que se resume y se crea una fila. v3: por moneda = su moneda; por temporalidad = TODAS las probadas
      * (ninguna se descarta después de ver el resultado). v2: sobrevivientes o todas las probadas.
      */
+    /**
+     * Filas de una búsqueda tal como se muestran (p145: antes en ParamSearchController::results; ahora también las usa
+     * la pantalla «Resultados de búsqueda»). symbols=survivors (las monedas que sobrevivieron) | all (todas las probadas).
+     * Sin ordenar: el orden lo da SearchResultSummary::compareRows.
+     */
+    public function displayRows(ParamSearchRun $run, string $mode = 'survivors'): array
+    {
+        $created = $this->createdStates($run);   // conciliado con los backtests que existen (RQ-01.2)
+        $rows = [];
+        foreach ($run->results['rows'] ?? [] as $row) {
+            if (! $this->meetsMinReturn($run, $row)) {   // D-58: menos de +5 % en 24 meses: no se muestra
+                continue;
+            }
+            $summary = $this->summarize($row, $this->symbolsFor($run, $row, $mode));
+            $rows[] = [
+                'id'         => $row['id'],
+                'symbol'     => $row['symbol'] ?? null,
+                'interval'   => $row['interval'],
+                'cfg'        => $row['cfg'],
+                'survivors'  => $row['survivors'] ?? array_keys($row['symbols'] ?? []),
+                'discarded'  => $row['discarded'] ?? [],
+                'oos_ok'     => $row['oos_ok'] ?? (($row['oos']['ret'] ?? 0) > 0),
+                // v2: toda fila guardada sobrevivió (compatibilidad con la pantalla actual)
+                'robusta'    => $row['robusta'] ?? ! empty($row['survivors']),
+                'validada'   => $row['validada'] ?? ! empty($row['survivors']),
+                'creatable'  => $this->creatable($run, $row),
+                'is'         => $row['is'],
+                'oos'        => $row['oos'],
+                'val'        => $row['val'] ?? null,
+                // v4 (D-38 1A): prueba final, el último 20 % que no eligió ni aceptó; solo se muestra
+                'test'       => $row['test'] ?? null,
+                // p132: etapa en que se probó, zona de SL/TP (vecinos que ganan) y filtro probado
+                'meta'       => $row['meta'] ?? null,
+                // symbols: lista para la columna "Monedas que ganan" (sobrevivientes + descartadas); las métricas son de las sobrevivientes
+                'summary'    => ['symbols' => array_values(array_unique(array_merge($this->symbolsFor($run, $row, $mode), $row['discarded'] ?? [])))]
+                                + $summary,
+                // p139 (D-80): etiquetas (varias a la vez) y alerta de pérdidas prolongadas, calculadas con lo guardado
+                'labels'     => SearchLabels::for($summary, $row),
+                'loss_alert' => SearchLabels::lossAlert($summary),
+                'detail'     => array_map(fn ($s) => ['role' => in_array($s['role'] ?? 'search', ['survivor', 'discarded'], true) ? 'search' : ($s['role'] ?? 'search'), 'why' => $s['why'] ?? null, 'ret' => $s['ret'] ?? null,
+                                                      'pf' => $s['pf'] ?? null, 'n' => $s['n'] ?? 0, 'dd' => $s['dd'] ?? null,
+                                                      'm1' => $s['m1'] ?? null], $row['symbols']),
+                'created'    => isset($created[$row['id']]) ? array_diff_key($created[$row['id']], ['token' => true]) : null,
+            ];
+        }
+
+        return $rows;
+    }
+
     public function symbolsFor(ParamSearchRun $run, array $row, string $mode): array
     {
         $all = array_keys($row['symbols'] ?? []);

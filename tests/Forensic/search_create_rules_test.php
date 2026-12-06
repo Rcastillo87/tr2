@@ -65,9 +65,13 @@ preg_match('/public function results\(.*?\n    }\n/s', $ctl, $m);
 $res = $m[0] ?? '';
 preg_match('/public function create\(.*?\n    }\n/s', $ctl, $m);
 $cre = $m[0] ?? '';
-$check('W1: results() usa createdStates() y no expone el token',
-    str_contains($res, '$this->service->createdStates($run)') && str_contains($res, "array_diff_key(\$created[\$row['id']], ['token' => true])")
-    && ! str_contains($res, "\$run->results['created']"));
+// p145 (D-86): las filas las arma ParamSearchService::displayRows (también para «Resultados de búsqueda»)
+$svcSrc = (string) @file_get_contents("{$root}/app/Services/ParamSearchService.php");
+preg_match('/public function displayRows\(.*?\n    }\n/s', $svcSrc, $m);
+$dr = $m[0] ?? '';
+$check('W1: las filas que se muestran usan createdStates() y no exponen el token',
+    str_contains($res, '$this->service->displayRows($run, $mode)') && str_contains($dr, '$this->createdStates($run)')
+    && str_contains($dr, "array_diff_key(\$created[\$row['id']], ['token' => true])") && ! str_contains($dr, "\$run->results['created']"));
 $lock = strpos($cre, 'lockForUpdate()');
 $blk = strpos($cre, 'ParamSearchService::creationBlock(');
 $mark = strpos($cre, 'ParamSearchService::markCreated(');

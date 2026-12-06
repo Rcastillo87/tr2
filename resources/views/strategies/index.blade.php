@@ -107,6 +107,7 @@
     @php $sbActiveCount = $strategies->where('active', true)->count(); $sbAnyId = $strategies->firstWhere('active', true)?->id; @endphp
     <div style="display:flex;flex-wrap:wrap;gap:8px">
     @if($sbAnyId)
+        <a href="{{ route('strategies.search.board') }}" class="px-4 py-2 rounded-lg text-sm font-medium text-center whitespace-nowrap" style="background:var(--color-surface-raised);color:var(--color-text-primary);border:1px solid var(--color-border-strong);">📊 Resultados de búsqueda</a>   {{-- p145 (D-86) --}}
         <button type="button" onclick="sbOpenAll({{ $sbActiveCount }}, {{ $sbAnyId }})" class="btn-search px-4 py-2 rounded-lg text-sm font-medium text-white text-center whitespace-nowrap">🔍 Buscar en todas las estrategias</button>
     @endif
     <a href="{{ route('backtesting.history') }}" class="px-4 py-2 rounded-lg text-sm font-medium transition-colors text-center whitespace-nowrap" style="background:#374151; color:#e5e7eb;">Historial de backtests</a>

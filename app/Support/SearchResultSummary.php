@@ -55,7 +55,25 @@ final class SearchResultSummary
     }
 
     /**
-     * Clave de «mismo resultado», igual que dedupe() de la pantalla de resultados (param-search/show): temporalidad,
+     * p145 (D-86, dueño 05-dic): un solo orden para los resultados de búsqueda: retorno total ↓, consistencia ↓,
+     * profit factor ↓, caída máxima ↑ (la flotante; la de cierres en búsquedas anteriores a p141) y estrellas ↓.
+     * Para usort con filas que traen 'summary'.
+     */
+    public static function compareRows(array $a, array $b): int
+    {
+        $k = fn (array $r) => [
+            (float) ($r['summary']['total_return_pct'] ?? -INF),
+            (float) ($r['summary']['consist_pct'] ?? -INF),
+            (float) ($r['summary']['profit_factor'] ?? -INF),
+            -(float) ($r['summary']['max_drawdown_floating_pct'] ?? $r['summary']['max_drawdown_pct'] ?? INF),
+            (float) ($r['summary']['rating'] ?? -INF),
+        ];
+
+        return $k($b) <=> $k($a);
+    }
+
+    /**
+     * Clave de «mismo resultado», igual que la pantalla de resultados (p145: param-search/board, SearchResultsBoard): temporalidad,
      * retorno, operaciones, consistencia, profit factor, caída máxima y monedas que quedan. $summary = summarize() con las
      * monedas con que se muestra la fila.
      */

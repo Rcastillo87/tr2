@@ -2,7 +2,7 @@
 @if($sbRun)
     @php
         $ivs = collect($sbRun->intervals ?? [])->map(fn ($i) => $sbLabels[$i] ?? $i)->implode(', ');
-        $url = route('strategies.search.show', $sbRun->id);
+        $url = route('strategies.search.board', ['strategy' => $sbRun->strategy_id]);   // p145 (D-86): resultados de la estrategia
         $pos = $sbQueue[$sbRun->id] ?? null;
     @endphp
     <br>

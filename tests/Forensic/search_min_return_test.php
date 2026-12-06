@@ -4,7 +4,7 @@
  * A. Puro: solo se muestran (y se pueden crear) las configuraciones con retorno total ≥ +5 % en los 24 meses, medido
  *    con summarize() igual que el historial (suma mensual de las monedas; por moneda en el modo por moneda).
  * B. Cableado (estático): results() filtra todas las búsquedas (también las ya hechas) sin aviso; creatable() rechaza
- *    lo que no se muestra; en la tabla con tramos «Retorno 24 m» va justo antes de «Elegir»; el texto dice lo cierto
+ *    lo que no se muestra; el texto de «Resultados de búsqueda» (p145) dice lo cierto
  *    (la prueba final cuenta en el total y no se le exige ganar) y ya no dice que «no eligió ni aceptó».
  * PHP puro, sin Laravel. Uso: cd <raíz del proyecto> && php tests/Forensic/search_min_return_test.php
  */
@@ -47,36 +47,22 @@ if ($ok) {
 // B. Cableado
 $svcSrc = (string) file_get_contents("{$root}/app/Services/ParamSearchService.php");
 $ctl = (string) file_get_contents("{$root}/app/Http/Controllers/ParamSearchController.php");
-$view = (string) file_get_contents("{$root}/resources/views/param-search/show.blade.php");
-$check('B1: results() salta las filas por debajo del mínimo (todas las búsquedas, sin aviso)',
-    (bool) preg_match('/foreach \(\$run->results\[\'rows\'\] \?\? \[\] as \$row\) \{\s*if \(! \$this->service->meetsMinReturn\(\$run, \$row\)\) \{[^}]*continue;/s', $ctl));
+$view = (string) file_get_contents("{$root}/resources/views/param-search/board.blade.php");   // p145 (D-86)
+$check('B1: las filas por debajo del mínimo se saltan (todas las búsquedas, sin aviso; p145: ParamSearchService::displayRows)',
+    (bool) preg_match('/foreach \(\$run->results\[\'rows\'\] \?\? \[\] as \$row\) \{\s*if \(! \$this->meetsMinReturn\(\$run, \$row\)\) \{[^}]*continue;/s', $svcSrc)
+    && str_contains($ctl, '$rows = $this->service->displayRows($run, $mode);'));
 $check('B2: creatable() rechaza lo que no se muestra (no se crea por un id directo)',
     (bool) preg_match('/public function creatable\(ParamSearchRun \$run, array \$row\): bool\s*\{\s*if \(! \$this->meetsMinReturn\(\$run, \$row\)\) \{[^\n]*\n\s*return false;/s', $svcSrc));
 $check('B3: meetsMinReturn usa las monedas de la vista por defecto (survivors) y summarize()',
     str_contains($svcSrc, "self::passesMinReturn(\$this->summarize(\$row, \$this->symbolsFor(\$run, \$row, 'survivors')))"));
-preg_match('/\$\(\'sbHead3\'\)\.innerHTML = `(.*?)`;\n/s', $view, $h);
-$head = $h[1] ?? '';
-$pRet = strpos($head, "H('Retorno ' + months + ' m', 'total_return_pct')");
-$pDd = strpos($head, 'DD máx');
-$pElegir = strpos($head, 'Elegir ${g.choose} m');
-$check('B4: cabecera: «Retorno 24 m» justo después de «DD máx» y antes de «Elegir»',
-    $pRet !== false && $pDd !== false && $pElegir !== false && $pDd < $pRet && $pRet < $pElegir
-    && ! str_contains(substr($head, 0, (int) $pDd), "'total_return_pct'"), [$pDd, $pRet, $pElegir]);
-preg_match('/\$\(\'sbRows3\'\)\.innerHTML = shown\.map\(r => \{(.*?)\}\)\.join/s', $view, $b);   // p139: filas filtradas
-$body = $b[1] ?? '';
-$pDdc = strpos($body, 'm.max_drawdown_pct');
-$pRetc = strpos($body, 'SB.pct(m.total_return_pct)');
-$pIs = strpos($body, 'r.is.ret');
-$check('B5: filas: la celda del retorno va entre DD máx y Elegir', $pDdc !== false && $pDdc < $pRetc && $pRetc < $pIs,
-    [$pDdc, $pRetc, $pIs]);
 $check('B6: el texto ya no dice que la prueba final «no eligió ni aceptó»',
     ! str_contains($view, 'no eligió ni aceptó') && ! str_contains($view, 'que no eligieron ni aceptaron')
     && ! str_contains($view, 'la prueba final solo se muestra.'));
-$check('B7: el texto dice qué se evalúa: total para ordenar, ganar en elegir y validación, prueba final sin exigirle ganar',
-    str_contains($view, 'con esto se ordena') && str_contains($view, 'debe ganar aquí también')
-    && str_contains($view, 'no se le exige ganar: solo se muestra') && str_contains($view, 'cuenta dentro del total'));
+$check('B7: el texto dice qué se evalúa: ganar al elegir y en la validación, el total, y la prueba final sin exigirle ganar',
+    str_contains($view, 'Solo aparecen las que ganan al elegir y en la validación') && str_contains($view, 'o más en el total')
+    && str_contains($view, 'prueba final (que cuenta en el total, pero no se le exige ganar)'));
 $check('B8: el mínimo de la pantalla sale de la misma constante del servidor',
-    str_contains($view, 'const MIN_RET = {{ \App\Services\ParamSearchService::MIN_TOTAL_RETURN_PCT }};'));
+    str_contains($view, '+{{ \App\Services\ParamSearchService::MIN_TOTAL_RETURN_PCT }} % o más en el total'));
 
 echo "\nRESULTADO: " . ($fails === 0 ? 'TODO OK' : "{$fails} FALLO(S)") . "\n";
 exit($fails === 0 ? 0 : 1);

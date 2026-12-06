@@ -37,16 +37,16 @@ if (is_file($file)) {
     $check('B3: cortes desordenados: total sí, tramos no', $bad['segments'] === null && $bad['total'] !== '', $bad);
 }
 $c = (string) @file_get_contents("{$root}/app/Http/Controllers/ParamSearchController.php");
-$v = (string) @file_get_contents("{$root}/resources/views/param-search/show.blade.php");
+$v = (string) @file_get_contents("{$root}/resources/views/param-search/board.blade.php");   // p145 (D-86): «Resultados de búsqueda»
+$b = (string) @file_get_contents("{$root}/app/Services/SearchResultsBoard.php");
 $check('C1: el controlador entrega period_labels desde el período guardado',
     str_contains($c, "'period_labels'  => \\App\\Support\\SearchPeriodLabels::build(\$r['period'] ?? null),"));
-$check('C2: el encabezado usa el total con el último día que cuenta (y el texto de antes si no hay rótulos)',
-    str_contains($v, 'if (s.period_labels) meta += ` · 24 meses: ${s.period_labels.total}`;')
-    && str_contains($v, 'else if (p) meta += ` · 24 meses (${p.start} → ${p.end})`;'));
-$check('C3: cada tramo de la barra lleva su fecha, escapada', str_contains($v, 'const dates = state?.period_labels?.segments || [\'\', \'\', \'\'];')
-    && str_contains($v, '${SB.esc(dates)}') && substr_count($v, ', g.dates[') === 3);
-$check('C4: la barra sigue diciendo qué cuenta (D-58: total ordena y filtra; prueba final solo se muestra)',
-    str_contains($v, 'con esto se ordena, ') && str_contains($v, 'no se le exige ganar: solo se muestra'));
+$check('C2: cada fila de «Resultados de búsqueda» lleva el total de su búsqueda con el último día que cuenta',
+    str_contains($b, "'period' => SearchPeriodLabels::build(\$run->results['period'] ?? null),")
+    && str_contains($v, '${SB.esc(r.period.total)}'));
+$check('C3: las fechas de cada tramo van en el rótulo, escapadas',
+    str_contains($v, "(r.period.segments || []).map((s, i) => ['Elegir', 'Validación', 'Prueba final'][i] + ': ' + s).join(' · ')")
+    && str_contains($v, 'title="${SB.esc((r.period.segments'));
 
 echo $fails === 0 ? "TODO OK\n" : "{$fails} FALLOS\n";
 exit($fails === 0 ? 0 : 1);

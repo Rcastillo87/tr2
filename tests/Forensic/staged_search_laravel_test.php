@@ -32,12 +32,12 @@ $ctl = $read('app/Http/Controllers/ParamSearchController.php');
 $modal = $read('resources/views/param-search/_modal.blade.php');
 $check('V1: siempre «both» (fijos y automáticos) y la ventana no tiene selector de SL/TP', str_contains($ctl, "\$data['sltp'] = 'both'")
        && ! str_contains($modal, 'id="sbSltp"') && ! str_contains($modal, "\$('sbSltp')") && str_contains($modal, 'Una sola búsqueda, por etapas'));   // p140
-$check('V2: los resultados llevan etapa/zona/filtro de cada fila', str_contains($ctl, "'meta'       => \$row['meta'] ?? null"));
+$check('V2: los resultados llevan etapa/zona/filtro de cada fila (p145: ParamSearchService::displayRows)', str_contains($read('app/Services/ParamSearchService.php'), "'meta'       => \$row['meta'] ?? null"));
 $help = $read('resources/views/param-search/_helpers.blade.php');
 $check('V3: etiquetas: cierre en el TP (solo < 100) y zona/filtro/etapa; metaTags exportada',
        str_contains($help, "Number(c.tp1_close_pct) < 100) t.push(['Cierre en el TP '") && str_contains($help, 'function metaTags(r)')
        && str_contains($help, "'Zona SL/TP: ' + m.zona.ganan + ' de ' + m.zona.vecinos") && str_contains($help, 'cfgTags, metaTags, ago'));
-$check('V4: las 4 vistas de filas muestran etapa/zona/filtro', substr_count($read('resources/views/param-search/show.blade.php'), '${SB.cfgTags(r.cfg)}${SB.metaTags(r)}') === 4);
+$check('V4: tabla y tarjetas de «Resultados de búsqueda» muestran etapa/zona/filtro (p145)', substr_count($read('resources/views/param-search/board.blade.php'), '${SB.cfgTags(r.cfg)}${SB.metaTags(r)}') === 2);
 
 echo $fails === 0 ? "RESULTADO: TODO OK\n" : "RESULTADO: {$fails} FALLA(N)\n";
 exit($fails ? 1 : 0);

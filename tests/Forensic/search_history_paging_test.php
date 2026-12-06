@@ -4,8 +4,7 @@
  * Antes: ParamSearchService::start() llamaba prune() y quedaban solo las últimas 10 por estrategia (sin avisar).
  * PHP puro (lee el código).
  * N no se borran solas: sin prune ni límite; las únicas bajas son «Eliminar» (una, no activa) y borrar la estrategia.
- * G historial: todas las de la estrategia, más nueva primero, de 20 en 20, conservando la URL.
- * V pantalla: total, «Anterior · Página X de Y · Siguiente» solo si hay más de una página, sin «(últimas N)».
+ * G p145 (D-86): la tabla de búsquedas se reemplazó por «Resultados de búsqueda» (de 50 en 50, filtros en la dirección).
  * Uso: cd <raíz del proyecto> && php tests/Forensic/search_history_paging_test.php
  */
 declare(strict_types=1);
@@ -19,7 +18,7 @@ $check = function (string $name, bool $ok, $d = '') use (&$fails): void {
 $read = fn (string $p) => (string) file_get_contents("{$root}/{$p}");
 $svc = $read('app/Services/ParamSearchService.php');
 $ctl = $read('app/Http/Controllers/ParamSearchController.php');
-$view = $read('resources/views/param-search/show.blade.php');
+$view = $read('resources/views/param-search/board.blade.php');   // p145 (D-86): «Resultados de búsqueda»
 
 preg_match('/public function start\(Strategy \$strategy.*?\n    \}\n/s', $svc, $m);
 $start = $m[0] ?? '';
@@ -38,24 +37,13 @@ foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator("{$root}/a
 sort($all);
 $check('N4: fuera del servicio solo se borran al borrar la estrategia (StrategyConfigSync)', $all === ['app/Services/StrategyConfigSync.php'], $all);
 
-preg_match('/public function show\(ParamSearchRun \$run\).*?\n    \}\n/s', $ctl, $m2);
-$show = $m2[0] ?? '';
-$check('G1: historial de la estrategia, más nueva primero, sin límite', str_contains($show, "ParamSearchRun::where('strategy_id', \$run->strategy_id)->orderByDesc('id')")
-    && ! str_contains($show, '->limit(') && ! str_contains($show, '->get();'));
-$check('G2: de 20 en 20 y conservando la URL', str_contains($svc, 'public const HISTORY_PER_PAGE = 20;')
-    && str_contains($show, '->paginate(ParamSearchService::HISTORY_PER_PAGE)->withQueryString();'));
-$check('G3: la vista ya no recibe $keep', ! str_contains($show, "'keep'") && ! str_contains($view, '$keep'));
-
-$check('V1: título con el total, sin «(últimas N)»', str_contains($view, 'Búsquedas de esta estrategia ({{ $history->total() }} en total)')
-    && ! str_contains($view, 'últimas'));
-$pag = substr($view, (int) strpos($view, '@if($history->hasPages())'), 1100);
-$check('V2: páginas solo si hay más de una', str_contains($view, '@if($history->hasPages())'));
-$check('V3: «Anterior» (apagado en la primera) · «Página X de Y» · «Siguiente» (apagado en la última)',
-    str_contains($pag, '@if($history->onFirstPage())<span class="sb-muted">« Anterior</span>')
-    && str_contains($pag, '<a href="{{ $history->previousPageUrl() }}"') && str_contains($pag, 'Página {{ $history->currentPage() }} de {{ $history->lastPage() }}')
-    && str_contains($pag, '@if($history->hasMorePages())<a href="{{ $history->nextPageUrl() }}"') && str_contains($pag, '<span class="sb-muted">Siguiente »</span>'));
-$check('V4: el aviso dice que solo «Eliminar» borra', str_contains($view, 'Solo «Eliminar» borra una búsqueda'));
-$check('V5: sin el paginador por defecto de Laravel (otro estilo)', ! str_contains($view, '->links()'));
+// p145 (D-86): «Búsquedas de esta estrategia» se reemplazó por «Resultados de búsqueda»: todas las búsquedas cuentan
+// (la más reciente de cada estrategia, moneda y temporalidad), de 50 en 50, con los filtros en la dirección.
+$check('G1: ya no hay tabla de búsquedas paginada ni su constante', ! str_contains($svc, 'HISTORY_PER_PAGE') && ! str_contains($ctl, 'HISTORY_PER_PAGE'));
+$check('G2: «Resultados de búsqueda» de 50 en 50, con «Anterior · Página X de Y · Siguiente» solo si hay más de una',
+    str_contains($view, 'const PER_PAGE = 50;') && str_contains($view, "pages > 1 ? `<button type=\"button\" class=\"sb-btn gray sm\" data-pg=\"\${page - 1}\"")
+    && str_contains($view, 'Página ${page} de ${pages}') && str_contains($view, '>Siguiente »</button>'));
+$check('G3: los filtros viven en la dirección (se conservan al volver)', str_contains($view, 'window.location.href = URL_BOARD + (q.toString() ? \'?\' + q : \'\');'));
 
 echo $fails === 0 ? "RESULTADO: TODO OK\n" : "RESULTADO: {$fails} FALLO(S)\n";
 exit($fails === 0 ? 0 : 1);

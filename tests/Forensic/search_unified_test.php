@@ -22,7 +22,7 @@ $svc = $read('app/Services/ParamSearchService.php');
 $ctl = $read('app/Http/Controllers/ParamSearchController.php');
 $modal = $read('resources/views/param-search/_modal.blade.php');
 $help = $read('resources/views/param-search/_helpers.blade.php');
-$show = $read('resources/views/param-search/show.blade.php');
+$show = (string) @file_get_contents("{$root}/resources/views/param-search/show.blade.php");   // p145: ya no existe
 
 $check('U1: enfoques: «all» (unificada) más los de antes, solo para mostrar', str_contains($svc,
     "public const FOCUSES = ['all' => 'Unificada', 'gain' => 'Mayor ganancia', 'wr' => 'Win rate alto', 'cons' => 'Consistencia alta'];")
@@ -43,7 +43,8 @@ $check('U5: migración: la restricción admite \'all\' y es el valor por defecto
 $py = $read('python-engine/cli/param_search.py');
 $check('U6: el motor de búsqueda acepta \'all\' y elige con los tres objetivos', str_contains($py, "RUN_FOCUSES = ('all',) + FOCUSES") && str_contains($py, "focus = row['focus'] if row['focus'] in RUN_FOCUSES else 'all'")
     && str_contains($read('python-engine/cli/staged_search.py'), "OBJECTIVES = ('gain', 'wr', 'cons')"));
-$check('U7: la página de la búsqueda dice «Búsqueda unificada» (las de antes, su enfoque)', str_contains($show, "s.focus === 'all' ? 'Búsqueda unificada · ganancia, win rate y consistencia'"));
+$check('U7: p145 (D-86): la página de cada búsqueda se reemplazó por «Resultados de búsqueda» (redirige, filtrada por su estrategia)',
+    $show === '' && str_contains($read('app/Http/Controllers/ParamSearchController.php'), "return redirect()->route('strategies.search.board', ['strategy' => \$run->strategy_id]);"));
 
 $check('M1: la regla real: Elegir 1–14, Validación 15–19, +5 % en 24 meses, la Prueba final no descarta',
     str_contains($modal, 'gana al Elegir (meses 1–14)') && str_contains($modal, 'también en la Validación')
