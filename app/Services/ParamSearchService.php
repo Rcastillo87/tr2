@@ -74,6 +74,19 @@ class ParamSearchService
      *
      * @throws DomainException con un mensaje para el usuario
      */
+    /**
+     * Temporalidades que va a probar una búsqueda: la elegida (por temporalidad) o todas donde TODAS las monedas elegidas
+     * tienen datos (por moneda). p146: también para avisar de los resultados anteriores antes de ejecutar.
+     */
+    public function plannedIntervals(string $mode, array $intervals, array $symbols): array
+    {
+        if ($mode === 'interval') {
+            return array_values(array_unique(array_map('strval', $intervals)));
+        }
+
+        return array_values(array_filter(self::INTERVALS, fn ($iv) => ! array_diff($symbols, $this->availableSymbols([$iv]))));
+    }
+
     public function start(Strategy $strategy, string $mode, array $intervals, array $symbols, ?int $userId,
                           string $focus = 'all', string $sltp = 'fixed'): ParamSearchRun
     {
@@ -105,9 +118,7 @@ class ParamSearchService
             if (count($symbols) > self::MAX_SYMBOLS_SYMBOL_MODE) {
                 throw new DomainException('En el modo por moneda puedes elegir hasta ' . self::MAX_SYMBOLS_SYMBOL_MODE . ' monedas.');
             }
-            // todas las temporalidades donde TODAS las monedas elegidas tienen datos
-            $intervals = array_values(array_filter(self::INTERVALS,
-                fn ($iv) => ! array_diff($symbols, $this->availableSymbols([$iv]))));
+            $intervals = $this->plannedIntervals($mode, $intervals, $symbols);
             if ($intervals === []) {
                 throw new DomainException('Esas monedas no tienen datos en ninguna temporalidad común.');
             }

@@ -29,7 +29,7 @@ $sv = $read('app/Services/SavedBacktests.php');
 $check('H1: Historial: ancla bt-<id> y resaltado con :target', str_contains($hv, 'id="bt-{{ $r[\'id\'] }}"')
     && str_contains($hv, '.bt-card:target'));
 $check('H2: Historial: origen con BacktestOrigin::describe y enlace a la búsqueda solo si el usuario la puede ver',
-    str_contains($sv, 'BacktestOrigin::describe($b->origin, $b->origin_meta)') && str_contains($hv, "@if(\$r['run_exists'] && \$canSearch)") && str_contains($sv, "DB::table('param_search_runs')->whereIn('id', \$runIds)")
+    str_contains($sv, 'BacktestOrigin::describe($b->origin, $b->origin_meta)') && str_contains($hv, "@if(\$r['run_exists'] && ! (\$r['row_deleted'] ?? false) && \$canSearch)") && str_contains($sv, "DB::table('param_search_runs')->whereIn('id', \$runIds)")
     && str_contains($bc, "\$canSearch = Gate::allows('manageUsers')"));
 $check('H3: Historial: Trades/mes con la misma regla que las configs (StrategyConfigSync::tradesPerMonth)',
     str_contains($sv, 'StrategyConfigSync::tradesPerMonth($m, $cp,') && str_contains($hv, "['Trades/mes', \$fmtTpm(\$r['tpm']), null]"));

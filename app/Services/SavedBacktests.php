@@ -116,8 +116,11 @@ class SavedBacktests
             ->filter()->unique()->values();
         $runs = $runIds->isEmpty() ? [] : DB::table('param_search_runs')->whereIn('id', $runIds)->pluck('id')
             ->map(fn ($v) => (int) $v)->flip()->all();
+        // p146 (D-86): resultados borrados de su búsqueda (registro de auditoría): «resultado borrado», sin enlace
+        $gone = $runIds->isEmpty() ? [] : DB::table('param_search_deletions')->whereIn('run_id', $runIds)->get(['run_id', 'row_id'])
+            ->mapWithKeys(fn ($d) => [$d->run_id . '|' . $d->row_id => true])->all();
 
-        return $backtests->map(function (Backtest $b) use ($byBacktest, $trades, $runs) {
+        return $backtests->map(function (Backtest $b) use ($byBacktest, $trades, $runs, $gone) {
             $cfgs = $byBacktest->get($b->id, collect());
             $active = $cfgs->where('active', true);
             $m = $b->metrics ?? [];
@@ -139,6 +142,8 @@ class SavedBacktests
                 'origin_text' => BacktestOrigin::describe($b->origin, $b->origin_meta),
                 'run_id'      => $b->origin === BacktestOrigin::SEARCH ? (int) ($b->origin_meta['run_id'] ?? 0) : 0,
                 'run_exists'  => isset($runs[(int) ($b->origin_meta['run_id'] ?? 0)]),
+                'row_deleted' => $b->origin === BacktestOrigin::SEARCH && (! isset($runs[(int) ($b->origin_meta['run_id'] ?? 0)])
+                    || isset($gone[(int) ($b->origin_meta['run_id'] ?? 0) . '|' . ($b->origin_meta['row_id'] ?? '')])),
                 'rating'      => self::rating($m),
                 'wr'          => $n['wr'],
                 'sharpe'      => (float) ($m['sharpe_ratio'] ?? 0),

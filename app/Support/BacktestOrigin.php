@@ -19,11 +19,15 @@ final class BacktestOrigin
     /** Clave del atributo interno de la petición (Request::$attributes, no Request::input). */
     public const REQUEST_ATTRIBUTE = 'tr2.backtest_origin';
 
-    private const SEARCH_KEYS = ['run_id', 'row_id', 'focus', 'mode', 'symbols_mode', 'search_at'];
+    private const SEARCH_KEYS = ['run_id', 'row_id', 'focus', 'mode', 'symbols_mode', 'search_at', 'snapshot'];
 
-    /** Foto de la búsqueda para un backtest creado desde ella. */
+    /**
+     * Foto de la búsqueda para un backtest creado desde ella. p146 (D-86): $snapshot = lo que la búsqueda mostraba de esa
+     * configuración (estrategia, temporalidad, monedas, métricas y etiquetas), para que el origen se entienda aunque la
+     * búsqueda o ese resultado se borren después.
+     */
     public static function fromSearch(int $runId, string $rowId, ?string $focus, ?string $mode, string $symbolsMode,
-                                      ?string $searchAt): array
+                                      ?string $searchAt, ?array $snapshot = null): array
     {
         return [
             'run_id'       => $runId,
@@ -32,7 +36,18 @@ final class BacktestOrigin
             'mode'         => $mode,
             'symbols_mode' => $symbolsMode,
             'search_at'    => $searchAt,
+            'snapshot'     => $snapshot,
         ];
+    }
+
+    /** p146: foto de una fila tal como la mostraba la búsqueda (summary = summarize() con sus monedas). */
+    public static function snapshot(?string $strategy, string $interval, array $symbols, array $summary, array $labels): array
+    {
+        $m = array_intersect_key($summary, array_flip(['total_return_pct', 'consist_pct', 'profit_factor', 'max_drawdown_floating_pct',
+            'max_drawdown_pct', 'total_trades', 'win_rate', 'rating']));
+
+        return ['strategy' => $strategy, 'interval' => $interval, 'symbols' => array_values($symbols), 'metrics' => $m,
+                'labels' => array_values($labels)];
     }
 
     /**
@@ -72,6 +87,15 @@ final class BacktestOrigin
         }
         if (! empty($meta['search_at']) && strtotime((string) $meta['search_at']) !== false) {
             $parts[] = gmdate('Y-m-d', strtotime((string) $meta['search_at']));
+        }
+
+        $snap = is_array($meta['snapshot'] ?? null) ? $meta['snapshot'] : null;
+        if ($snap && is_array($snap['metrics'] ?? null)) {   // p146: lo que mostraba la búsqueda al crearlo
+            $m = $snap['metrics'];
+            $f = fn ($v, $d = 1) => is_numeric($v) ? number_format((float) $v, $d, ',', '.') : '—';
+            $parts[] = 'al crearlo: retorno ' . $f($m['total_return_pct'] ?? null) . ' % · consistencia ' . $f($m['consist_pct'] ?? null, 0)
+                . ' % · PF ' . $f($m['profit_factor'] ?? null, 2) . ' · DD ' . $f($m['max_drawdown_floating_pct'] ?? $m['max_drawdown_pct'] ?? null)
+                . ' % · ' . (int) ($m['total_trades'] ?? 0) . ' op.';
         }
 
         return implode(' · ', $parts) . (! empty($meta['recovered']) ? ' (recuperado del historial de la búsqueda)' : '');

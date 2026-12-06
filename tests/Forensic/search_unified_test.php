@@ -32,7 +32,7 @@ $check('U2: el servidor guarda siempre la unificada (no depende de lo que mande 
 $check('U3: por defecto, unificada (start y startAll)', str_contains($svc, "string \$focus = 'all', string \$sltp = 'fixed'): ParamSearchRun")
     && str_contains($svc, "?int \$userId, string \$focus = 'all',"));
 $check('U4: la ventana no tiene «¿Qué buscas?» ni manda enfoque', ! str_contains($modal, '¿Qué buscas?') && ! str_contains($modal, 'sbFocus')
-    && ! str_contains($modal, 'const FOCUS') && str_contains($modal, "JSON.stringify({ mode, sltp, intervals:"));
+    && ! str_contains($modal, 'const FOCUS') && str_contains($modal, "const base = { mode, sltp, intervals:") && str_contains($modal, "JSON.stringify({ ...base, delete_previous: del })"));
 $up = $read('database/sql-migrations/2026_12_04_01_param_search_focus_all.up.sql');
 $down = $read('database/sql-migrations/2026_12_04_01_param_search_focus_all.down.sql');
 $check('U5: migración: la restricción admite \'all\' y es el valor por defecto; la bajada pasa \'all\' a \'gain\' antes',

@@ -71,6 +71,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         // p145 (D-86): «Resultados de búsqueda» (reemplaza la página de cada búsqueda; la vieja redirige aquí)
         Route::get('/resultados', [\App\Http\Controllers\ParamSearchController::class, 'board'])->name('search.board');
         Route::get('/resultados/datos', [\App\Http\Controllers\ParamSearchController::class, 'boardData'])->name('search.board.data');
+        Route::post('/resultados/borrar', [\App\Http\Controllers\ParamSearchController::class, 'deleteRows'])->name('search.board.delete');   // p146
+        Route::post('/busquedas/previas', [\App\Http\Controllers\ParamSearchController::class, 'previous'])->name('search.previous');      // p146
         Route::get('/busquedas/{run}', [\App\Http\Controllers\ParamSearchController::class, 'show'])->name('search.show');
         Route::delete('/busquedas/{run}', [\App\Http\Controllers\ParamSearchController::class, 'destroy'])->name('search.destroy');
         Route::post('/buscar-todas', [\App\Http\Controllers\ParamSearchController::class, 'startAll'])->name('search.start-all');

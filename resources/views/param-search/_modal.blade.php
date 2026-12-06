@@ -58,6 +58,7 @@
     const URL_START = @json(route('strategies.search.start', '__ID__'));
     const URL_START_ALL = @json(route('strategies.search.start-all'));
     const URL_SHOW = @json(route('strategies.search.show', '__RUN__'));
+    const URL_PREVIOUS = @json(route('strategies.search.previous'));   // p146 (D-86)
     const PREFERRED = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'XRPUSDT'];
     let opt = null, target = null, mode = 'interval', iv = null, coins = new Set(), sltp = 'both';
     // D-45 (p93): qué SL/TP se prueban. 'fixed' = como siempre (default)
@@ -169,9 +170,34 @@
     $('sbModal').addEventListener('click', e => { if (e.target.id === 'sbModal') sbClose(); });
     document.addEventListener('keydown', e => { if (e.key === 'Escape') sbClose(); });
 
+    /**
+     * p146 (D-86): si ya hay resultados de esa estrategia (o de todas) en las monedas y temporalidades que se van a probar,
+     * pregunta: «Sí, borrar y ejecutar» (true) / «No, solo ejecutar» (false) / «Cancelar» (null).
+     */
+    async function askPrevious(base) {
+        let prev;
+        try { prev = await SB.api(URL_PREVIOUS, { method: 'POST', body: JSON.stringify({ ...base, strategy: target.all ? null : target.id }) }); }
+        catch (e) { return false; }   // si no se puede consultar, se ejecuta sin borrar nada
+        if (!prev.total) return false;
+        const fmt = iso => iso ? new Date(iso).toLocaleDateString('es-CO', { day: '2-digit', month: 'short' }) : '';
+        const list = prev.groups.slice(0, 12).map(g => `<li>${target.all ? SB.esc(g.strategy) + ' · ' : ''}${SB.esc(g.coins)} ${SB.esc(SB.LABEL[g.interval] || g.interval)}`
+            + ` (#${g.runs.map(Number).join(', #')}, ${fmt(g.run_at)}) · ${g.rows} resultado(s)</li>`).join('')
+            + (prev.groups.length > 12 ? `<li>… y ${prev.groups.length - 12} más</li>` : '');
+        const r = await Swal.fire({ ...SB.SWAL, icon: 'question', title: 'Ya hay resultados',
+            html: `${target.all ? 'Estas estrategias ya tienen' : SB.esc(target.name || 'Esta estrategia') + ' ya tiene'} ${prev.total} resultado(s) en lo que vas a buscar:`
+                + `<ul style="text-align:left;margin:10px 0 10px 18px;font-size:13px;list-style:disc">${list}</ul>`
+                + '¿Borrar esos resultados anteriores y ejecutar? Queda registro de lo borrado; los backtests ya creados, Paper y Real no se tocan.',
+            showDenyButton: true, showCancelButton: true, confirmButtonText: 'Sí, borrar y ejecutar', denyButtonText: 'No, solo ejecutar',
+            cancelButtonText: 'Cancelar', confirmButtonColor: '#ef4444', denyButtonColor: '#8B5CF6' });
+        return r.isConfirmed ? true : (r.isDenied ? false : null);
+    }
+
     window.sbStart = async function () {
         $('sbStart').disabled = true;
-        const body = JSON.stringify({ mode, sltp, intervals: mode === 'interval' ? [iv] : [], symbols: [...coins] });
+        const base = { mode, sltp, intervals: mode === 'interval' ? [iv] : [], symbols: [...coins] };
+        const del = await askPrevious(base);
+        if (del === null) { $('sbStart').disabled = false; return; }   // Cancelar: no se ejecuta nada
+        const body = JSON.stringify({ ...base, delete_previous: del });
         try {
             if (target.all) {
                 const r = await SB.api(URL_START_ALL, { method: 'POST', body });

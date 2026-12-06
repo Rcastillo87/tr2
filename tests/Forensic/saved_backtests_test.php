@@ -54,8 +54,8 @@ namespace {
     $svc = (string) @file_get_contents($file);
     $check('W1: estado en Paper filtrado en SQL con EXISTS (no en PHP)', substr_count($svc, '->whereExists(') >= 2
         && str_contains($svc, '->whereNotExists($configs(true))') && str_contains($svc, "'none'    => \$q->whereNotExists(\$configs())"));
-    $check('W2: la página se enriquece con 3 consultas agregadas (configs por backtest, trades cerrados por config, búsquedas existentes)',
-        substr_count($svc, "DB::table(") === 3 && str_contains($svc, "->where('status', 'closed')")
+    $check('W2: la página se enriquece con 4 consultas agregadas (configs por backtest, trades cerrados por config, búsquedas existentes, resultados borrados p146)',
+        substr_count($svc, "DB::table(") === 4 && str_contains($svc, 'DB::table(\'param_search_deletions\')->whereIn(\'run_id\', $runIds)') && str_contains($svc, "->where('status', 'closed')")
         && str_contains($svc, "->groupBy('paper_strategy_config_id')"));
     $check('W3: moneda exacta (de la lista) con parámetro enlazado', str_contains($svc, "WHERE s = ?)', [\$f['symbol']]")
         && str_contains($svc, 'SELECT DISTINCT s FROM backtests'));

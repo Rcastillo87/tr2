@@ -7,6 +7,7 @@ use App\Models\ParamSearchRun;
 use App\Models\Strategy;
 use App\Services\ParamSearchService;
 use App\Services\SearchResultsBoard;
+use App\Services\SearchResultsCleaner;
 use App\Support\SearchLabels;
 use App\Support\SearchResultSummary;
 use DomainException;
@@ -99,7 +100,7 @@ class ParamSearchController extends Controller
         ]);
     }
 
-    public function start(Request $request, Strategy $strategy): JsonResponse
+    public function start(Request $request, Strategy $strategy, SearchResultsCleaner $cleaner): JsonResponse
     {
         $data = $this->validateStart($request);
         try {
@@ -108,16 +109,59 @@ class ParamSearchController extends Controller
         } catch (DomainException $e) {
             return response()->json(['success' => false, 'error' => $e->getMessage()], 422);
         }
+        // p146 (D-86): «Sí, borrar y ejecutar»: los resultados anteriores de esa estrategia en las monedas y temporalidades
+        // que la búsqueda va a probar (solo después de encolarla: si no se encola, no se borra nada)
+        $deleted = $data['delete_previous'] ? $this->deletePrevious($cleaner, [$strategy->id], $run, $request) : null;
 
-        return response()->json(['success' => true, 'run' => $this->state($run->fresh('strategy'))]);
+        return response()->json(['success' => true, 'run' => $this->state($run->fresh('strategy')), 'deleted' => $deleted]);
+    }
+
+    /** p146: borra lo anterior de esas estrategias en lo que la búsqueda $run va a probar (motivo before_run). */
+    private function deletePrevious(SearchResultsCleaner $cleaner, array $strategyIds, ParamSearchRun $run, Request $request): array
+    {
+        $prev = $cleaner->previous($strategyIds, (array) $run->search_symbols, (array) $run->intervals);
+
+        return $cleaner->deleteRows(array_map(fn ($p) => ['run' => $p['run'], 'row' => $p['row']], $prev), $request->user()?->id, 'before_run');
+    }
+
+    /**
+     * p146 (D-86): antes de ejecutar, ¿hay resultados anteriores en las monedas y temporalidades que se van a probar?
+     * strategy vacía = «Buscar en todas» (todas las activas). Agrupado para el aviso.
+     */
+    public function previous(Request $request, SearchResultsCleaner $cleaner): JsonResponse
+    {
+        $data = $this->validateStart($request);
+        $sid = $request->validate(['strategy' => 'nullable|integer|min:1'])['strategy'] ?? null;
+        $intervals = $this->service->plannedIntervals($data['mode'], $data['intervals'] ?? [], $data['symbols']);
+        $prev = $cleaner->previous($sid ? [(int) $sid] : null, $data['symbols'], $intervals);
+
+        return response()->json(['total' => count($prev), 'groups' => SearchResultsCleaner::groupPrevious($prev)]);
+    }
+
+    /** p146 (D-86): borrar filas seleccionadas en «Resultados de búsqueda» (o todas las del filtro). */
+    public function deleteRows(Request $request, SearchResultsCleaner $cleaner): JsonResponse
+    {
+        $data = $request->validate([
+            'items'       => ['required', 'array', 'min:1', 'max:5000'],
+            'items.*.run' => ['required', 'integer', 'min:1'],
+            'items.*.row' => ['required', 'string', 'max:64'],
+        ]);
+        $out = $cleaner->deleteRows($data['items'], $request->user()?->id, 'selection');
+
+        return response()->json(['success' => true] + $out);
     }
 
     /** "Buscar en todas las estrategias": una búsqueda en cola por estrategia activa; corren una tras otra. */
-    public function startAll(Request $request): JsonResponse
+    public function startAll(Request $request, SearchResultsCleaner $cleaner): JsonResponse
     {
         $data = $this->validateStart($request);
         $out = $this->service->startAll($data['mode'], $data['intervals'] ?? [], $data['symbols'], $request->user()?->id, $data['focus'],
             $data['sltp']);
+        if ($data['delete_previous']) {   // p146: solo de las estrategias cuya búsqueda se encoló
+            foreach (ParamSearchRun::whereIn('id', array_keys($out['created']))->get() as $run) {
+                $this->deletePrevious($cleaner, [$run->strategy_id], $run, $request);
+            }
+        }
 
         return response()->json(['success' => $out['created'] !== [], 'created' => $out['created'], 'skipped' => $out['skipped'],
                                  'error' => $out['created'] === [] ? 'No se encoló ninguna búsqueda.' : null]);
@@ -137,7 +181,9 @@ class ParamSearchController extends Controller
             'intervals.*' => ['string'],
             'symbols'     => ['required', 'array', 'min:1', 'max:50'],
             'symbols.*'   => ['string', 'max:30'],
+            'delete_previous' => ['sometimes', 'boolean'],   // p146 (D-86): «Sí, borrar y ejecutar»
         ]);
+        $data['delete_previous'] = (bool) ($data['delete_previous'] ?? false);
         $data['mode'] ??= count($data['intervals'] ?? []) === 1 ? 'interval' : 'symbol';
         $data['focus'] = 'all';   // p140 (D-81): una sola búsqueda, sin enfoque (ganancia, win rate y consistencia a la vez)
         $data['sltp'] = 'both';   // p132: la búsqueda por etapas prueba fijos y automáticos (ya no se elige)
@@ -154,10 +200,19 @@ class ParamSearchController extends Controller
     }
 
     /** Eliminar una búsqueda terminada, fallida o cancelada (solo administración: grupo de rutas can:manageUsers). */
-    public function destroy(ParamSearchRun $run): JsonResponse
+    public function destroy(Request $request, ParamSearchRun $run, SearchResultsCleaner $cleaner): JsonResponse
     {
         try {
-            $this->service->delete($run);
+            if (! $run->isActive()) {   // p146 (D-86): lo que mostraba queda registrado antes de borrarla
+                $items = array_map(fn ($r) => ['run' => $run->id, 'row' => (string) $r['id']],
+                    array_filter($this->service->displayRows($run, 'survivors'), fn ($r) => ! empty($r['creatable'])));
+                if ($items) {
+                    $cleaner->deleteRows(array_values($items), $request->user()?->id, 'selection');
+                }
+            }
+            if ($run = ParamSearchRun::find($run->id)) {
+                $this->service->delete($run);
+            }
         } catch (DomainException $e) {
             return response()->json(['success' => false, 'error' => $e->getMessage()], 422);
         }

@@ -98,7 +98,26 @@ del dueño, D-69 a D-72 (p120, p123–p125). Resumen: «Cierre del ciclo 6» aba
 | p142 | `a0bb9f6` | Pantalla de backtest: «← Volver» regresa a la página exacta de donde se vino (con sus filtros); «Implementar en Paper» se queda en el Historial | D-83 |
 | p143 | `a9381d7` | Pausar / encender Paper desde su pantalla (solo Paper); al encender, opción de borrar todo su historial con respaldo | D-84 |
 | p144 | `872acbe` | Estrategia preferida por moneda para Real (★ en el Historial): decide cuál abre si dos de la misma moneda dan señal a la vez | D-85 |
-| p145 | (este) | «Resultados de búsqueda»: todas las búsquedas juntas con filtros por estrategia, moneda y temporalidad; reemplaza la página de cada búsqueda | D-86 |
+| p145 | (pendiente) | «Resultados de búsqueda»: todas las búsquedas juntas con filtros por estrategia, moneda y temporalidad; reemplaza la página de cada búsqueda | D-86 |
+| p146 | (este) | Borrar resultados seleccionados (o todos los del filtro), aviso al ejecutar con resultados anteriores y auditoría de borrados | D-86 |
+
+### Borrar resultados con trazabilidad (p146) — 05-dic · D-86 (2 de 3)
+- **Borrar seleccionadas** («Resultados de búsqueda»): casilla por fila y «Seleccionar las N del filtro» (todas las
+  páginas); «🗑 Borrar seleccionadas (N)» con confirmación (resultados, estrategias, monedas, cuántos tienen backtest).
+  Se borra la FILA de la búsqueda; el resto de la búsqueda queda; si se queda sin nada que mostrar, se borra entera
+  (`App\Services\SearchResultsCleaner`, transacción con la búsqueda bloqueada; las que están en curso no se tocan).
+- **Al ejecutar** (una estrategia o «Buscar en todas»): si hay resultados en las monedas y temporalidades que la búsqueda
+  va a probar (`plannedIntervals`; por moneda, las temporalidades con datos), ventana «Sí, borrar y ejecutar / No, solo
+  ejecutar / Cancelar». «Sí» borra solo DESPUÉS de encolar y solo de esa estrategia (en «todas», de las encoladas).
+- **Trazabilidad:** tabla `param_search_deletions` (migración `2026_12_05_02`, sin claves foráneas: sobrevive a la
+  búsqueda, la estrategia y el usuario): quién, cuándo, motivo (selection / before_run / rebuscar), búsqueda, fila,
+  estrategia, temporalidad, monedas, métricas y etiquetas, configuración y su backtest. Borrar una búsqueda entera
+  (API) también registra. El backtest creado desde una búsqueda guarda la foto de lo que mostraba (`origin_meta.snapshot`)
+  y el Historial la describe («al crearlo: retorno … · consistencia … · PF … · DD … · N op.») y marca «resultado borrado»
+  sin enlace. Backtests, Paper y Real nunca se tocan.
+- **Pruebas:** `search_cleaner_test.php` y `search_deletions_migration_test.py` (PostgreSQL de pruebas); fallan con el
+  código anterior; mutaciones 15/15; regresión completa. Se ajustan `search_unified` U4 (cuerpo con `delete_previous`),
+  `saved_backtests` W2 (4 consultas: + borrados) y `rq01_screens_static` H2 (sin enlace si el resultado se borró).
 
 ### «Resultados de búsqueda» (p145) — 05-dic · D-86 (1 de 3)
 - **Pedido del dueño:** buscar estrategias, categorizarlas y al final decidir cuál usar, sin abrir búsqueda por

@@ -63,8 +63,11 @@ class CreateBacktestsFromSearchJob implements ShouldQueue
             }
             $this->mark($rowId, ['status' => 'running', 'symbols' => $symbols, 'token' => $this->token]);
             try {
+                $summary = $service->summarize($row, $symbols);   // p146 (D-86): foto con lo que mostraba la búsqueda
                 $origin = BacktestOrigin::fromSearch($run->id, (string) $rowId, $run->focus, $run->mode,
-                    $this->symbolsMode, $run->created_at?->toIso8601String());
+                    $this->symbolsMode, $run->created_at?->toIso8601String(),
+                    BacktestOrigin::snapshot($run->strategy?->name, (string) $row['interval'], $symbols, $summary,
+                        \App\Support\SearchLabels::for($summary, $row)));
                 $out = $creator->run($user, $run->strategy, $row['cfg'], (string) $row['interval'], $symbols,
                     (int) $run->months, true, $origin, $run->strategy_config);   // p130: con los parámetros de la búsqueda
                 $this->mark($rowId, ['status' => 'done', 'backtest_id' => $out['saved']['backtest_id'] ?? null,

@@ -47,8 +47,13 @@
 <div class="sb-cards" id="sbBoardCards"></div>
 <div id="sbBoardPager" class="flex justify-center items-center gap-4 mt-3" style="font-size:12px"></div>
 <div class="sb-foot mt-3" id="sbBoardFoot" style="display:none">
-    <div style="font-size:12px;color:var(--color-text-secondary)"><b style="color:#DDD6FE" id="sbBoardSel">0 seleccionadas</b> · cada una se crea en el historial de backtests con sus monedas</div>
-    <button type="button" class="sb-btn purple" id="sbBoardCreate" onclick="sbBoardCreate()" disabled>💾 Crear en historial</button>
+    <div style="font-size:12px;color:var(--color-text-secondary)"><b style="color:#DDD6FE" id="sbBoardSel">0 seleccionadas</b> · se crean en el historial de backtests con sus monedas
+        · <button type="button" id="sbBoardAll" class="sb-coin" style="border-style:solid" onclick="sbBoardSelectAll()">Seleccionar las del filtro</button></div>
+    <div class="flex gap-2 flex-wrap">
+        {{-- p146 (D-86): borrar filas (sueltas o todas las del filtro); los backtests, Paper y Real no se tocan --}}
+        <button type="button" class="sb-btn red" id="sbBoardDelete" onclick="sbBoardDelete()" disabled>🗑 Borrar seleccionadas</button>
+        <button type="button" class="sb-btn purple" id="sbBoardCreate" onclick="sbBoardCreate()" disabled>💾 Crear en historial</button>
+    </div>
 </div>
 <p class="sb-muted" style="font-size:11px;margin:10px 0 0">
     Orden: <b>retorno total ↓</b> · luego consistencia · profit factor · menor caída · estrellas.
@@ -65,6 +70,7 @@
     const URL_STATUS = @json(route('strategies.search.status', '__RUN__'));
     const URL_CANCEL = @json(route('strategies.search.cancel', '__RUN__'));
     const URL_CREATE = @json(route('strategies.search.create', '__RUN__'));
+    const URL_DELETE = @json(route('strategies.search.board.delete'));   // p146 (D-86)
     const FILTERS = @json($filters);
     const LABELS = @json($labelDefs);   // p139 (D-80): clave => [icono, nombre]
     const LOSS_MONTHS = {{ \App\Support\SearchLabels::LOSS_STREAK_MONTHS }};
@@ -172,9 +178,9 @@
         $('sbBoardTable').style.display = list.length ? '' : 'none';
         $('sbBoardFoot').style.display = rows.length ? '' : 'none';
         $('sbBoardRows').innerHTML = list.map(r => {
-            const m = r.summary, k = key(r), on = selected.has(k), pick = canPick(r);
+            const m = r.summary, k = key(r), on = selected.has(k);
             return `<tr class="sb-${r.age || 'fresh'}">
-              <td><input type="checkbox" class="sb-chk" data-k="${k}" aria-label="Elegir configuración" ${on ? 'checked' : ''} ${pick ? '' : 'disabled'}></td>
+              <td><input type="checkbox" class="sb-chk" data-k="${k}" aria-label="Elegir configuración" ${on ? 'checked' : ''}></td>
               <td><b>${SB.esc(r.strategy)}</b>${SB.cfgTags(r.cfg)}${SB.metaTags(r)}${dupNote(r)}${labChips(r)}</td>
               <td class="sb-qd">${coinsCell(r)}</td>
               <td style="white-space:nowrap">${runCell(r)}</td>
@@ -186,9 +192,9 @@
               <td>${stars(m)}</td><td>${segs(r)}</td><td>${createdBadge(r)}</td></tr>`;
         }).join('');
         $('sbBoardCards').innerHTML = list.map(r => {
-            const m = r.summary, k = key(r), on = selected.has(k), pick = canPick(r);
+            const m = r.summary, k = key(r), on = selected.has(k);
             return `<div class="sb-rc sb-${r.age || 'fresh'}">
-              <div class="sb-rc-top"><label class="sb-switch"><input type="checkbox" class="sb-chk" data-k="${k}" ${on ? 'checked' : ''} ${pick ? '' : 'disabled'}>
+              <div class="sb-rc-top"><label class="sb-switch"><input type="checkbox" class="sb-chk" data-k="${k}" ${on ? 'checked' : ''}>
                 <b>${SB.esc(r.strategy)}</b></label>${createdBadge(r)}</div>
               <div style="font-size:12px;margin:4px 0">${coinsCell(r)} · ${runCell(r)}</div>
               ${SB.cfgTags(r.cfg)}${SB.metaTags(r)}${labChips(r)}
@@ -205,10 +211,14 @@
         document.querySelectorAll('.sb-chk[data-k]').forEach(c => c.onchange = () => {
             const r = rows.find(x => key(x) === c.dataset.k);
             c.checked && r ? selected.set(c.dataset.k, r) : selected.delete(c.dataset.k); render(); });
-        [...selected.keys()].forEach(k => { const r = rows.find(x => key(x) === k); if (!r || !canPick(r)) selected.delete(k); });
+        [...selected.keys()].forEach(k => { if (!rows.some(x => key(x) === k)) selected.delete(k); });
+        const creatable = [...selected.values()].filter(canPick).length;
         $('sbBoardSel').textContent = selected.size === 1 ? '1 seleccionada' : selected.size + ' seleccionadas';
-        $('sbBoardCreate').textContent = selected.size ? `💾 Crear ${selected.size} en historial` : '💾 Crear en historial';
-        $('sbBoardCreate').disabled = !selected.size;
+        $('sbBoardAll').textContent = `Seleccionar las ${shown.length} del filtro`;
+        $('sbBoardCreate').textContent = creatable ? `💾 Crear ${creatable} en historial` : '💾 Crear en historial';
+        $('sbBoardCreate').disabled = !creatable;
+        $('sbBoardDelete').textContent = selected.size ? `🗑 Borrar seleccionadas (${selected.size})` : '🗑 Borrar seleccionadas';
+        $('sbBoardDelete').disabled = !selected.size;
     }
 
     async function load() {
@@ -222,7 +232,7 @@
     }
 
     window.sbBoardCreate = async function () {
-        const picked = [...selected.values()];
+        const picked = [...selected.values()].filter(canPick);   // p146: se pueden elegir todas; se crean las que se pueden crear
         const ok = await Swal.fire({ ...SB.SWAL, icon: 'question', title: 'Crear en el historial',
             html: `Se correrán y guardarán <b>${picked.length}</b> backtest(s), cada uno con sus monedas, por el mismo camino que la pantalla de Backtesting.<br><br>No se implementan en Paper: eso lo decides en el historial.`,
             showCancelButton: true, confirmButtonText: 'Crear', cancelButtonText: 'Volver' });
@@ -241,6 +251,35 @@
         Swal.fire({ ...SB.SWAL, icon: errors.length ? 'warning' : 'success', title: errors.length ? 'Algunas no se pudieron crear' : 'En cola',
             html: errors.length ? errors.map(SB.esc).join('<br>') : 'Se crean en segundo plano; el estado se actualiza aquí solo.', timer: errors.length ? undefined : 4000 });
         render(); timer = setTimeout(load, 3000);
+    };
+
+    // p146 (D-86): todas las filas que cumplen los filtros (todas las páginas), no solo las de la página que se ve
+    window.sbBoardSelectAll = function () {
+        const shown = rows.filter(passes);
+        const all = shown.every(r => selected.has(key(r)));
+        shown.forEach(r => all ? selected.delete(key(r)) : selected.set(key(r), r));
+        render();
+    };
+    window.sbBoardDelete = async function () {
+        const picked = [...selected.values()];
+        const strategies = new Set(picked.map(r => r.strategy_id)).size, coins = new Set(picked.flatMap(r => r.coins)).size;
+        const withBt = picked.filter(r => r.created && r.created.status === 'done').length;
+        const ok = await Swal.fire({ ...SB.SWAL, icon: 'warning', title: `¿Borrar ${picked.length} resultado(s)?`,
+            html: `${picked.length} resultado(s) de ${strategies} estrategia(s) en ${coins} moneda(s).<br><br>`
+                + `Se borran de la búsqueda y queda registro (quién, cuándo, métricas y configuración). `
+                + (withBt ? `<b>${withBt}</b> ya tienen backtest: el backtest no se borra y sigue en el Historial. ` : '')
+                + 'Paper y Real no se tocan.<br><br>Si una búsqueda se queda sin resultados, se borra entera.',
+            showCancelButton: true, confirmButtonText: 'Sí, borrar', cancelButtonText: 'Cancelar', confirmButtonColor: '#ef4444' });
+        if (!ok.isConfirmed) return;
+        $('sbBoardDelete').disabled = true;
+        try {
+            const r = await SB.api(URL_DELETE, { method: 'POST', body: JSON.stringify({ items: picked.map(x => ({ run: x.run_id, row: String(x.id) })) }) });
+            selected.clear();
+            Swal.fire({ ...SB.SWAL, icon: 'success', title: 'Borrados', timer: 3500,
+                html: `${r.rows} resultado(s) borrados${r.runs_deleted ? ` · ${r.runs_deleted} búsqueda(s) quedaron vacías y se borraron` : ''}`
+                    + `${r.skipped ? ` · ${r.skipped} no se pudieron (búsqueda en curso o ya borrada)` : ''}.` });
+        } catch (e) { Swal.fire({ ...SB.SWAL, icon: 'error', title: 'No se pudo borrar', text: e.message }); }
+        load();
     };
 
     load();

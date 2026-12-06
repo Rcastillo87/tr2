@@ -108,10 +108,11 @@
                     <span class="text-[11px] font-mono px-2 py-0.5 rounded" style="background:var(--color-surface-raised); color:var(--color-text-muted);">{{ implode(', ', $r['symbols']) }} / {{ $r['interval'] }} / {{ $r['months'] }} m</span>
                     <span class="text-[11px]" style="color:var(--color-text-secondary);">{{ $r['strategy'] }}</span>
                     <span class="text-[11px]" title="{{ $r['origin_text'] }}">
-                        @if($r['run_exists'] && $canSearch)
+                        @if($r['run_exists'] && ! ($r['row_deleted'] ?? false) && $canSearch)
                             <a href="{{ route('strategies.search.show', $r['run_id']) }}" class="hover:underline" style="color:var(--color-info);">{{ $originShort }}</a>
                         @else
-                            <span style="color:var(--color-text-muted);">{{ $originShort }}</span>
+                            {{-- p146 (D-86): el resultado o la búsqueda se borraron; el origen (y sus métricas, en el title) queda --}}
+                            <span style="color:var(--color-text-muted);">{{ $originShort }}{{ ($r['row_deleted'] ?? false) ? ' · resultado borrado' : '' }}</span>
                         @endif
                     </span>
                 </div>

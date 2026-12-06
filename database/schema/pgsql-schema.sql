@@ -614,6 +614,48 @@ ALTER SEQUENCE public.paper_trades_id_seq OWNED BY public.paper_trades.id;
 
 
 --
+-- Name: param_search_deletions; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.param_search_deletions (
+    id bigint NOT NULL,
+    deleted_at timestamp(0) with time zone DEFAULT now() NOT NULL,
+    user_id bigint,
+    reason character varying(16) NOT NULL,
+    run_id bigint NOT NULL,
+    row_id character varying(64) NOT NULL,
+    strategy_id bigint,
+    strategy_name character varying(255),
+    "interval" character varying(8),
+    symbols jsonb DEFAULT '[]'::jsonb NOT NULL,
+    metrics jsonb,
+    cfg jsonb,
+    backtest_id bigint,
+    run_at timestamp(0) with time zone,
+    CONSTRAINT param_search_deletions_reason_chk CHECK (((reason)::text = ANY ((ARRAY['selection'::character varying, 'before_run'::character varying, 'rebuscar'::character varying])::text[])))
+);
+
+
+--
+-- Name: param_search_deletions_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.param_search_deletions_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: param_search_deletions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.param_search_deletions_id_seq OWNED BY public.param_search_deletions.id;
+
+
+--
 -- Name: param_search_runs; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1116,6 +1158,13 @@ ALTER TABLE ONLY public.paper_trades ALTER COLUMN id SET DEFAULT nextval('public
 
 
 --
+-- Name: param_search_deletions id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.param_search_deletions ALTER COLUMN id SET DEFAULT nextval('public.param_search_deletions_id_seq'::regclass);
+
+
+--
 -- Name: param_search_runs id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -1361,6 +1410,14 @@ ALTER TABLE ONLY public.paper_strategy_configs
 
 ALTER TABLE ONLY public.paper_trades
     ADD CONSTRAINT paper_trades_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: param_search_deletions param_search_deletions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.param_search_deletions
+    ADD CONSTRAINT param_search_deletions_pkey PRIMARY KEY (id);
 
 
 --
@@ -1642,6 +1699,20 @@ CREATE INDEX paper_trades_status_index ON public.paper_trades USING btree (statu
 --
 
 CREATE INDEX paper_trades_strategy_symbol_status_index ON public.paper_trades USING btree (strategy, symbol, status);
+
+
+--
+-- Name: param_search_deletions_deleted_at_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX param_search_deletions_deleted_at_idx ON public.param_search_deletions USING btree (deleted_at);
+
+
+--
+-- Name: param_search_deletions_run_row_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX param_search_deletions_run_row_idx ON public.param_search_deletions USING btree (run_id, row_id);
 
 
 --
