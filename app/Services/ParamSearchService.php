@@ -32,6 +32,8 @@ class ParamSearchService
     public const FOCUS_SORT = ['all' => 'total_return_pct', 'gain' => 'total_return_pct', 'wr' => 'win_rate', 'cons' => 'consist_pct'];
     /** D-58 (p103): solo se muestran (y se pueden crear) las configuraciones con este retorno total en 24 meses o más. */
     public const MIN_TOTAL_RETURN_PCT = 5.0;
+    /** p147 (D-86): ↻ Rebuscar se habilita cuando la búsqueda cumple 1 mes (la bandera deja de estar en verde). */
+    public const RERUN_AFTER_DAYS = 30;
     /** Modo "por moneda": de 1 a MAX_SYMBOLS_SYMBOL_MODE monedas × todas las temporalidades con datos. */
     public const MAX_SYMBOLS_SYMBOL_MODE = 5;
     /** Tope técnico (no visible): una búsqueda nunca queda colgada. Job y cola tienen márgenes mayores. */
@@ -88,7 +90,7 @@ class ParamSearchService
     }
 
     public function start(Strategy $strategy, string $mode, array $intervals, array $symbols, ?int $userId,
-                          string $focus = 'all', string $sltp = 'fixed'): ParamSearchRun
+                          string $focus = 'all', string $sltp = 'fixed', ?int $replacesRunId = null): ParamSearchRun
     {
         if (! $strategy->active) {
             throw new DomainException("«{$strategy->name}» está pausada: actívala en Estrategias para buscar.");
@@ -142,6 +144,7 @@ class ParamSearchService
                 'months'             => self::MONTHS,
                 'samples'            => self::SAMPLES,
                 'seed'               => random_int(1, 1_000_000),   // cada búsqueda prueba combinaciones distintas
+                'replaces_run_id'    => $replacesRunId,              // p147: rebúsqueda de esa búsqueda
             ]);
         } catch (QueryException $e) {
             if (($e->errorInfo[0] ?? null) === '23505') {
@@ -173,6 +176,50 @@ class ParamSearchService
         }
 
         return ['created' => $created, 'skipped' => $skipped];
+    }
+
+    /**
+     * p147 (D-86) ↻ Rebuscar: vuelve a lanzar la configuración COMPLETA de una búsqueda terminada (estrategia, modo,
+     * monedas, temporalidades, enfoque y SL/TP; código y parámetros actuales de la estrategia). Al terminar bien,
+     * RunParamSearchJob llama a SearchResultsCleaner::supersede: lo que sigue cumpliendo queda actualizado (con las
+     * métricas nuevas), lo que no se borra con registro y lo nuevo se agrega. Si falla o se cancela, la anterior queda
+     * igual. Backtests, Paper y Real no se tocan.
+     *
+     * @throws DomainException
+     */
+    public function rerun(ParamSearchRun $old, ?int $userId): ParamSearchRun
+    {
+        $old->loadMissing('strategy');
+        $block = self::rerunBlock($old->status, ($old->finished_at ?? $old->created_at)?->toIso8601String(),
+            new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
+        if ($block !== null) {
+            throw new DomainException($block);
+        }
+        if (! $old->strategy) {
+            throw new DomainException('La estrategia de esa búsqueda ya no existe.');
+        }
+        if (ParamSearchRun::where('replaces_run_id', $old->id)->whereIn('status', ParamSearchRun::ACTIVE)->exists()) {
+            throw new DomainException("La búsqueda #{$old->id} ya se está rebuscando.");
+        }
+
+        return $this->start($old->strategy, (string) $old->mode, (array) $old->intervals, (array) $old->search_symbols, $userId,
+            (string) ($old->focus ?: 'all'), (string) ($old->sltp ?: 'fixed'), $old->id);
+    }
+
+    /** ¿Se puede rebuscar? null = sí; si no, el motivo (pura: se prueba sin base). */
+    public static function rerunBlock(?string $status, ?string $at, \DateTimeImmutable $now): ?string
+    {
+        if ($status !== 'done') {
+            return 'Solo se puede rebuscar una búsqueda terminada.';
+        }
+        $age = $at ? (int) floor(($now->getTimestamp() - (new \DateTimeImmutable($at))->getTimestamp()) / 86400) : 0;
+        if ($age < self::RERUN_AFTER_DAYS) {
+            $left = self::RERUN_AFTER_DAYS - max(0, $age);
+
+            return 'Se puede rebuscar cuando la búsqueda cumpla 1 mes (falta' . ($left === 1 ? ' 1 día' : "n {$left} días") . ').';
+        }
+
+        return null;
     }
 
     /** En cola: se cancela al instante. Corriendo: el proceso lo lee en su próximo latido (≤ 3 s) y se detiene. */

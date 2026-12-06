@@ -36,6 +36,9 @@ class SearchResultsBoard
             ->where('status', 'done')
             ->whereHas('strategy', fn ($q) => $q->where('active', true))
             ->orderByDesc('id')->get();
+        // p147: búsquedas que se están rebuscando ahora (la rebúsqueda está en cola o en curso)
+        $rerunning = ParamSearchRun::whereIn('status', ParamSearchRun::ACTIVE)->whereNotNull('replaces_run_id')
+            ->pluck('id', 'replaces_run_id')->all();
         $plain = [];
         foreach ($runs as $run) {
             $at = $run->finished_at ?? $run->created_at;
@@ -44,6 +47,7 @@ class SearchResultsBoard
                 'id' => $run->id, 'strategy_id' => $run->strategy_id, 'strategy' => $run->strategy->name,
                 'intervals' => (array) $run->intervals, 'search_symbols' => (array) $run->search_symbols,
                 'at' => $at?->toIso8601String(), 'mode' => $run->mode, 'outdated' => $run->isOutdated(),
+                'rerun_by' => $rerunning[$run->id] ?? null,
                 'months' => count($run->results['months'] ?? []) ?: 24, 'version' => (int) ($run->results['version'] ?? 1),
                 // C6-04: fechas reales de los 24 meses y de cada tramo; p130: parámetros de la estrategia cambiados después
                 'period' => SearchPeriodLabels::build($run->results['period'] ?? null),
@@ -107,6 +111,9 @@ class SearchResultsBoard
                     'outdated'    => $run['outdated'],
                     'period'      => $run['period'] ?? null,
                     'changed'     => $run['changed'] ?? [],
+                    // p147: ↻ Rebuscar desde 1 mes; rerun_by = la rebúsqueda en curso de esta búsqueda
+                    'can_rerun'   => $age !== null && $age >= self::FRESH_DAYS,   // = ParamSearchService::RERUN_AFTER_DAYS
+                    'rerun_by'    => $run['rerun_by'] ?? null,
                 ];
             }
         }

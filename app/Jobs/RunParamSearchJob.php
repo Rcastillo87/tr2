@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Models\ParamSearchRun;
 use App\Services\ParamSearchService;
+use App\Services\SearchResultsCleaner;
 use App\Services\SystemAlerts;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -14,7 +15,8 @@ use Throwable;
 /**
  * Corre cli/param_search.py --run-id N (cola research: 1 proceso). El script escribe estado, progreso y
  * resultados en la fila; aquí solo se lanza y, si el proceso muere sin cerrar la fila, se marca fallida.
- * Al terminar deja un aviso (terminada / fallida) para el admin.
+ * Al terminar deja un aviso (terminada / fallida) para el admin. p147: si era una rebúsqueda y terminó bien, la
+ * búsqueda anterior se reemplaza (SearchResultsCleaner::supersede); si falló o se canceló, la anterior queda igual.
  */
 class RunParamSearchJob implements ShouldQueue
 {
@@ -50,7 +52,37 @@ class RunParamSearchJob implements ShouldQueue
             $err = 'Interrumpida por un reinicio del servidor, del motor o de Horizon. Vuelve a lanzarla.';
         }
         $this->closeIfOpen(mb_substr($err ?: 'El proceso terminó sin resultado.', -2000));
+        $this->supersedeIfRerun();
         $this->notifyResult();
+    }
+
+    /** p147 (D-86): rebúsqueda terminada → reemplaza a la anterior y avisa cuántas se mantienen, ya no cumplen y son nuevas. */
+    private function supersedeIfRerun(): void
+    {
+        $run = ParamSearchRun::with('strategy:id,name')->find($this->runId);
+        if (! $run || ! $run->replaces_run_id || $run->status !== 'done') {
+            return;
+        }
+        $name = ($run->strategy?->name ?? 'Estrategia eliminada');
+        try {
+            $c = app(SearchResultsCleaner::class)->supersede($run);
+            if ($c === null) {
+                return;
+            }
+            Log::info("[PARAM-SEARCH] #{$run->id} rebuscó #{$run->replaces_run_id}: " . json_encode($c));
+            app(SystemAlerts::class)->notify('success', 'search', "Rebúsqueda · {$name} (#{$run->replaces_run_id} → #{$run->id})",
+                $c['old_missing'] ? "La búsqueda anterior ya no estaba; {$c['added']} resultado(s)."
+                    : "{$c['kept']} se mantienen (actualizadas) · {$c['dropped']} ya no cumplen (borradas, con registro) · {$c['added']} nueva(s).",
+                route('strategies.search.board', ['strategy' => $run->strategy_id], false));
+        } catch (Throwable $e) {
+            Log::warning("[PARAM-SEARCH] #{$run->id} no pudo reemplazar a #{$run->replaces_run_id}: " . $e->getMessage());
+            try {
+                app(SystemAlerts::class)->notify('error', 'search', "Rebúsqueda · {$name}",
+                    "Terminó, pero no se pudo reemplazar la búsqueda #{$run->replaces_run_id} (quedan las dos): " . mb_substr($e->getMessage(), 0, 150),
+                    route('strategies.search.board', ['strategy' => $run->strategy_id], false));
+            } catch (Throwable) {
+            }
+        }
     }
 
     public function failed(?Throwable $e): void

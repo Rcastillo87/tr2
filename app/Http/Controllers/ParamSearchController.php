@@ -138,6 +138,19 @@ class ParamSearchController extends Controller
         return response()->json(['total' => count($prev), 'groups' => SearchResultsCleaner::groupPrevious($prev)]);
     }
 
+    /** p147 (D-86) ↻ Rebuscar: vuelve a lanzar la configuración completa de esa búsqueda (habilitado desde 1 mes). */
+    public function rerun(Request $request, ParamSearchRun $run): JsonResponse
+    {
+        try {
+            $new = $this->service->rerun($run, $request->user()?->id);
+        } catch (DomainException $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+        }
+
+        return response()->json(['success' => true, 'run' => $this->state($new),
+            'message' => "Rebúsqueda en cola (#{$new->id}). Al terminar reemplaza a la #{$run->id}."]);
+    }
+
     /** p146 (D-86): borrar filas seleccionadas en «Resultados de búsqueda» (o todas las del filtro). */
     public function deleteRows(Request $request, SearchResultsCleaner $cleaner): JsonResponse
     {
@@ -327,6 +340,7 @@ class ParamSearchController extends Controller
             'elapsed_s'      => $r['elapsed_s'] ?? null,
             'outdated'       => $run->isOutdated(),
             'error'          => $run->error,
+            'replaces_run_id' => $run->replaces_run_id,   // p147: rebúsqueda de esa búsqueda
         ];
     }
 }

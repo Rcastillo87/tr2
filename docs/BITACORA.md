@@ -98,8 +98,25 @@ del dueño, D-69 a D-72 (p120, p123–p125). Resumen: «Cierre del ciclo 6» aba
 | p142 | `a0bb9f6` | Pantalla de backtest: «← Volver» regresa a la página exacta de donde se vino (con sus filtros); «Implementar en Paper» se queda en el Historial | D-83 |
 | p143 | `a9381d7` | Pausar / encender Paper desde su pantalla (solo Paper); al encender, opción de borrar todo su historial con respaldo | D-84 |
 | p144 | `872acbe` | Estrategia preferida por moneda para Real (★ en el Historial): decide cuál abre si dos de la misma moneda dan señal a la vez | D-85 |
-| p145 | (pendiente) | «Resultados de búsqueda»: todas las búsquedas juntas con filtros por estrategia, moneda y temporalidad; reemplaza la página de cada búsqueda | D-86 |
-| p146 | (este) | Borrar resultados seleccionados (o todos los del filtro), aviso al ejecutar con resultados anteriores y auditoría de borrados | D-86 |
+| p145 | `399c613` | «Resultados de búsqueda»: todas las búsquedas juntas con filtros por estrategia, moneda y temporalidad; reemplaza la página de cada búsqueda | D-86 |
+| p146 | (pendiente) | Borrar resultados seleccionados (o todos los del filtro), aviso al ejecutar con resultados anteriores y auditoría de borrados | D-86 |
+| p147 | (este) | ↻ Rebuscar (desde 1 mes): relanza la búsqueda completa y al terminar la reemplaza (se mantiene / ya no cumple / nueva, con registro) | D-86 |
+
+### ↻ Rebuscar (p147) — 05-dic · D-86 (3 de 3)
+- **Pedido del dueño:** «volver a lanzar la configuración global de la búsqueda y actualizar los estatus: borrar las que
+  no y agregar nuevas»; Paper y Real no se tocan («yo decido qué poner»); que se habilite después de 1 mes.
+- **Pantalla:** en la columna de la búsqueda, «↻ Rebuscar» (habilitado cuando la bandera deja el verde, 30 días;
+  antes, «↻ en N d» deshabilitado); confirmación que explica qué pasa; mientras corre, «↻ rebuscando (#N)…» y la barra
+  de arriba dice «↻ Rebúsqueda de #N».
+- **Qué hace:** `ParamSearchService::rerun` relanza la configuración COMPLETA (estrategia, modo, monedas, temporalidades,
+  enfoque, SL/TP) con el código y los parámetros actuales de la estrategia; la búsqueda nueva guarda
+  `replaces_run_id` (migración `2026_12_05_03`). No dos a la vez de la misma. Al terminar BIEN, `RunParamSearchJob`
+  llama a `SearchResultsCleaner::supersede`: la anterior se borra con registro (motivo «rebuscar»,
+  `replaced_by_run_id` = la nueva). Lo que sigue cumpliendo queda en la nueva con sus métricas actualizadas, lo que
+  no desaparece, lo nuevo aparece; aviso «N se mantienen · M ya no cumplen · K nuevas» (por temporalidad y monedas).
+  Si falla o se cancela, la anterior queda igual. Backtests, Paper y Real no se tocan.
+- **Pruebas:** `search_rerun_test.php` y `search_rerun_migration_test.py` (PostgreSQL de pruebas); fallan con el código
+  anterior; mutaciones 15/15; regresión completa.
 
 ### Borrar resultados con trazabilidad (p146) — 05-dic · D-86 (2 de 3)
 - **Borrar seleccionadas** («Resultados de búsqueda»): casilla por fila y «Seleccionar las N del filtro» (todas las

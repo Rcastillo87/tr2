@@ -29,7 +29,7 @@ $check('U1: enfoques: «all» (unificada) más los de antes, solo para mostrar',
     && str_contains($svc, "public const FOCUS_SORT = ['all' => 'total_return_pct',"));
 $check('U2: el servidor guarda siempre la unificada (no depende de lo que mande la ventana)', str_contains($ctl, "\$data['focus'] = 'all';")
     && ! str_contains($ctl, "\$data['focus'] ??="));
-$check('U3: por defecto, unificada (start y startAll)', str_contains($svc, "string \$focus = 'all', string \$sltp = 'fixed'): ParamSearchRun")
+$check('U3: por defecto, unificada (start y startAll)', str_contains($svc, "string \$focus = 'all', string \$sltp = 'fixed', ?int \$replacesRunId = null): ParamSearchRun")
     && str_contains($svc, "?int \$userId, string \$focus = 'all',"));
 $check('U4: la ventana no tiene «¿Qué buscas?» ni manda enfoque', ! str_contains($modal, '¿Qué buscas?') && ! str_contains($modal, 'sbFocus')
     && ! str_contains($modal, 'const FOCUS') && str_contains($modal, "const base = { mode, sltp, intervals:") && str_contains($modal, "JSON.stringify({ ...base, delete_previous: del })"));

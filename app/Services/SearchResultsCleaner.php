@@ -29,7 +29,7 @@ class SearchResultsCleaner
      * Borra filas: $items = [['run' => id, 'row' => id], ...].
      * @return array{rows: int, runs_deleted: int, skipped: int}
      */
-    public function deleteRows(array $items, ?int $userId, string $reason): array
+    public function deleteRows(array $items, ?int $userId, string $reason, ?int $replacedBy = null): array
     {
         if (! in_array($reason, self::REASONS, true)) {
             throw new \InvalidArgumentException("motivo de borrado no válido: {$reason}");
@@ -40,7 +40,7 @@ class SearchResultsCleaner
         }
         $out = ['rows' => 0, 'runs_deleted' => 0, 'skipped' => 0];
         foreach ($byRun as $runId => $rowIds) {
-            DB::transaction(function () use ($runId, $rowIds, $userId, $reason, &$out) {
+            DB::transaction(function () use ($runId, $rowIds, $userId, $reason, $replacedBy, &$out) {
                 $run = ParamSearchRun::with('strategy:id,name')->whereKey($runId)->lockForUpdate()->first();
                 if (! $run || $run->isActive()) {   // ya no existe, o está corriendo: no se toca
                     $out['skipped'] += count($rowIds);
@@ -60,7 +60,7 @@ class SearchResultsCleaner
                 $runInfo = ['id' => $run->id, 'strategy_id' => $run->strategy_id, 'strategy' => $run->strategy?->name,
                             'at' => ($run->finished_at ?? $run->created_at)?->toIso8601String()];
                 DB::table('param_search_deletions')->insert(array_map(
-                    fn (array $raw) => self::auditEntry($runInfo, $raw, $shown[(string) $raw['id']] ?? null, $userId, $reason), $removed));
+                    fn (array $raw) => self::auditEntry($runInfo, $raw, $shown[(string) $raw['id']] ?? null, $userId, $reason, $replacedBy), $removed));
                 $run->results = $results;
                 $run->save();
                 $out['rows'] += count($removed);
@@ -75,6 +75,53 @@ class SearchResultsCleaner
             . "{$out['runs_deleted']} búsqueda(s) vacías borradas, {$out['skipped']} omitida(s)");
 
         return $out;
+    }
+
+    /**
+     * p147 (D-86) al terminar bien una rebúsqueda: la búsqueda anterior se borra con registro (motivo «rebuscar», con la
+     * que la reemplazó). Lo que sigue cumpliendo ya está en la nueva con sus métricas actualizadas; lo que no, desaparece;
+     * lo nuevo aparece. Devuelve las cuentas para el aviso, o null si no es una rebúsqueda terminada.
+     * @return ?array{kept: int, dropped: int, added: int, old_missing: bool}
+     */
+    public function supersede(ParamSearchRun $new): ?array
+    {
+        if (! $new->replaces_run_id || $new->status !== 'done') {
+            return null;
+        }
+        $creatable = fn (ParamSearchRun $r) => array_values(array_filter($this->service->displayRows($r, 'survivors'), fn ($x) => ! empty($x['creatable'])));
+        $newRows = $creatable($new);
+        $old = ParamSearchRun::find($new->replaces_run_id);
+        if (! $old || $old->isActive()) {   // ya se borró (a mano) mientras tanto: todo lo de la nueva es nuevo
+            return ['kept' => 0, 'dropped' => 0, 'added' => count($newRows), 'old_missing' => true];
+        }
+        $oldRows = $creatable($old);
+        $cmp = self::compareRerun($oldRows, $newRows);
+        $all = array_map(fn ($r) => ['run' => $old->id, 'row' => (string) $r['id']],
+            array_values(array_filter((array) ($old->results['rows'] ?? []), fn ($r) => is_array($r) && isset($r['id']))));
+        if ($all !== []) {
+            $this->deleteRows($all, $new->user_id, 'rebuscar', $new->id);   // al quedar vacía, deleteRows la borra entera
+        } else {
+            $old->delete();   // no tenía filas: no queda nada que mostrar
+        }
+
+        return $cmp + ['old_missing' => false];
+    }
+
+    /**
+     * Compara la búsqueda anterior con la rebúsqueda por (temporalidad, monedas): se mantiene / ya no cumple / nueva.
+     * @return array{kept: int, dropped: int, added: int}
+     */
+    public static function compareRerun(array $oldRows, array $newRows): array
+    {
+        $k = fn (array $r) => (string) ($r['interval'] ?? '') . '|' . implode(',', (function ($c) { sort($c); return $c; })(self::coins($r)));
+        $old = array_count_values(array_map($k, $oldRows));
+        $new = array_count_values(array_map($k, $newRows));
+        $kept = 0;
+        foreach ($old as $key => $n) {
+            $kept += min($n, $new[$key] ?? 0);
+        }
+
+        return ['kept' => $kept, 'dropped' => count($oldRows) - $kept, 'added' => count($newRows) - $kept];
     }
 
     /**
@@ -145,7 +192,7 @@ class SearchResultsCleaner
     }
 
     /** Registro de auditoría de una fila borrada (con lo que mostraba la pantalla, si se mostraba). */
-    public static function auditEntry(array $run, array $raw, ?array $shown, ?int $userId, string $reason): array
+    public static function auditEntry(array $run, array $raw, ?array $shown, ?int $userId, string $reason, ?int $replacedBy = null): array
     {
         $m = $shown['summary'] ?? [];
         $created = $shown['created'] ?? null;
@@ -165,6 +212,7 @@ class SearchResultsCleaner
             'cfg'           => isset($raw['cfg']) ? json_encode($raw['cfg']) : null,
             'backtest_id'   => ($created['status'] ?? null) === 'done' && ($created['backtest_id'] ?? null) ? (int) $created['backtest_id'] : null,
             'run_at'        => $run['at'] ?? null,
+            'replaced_by_run_id' => $replacedBy,   // p147: la búsqueda que la reemplazó (al rebuscar)
         ];
     }
 

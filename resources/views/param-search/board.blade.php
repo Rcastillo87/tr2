@@ -58,6 +58,7 @@
 <p class="sb-muted" style="font-size:11px;margin:10px 0 0">
     Orden: <b>retorno total ↓</b> · luego consistencia · profit factor · menor caída · estrellas.
     Bandera de la búsqueda: <span class="sb-age fresh"></span>menos de 1 mes · <span class="sb-age aging"></span>de 1 a 3 meses · <span class="sb-age stale"></span>más de 3 meses.
+    Desde 1 mes se habilita «↻ Rebuscar»: vuelve a lanzar la búsqueda completa y la reemplaza al terminar.
     Solo aparecen las que ganan al elegir y en la validación, con el mínimo de operaciones y +{{ \App\Services\ParamSearchService::MIN_TOTAL_RETURN_PCT }} % o más en el total.
     «Tramos»: retorno al elegir, en la validación y en la prueba final (que cuenta en el total, pero no se le exige ganar).
 </p>
@@ -71,6 +72,8 @@
     const URL_CANCEL = @json(route('strategies.search.cancel', '__RUN__'));
     const URL_CREATE = @json(route('strategies.search.create', '__RUN__'));
     const URL_DELETE = @json(route('strategies.search.board.delete'));   // p146 (D-86)
+    const URL_RERUN = @json(route('strategies.search.rerun', '__RUN__'));   // p147 (D-86)
+    const RERUN_DAYS = {{ \App\Services\ParamSearchService::RERUN_AFTER_DAYS }};
     const FILTERS = @json($filters);
     const LABELS = @json($labelDefs);   // p139 (D-80): clave => [icono, nombre]
     const LOSS_MONTHS = {{ \App\Support\SearchLabels::LOSS_STREAK_MONTHS }};
@@ -105,7 +108,7 @@
         $('sbActive').innerHTML = list.map(s => {
             const p = s.progress_total ? Math.round(s.progress_done / s.progress_total * 100) : 0;
             return `<div class="sb-alert info" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px">
-                <span style="flex:1">⏳ ${s.status === 'queued' ? 'En cola' : 'Búsqueda en curso'}: <b>${SB.esc(s.strategy || '')}</b> · ${short(s.search_symbols)}
+                <span style="flex:1">⏳ ${s.replaces_run_id ? `↻ Rebúsqueda de #${s.replaces_run_id} ${s.status === 'queued' ? 'en cola' : 'en curso'}` : (s.status === 'queued' ? 'En cola' : 'Búsqueda en curso')}: <b>${SB.esc(s.strategy || '')}</b> · ${short(s.search_symbols)}
                 · ${(s.intervals || []).map(i => SB.LABEL[i] || i).join(', ')}${s.status === 'running' ? ` · ${p} %` : ''}
                 ${s.progress_note ? `<span class="sb-sub">${SB.esc(s.progress_note)}</span>` : ''}</span>
                 <button type="button" class="sb-btn red sm" data-cancel="${s.id}">Cancelar</button></div>`;
@@ -145,7 +148,16 @@
         + ` · ${r.run_mode === 'symbol' ? 'por moneda' : 'varias monedas'}</span>`
         + (r.period ? `<span class="sb-sub" title="${SB.esc((r.period.segments || []).map((s, i) => ['Elegir', 'Validación', 'Prueba final'][i] + ': ' + s).join(' · '))}">${SB.esc(r.period.total)}</span>` : '')
         + (r.outdated ? '<span class="sb-sub" style="color:#FBBF24">⚠️ el código de la estrategia cambió después: vuelve a buscar</span>' : '')
-        + ((r.changed || []).length ? `<span class="sb-sub" style="color:#FBBF24;white-space:normal;max-width:220px">⚠️ parámetros de la estrategia cambiados: ${r.changed.map(SB.esc).join(' · ')}. El backtest se crea con los de la búsqueda.</span>` : '');
+        + ((r.changed || []).length ? `<span class="sb-sub" style="color:#FBBF24;white-space:normal;max-width:220px">⚠️ parámetros de la estrategia cambiados: ${r.changed.map(SB.esc).join(' · ')}. El backtest se crea con los de la búsqueda.</span>` : '')
+        + rerunBtn(r);
+    // p147 (D-86): ↻ Rebuscar la búsqueda completa; se habilita al cumplir 1 mes; mientras corre, «rebuscando…»
+    function rerunBtn(r) {
+        if (r.rerun_by) return `<span class="sb-sub" style="color:#9DC0F2">↻ rebuscando (#${r.rerun_by})…</span>`;
+        const left = Math.max(1, RERUN_DAYS - (r.age_days || 0));
+        return r.can_rerun
+            ? `<button type="button" class="sb-btn gray sm" data-rerun="${r.run_id}" style="margin-top:4px" title="Vuelve a lanzar la búsqueda #${r.run_id} completa">↻ Rebuscar</button>`
+            : `<button type="button" class="sb-btn gray sm" disabled style="margin-top:4px;opacity:.45" title="Se habilita cuando la búsqueda cumpla 1 mes">↻ en ${left} d</button>`;
+    }
     const segs = r => `<span class="sb-sub">Elegir <b class="${SB.cls(r.is?.ret)}">${SB.pct(r.is?.ret)}</b></span>`
         + `<span class="sb-sub">Validación <b class="${SB.cls(r.oos?.ret)}">${SB.pct(r.oos?.ret)}</b></span>`
         + (r.test ? `<span class="sb-sub">Prueba final <b class="${SB.cls(r.test.ret)}">${SB.pct(r.test.ret)}</b></span>` : '');
@@ -207,6 +219,7 @@
             <span class="sb-muted">Página ${page} de ${pages}</span>
             <button type="button" class="sb-btn gray sm" data-pg="${page + 1}" ${page >= pages ? 'disabled' : ''}>Siguiente »</button>` : '';
         document.querySelectorAll('[data-pg]').forEach(b => b.onclick = () => { page = +b.dataset.pg; render(); window.scrollTo(0, 0); });
+        document.querySelectorAll('[data-rerun]').forEach(b => b.onclick = () => rerun(+b.dataset.rerun));
         document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { open.has(b.dataset.open) ? open.delete(b.dataset.open) : open.add(b.dataset.open); render(); });
         document.querySelectorAll('.sb-chk[data-k]').forEach(c => c.onchange = () => {
             const r = rows.find(x => key(x) === c.dataset.k);
@@ -252,6 +265,22 @@
             html: errors.length ? errors.map(SB.esc).join('<br>') : 'Se crean en segundo plano; el estado se actualiza aquí solo.', timer: errors.length ? undefined : 4000 });
         render(); timer = setTimeout(load, 3000);
     };
+
+    async function rerun(runId) {
+        const r = rows.find(x => x.run_id === runId);
+        const n = rows.filter(x => x.run_id === runId).length;
+        const ok = await Swal.fire({ ...SB.SWAL, icon: 'question', title: `↻ Rebuscar la búsqueda #${runId}`,
+            html: `Se vuelve a lanzar <b>completa</b>: ${SB.esc(r ? r.strategy : '')}, las mismas monedas y temporalidades, con el código y los parámetros actuales de la estrategia.<br><br>`
+                + `Al terminar: lo que <b>sigue cumpliendo</b> se actualiza con sus métricas nuevas, lo que <b>ya no cumple</b> se borra (queda registro) y lo <b>nuevo</b> se agrega.`
+                + ` Hoy muestra ${n} resultado(s) en esta pantalla.<br><br>Si falla o la cancelas, la búsqueda anterior queda igual. Backtests, Paper y Real no se tocan.`,
+            showCancelButton: true, confirmButtonText: '↻ Rebuscar', cancelButtonText: 'Cancelar' });
+        if (!ok.isConfirmed) return;
+        try {
+            const res = await SB.api(URL_RERUN.replace('__RUN__', runId), { method: 'POST' });
+            Swal.fire({ ...SB.SWAL, icon: 'success', title: 'En cola', text: res.message, timer: 4000 });
+        } catch (e) { Swal.fire({ ...SB.SWAL, icon: 'error', title: 'No se pudo rebuscar', text: e.message }); }
+        load();
+    }
 
     // p146 (D-86): todas las filas que cumplen los filtros (todas las páginas), no solo las de la página que se ve
     window.sbBoardSelectAll = function () {

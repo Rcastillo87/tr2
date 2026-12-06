@@ -17,7 +17,7 @@ class ParamSearchRun extends Model
 
     protected $fillable = [
         'strategy_id', 'user_id', 'status', 'intervals', 'search_symbols', 'validation_symbols',
-        'months', 'samples', 'seed', 'cancel_requested', 'error', 'focus', 'sltp', 'mode',
+        'months', 'samples', 'seed', 'cancel_requested', 'error', 'focus', 'sltp', 'mode', 'replaces_run_id',
     ];
 
     protected $casts = [

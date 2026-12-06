@@ -632,6 +632,7 @@ CREATE TABLE public.param_search_deletions (
     cfg jsonb,
     backtest_id bigint,
     run_at timestamp(0) with time zone,
+    replaced_by_run_id bigint,
     CONSTRAINT param_search_deletions_reason_chk CHECK (((reason)::text = ANY ((ARRAY['selection'::character varying, 'before_run'::character varying, 'rebuscar'::character varying])::text[])))
 );
 
@@ -691,6 +692,7 @@ CREATE TABLE public.param_search_runs (
     mode character varying(8) DEFAULT 'interval'::character varying NOT NULL,
     sltp character varying(8) DEFAULT 'fixed'::character varying NOT NULL,
     strategy_config jsonb,
+    replaces_run_id bigint,
     CONSTRAINT param_search_runs_focus_chk CHECK (((focus)::text = ANY ((ARRAY['all'::character varying, 'gain'::character varying, 'wr'::character varying, 'cons'::character varying])::text[]))),
     CONSTRAINT param_search_runs_mode_chk CHECK (((mode)::text = ANY ((ARRAY['interval'::character varying, 'symbol'::character varying])::text[]))),
     CONSTRAINT param_search_runs_months_check CHECK (((months >= 6) AND (months <= 36))),
@@ -1727,6 +1729,13 @@ CREATE UNIQUE INDEX param_search_runs_one_active_per_strategy ON public.param_se
 --
 
 CREATE UNIQUE INDEX param_search_runs_one_running ON public.param_search_runs USING btree ((true)) WHERE ((status)::text = 'running'::text);
+
+
+--
+-- Name: param_search_runs_replaces_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX param_search_runs_replaces_idx ON public.param_search_runs USING btree (replaces_run_id) WHERE (replaces_run_id IS NOT NULL);
 
 
 --
