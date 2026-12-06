@@ -7,9 +7,14 @@
 ---
 
 ## ▶ Próxima sesión (empezar aquí)
-**Ciclo 6 cerrado (25-nov):** los 7 puntos del informe validados, instalados y verificados (p114–p122); además, a pedido
-del dueño, D-69 a D-72 (p120, p123–p125). Resumen: «Cierre del ciclo 6» abajo; punto por punto:
-`docs/VALIDACION_AUDITORIA_CICLO6.md`; reglas: `docs/DECISIONES_DUENO.md` (D-68 a D-72).
+**Estado al 06-dic (18:30 UTC):** `main` = `d9b7335` (p153). Revisión de solo lectura tras varios cortes de conexión
+(`revisar_p140_153.sh`): p140 a p153 con su commit en la historia y su instalación en TODO OK; HEAD = origin/main sin
+cambios a medias; estructura de la base idéntica al volcado del repo; motor, `/health`, Horizon y rutas OK; engine.log
+sin errores en 2 h. Decisiones vigentes: `docs/DECISIONES_DUENO.md` (hasta D-90).
+0. **Búsqueda (D-87/D-89):** relanzar Reversión a la Media · PEPE · 4h (debe aparecer «Del historial #162») y anotar el
+   tiempo; correr la auditoría de cobertura `bash ops/search_audit.sh "Reversión a la Media" 1000PEPEUSDT 240` (en tmux)
+   y revisar el informe. Mínimos nuevos: +16 % y 45 operaciones (en diario y 4h habrá menos resultados).
+0. **Pantalla pendiente con boceto mostrado (06-dic):** notas de ayuda maestra / config / suscripción (CFG-06/07/09).
 0. **Datos desde cero (D-78, 02-dic):** sin operaciones ni búsquedas anteriores; las comparaciones Paper vs Real se
    reanudan con lo que se opere desde ahora. Respaldos en `/root/respaldos/limpieza_…json` e `historial_…json`.
 0. **Estrategias nuevas (D-77, p134):** cargar BinHV45 y Ichimoku desde `docs/estrategias/` (Nueva Estrategia), correr
@@ -105,8 +110,22 @@ del dueño, D-69 a D-72 (p120, p123–p125). Resumen: «Cierre del ciclo 6» aba
 | p149 | `572e828` | Limpieza de búsquedas: código, columnas y datos en desuso fuera (tapadas, de estrategias pausadas, fallidas viejas; con respaldo y registro); el aviso al ejecutar ya no falla en silencio; indicador de carga | D-86 |
 | p150 | 6228f7c | La búsqueda abarca lo que hacía bien la vieja y más: etapa 1 con y sin trailing, historial, sorteo de configuraciones completas y refinamiento; orden «gana la prueba final → retorno → estrellas» | D-87 |
 | p151 | 3df4bac | Auditoría de cobertura de la búsqueda: compara la búsqueda con una completa de ≈ 9.300 configuraciones en un caso real (solo lectura) | D-87 |
-| p152 | (pendiente) | Limpieza general: código, rutas, vistas, comandos y endpoints del motor sin uso; exportación a Excel y documentos viejos | D-88 |
-| p153 | (este) | Mínimos de la búsqueda +16 % y 45 operaciones (no se guarda lo que no llega; lo guardado antes, borrado con respaldo); operaciones que cruzan un corte en cada fila; «código anterior» en Paper | D-89 |
+| p152 | 2aeff73 | Limpieza general: código, rutas, vistas, comandos y endpoints del motor sin uso; exportación a Excel y documentos viejos | D-88 |
+| p153 | d9b7335 | Mínimos de la búsqueda +16 % y 45 operaciones (no se guarda lo que no llega; lo guardado antes, borrado con respaldo); operaciones que cruzan un corte en cada fila; «código anterior» en Paper | D-89 |
+| p154 | (este) | Documentación al día tras la revisión de p140–p153: README y PROMPT_MAESTRO con la búsqueda actual (etapas, historial, sorteo, mínimos +16 % / 45); lista de la regresión de CERTIFICACION (101 + 60) | — |
+
+### Revisión tras los cortes de conexión y documentación al día (p154) — 06-dic
+- **Revisión (solo lectura, `revisar_p140_153.sh`, 06-dic 18:30 UTC):** p140 `3fde6e5` · p141 `ff15ed5` · p142 `a0bb9f6`
+  · p143 `a9381d7` · p144 `872acbe` · p145 `399c613` · p146 `b6865dc` · p147 `7088e97` · p148 `106c92b` · p149 `572e828`
+  · p150 `6228f7c` · p151 `3df4bac` · p152 `2aeff73` · p153 `d9b7335`: cada commit en la historia y su `instalar.log` en
+  TODO OK. HEAD = origin/main, sin archivos a medias (el corte durante p152 se retomó con el mismo instalador). Base:
+  estructura idéntica a `database/schema/pgsql-schema.sql` (motivo `bajo_minimo`, sin columnas viejas de búsqueda).
+  Motor activo con `/health`, Horizon activo, rutas de Laravel cargan, engine.log sin errores en 2 h.
+- **p153 en el servidor:** limpieza de lo guardado bajo los mínimos: 1.343 filas borradas con registro; respaldo
+  `storage/app/search_backups/busquedas-20261206-181953-fa3bea.json`.
+- **Documentos:** README y PROMPT_MAESTRO describían la búsqueda v3 (enfoques, 2/3–1/3, 30 operaciones, +5 %): ahora la
+  actual (etapas, historial, sorteo y refinamiento; tres tramos; 45 operaciones y +16 %, D-89; orden de p150).
+  CERTIFICACION: la lista de la regresión pasa de la del 13-nov (86 + 41) a la vigente (101 Python + 60 PHP).
 
 ### Mínimos de la búsqueda, trades que cruzan un corte y «código anterior» (p153) — 06-dic · D-89
 - **Pedido del dueño:** «quiero que por lo menos el filtro se suba a 16 de rentabilidad y 45 trades»; «no son filtros,

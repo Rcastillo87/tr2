@@ -125,14 +125,13 @@ Los parches ya no dejan `.bak` dentro del proyecto: los originales quedan en `/r
 - Estrellas = `RatingHelper::calculate(win rate, Sharpe, PF, retorno mensual, consistencia)` por moneda, promediadas.
 - **Guardar** guarda en el historial. **Implementar en Paper** es la aprobación. Editar un backtest implementado sincroniza su config en Paper y Real (`StrategyConfigSync`); las posiciones abiertas conservan su `config_snapshot` hasta cerrar.
 
-### Búsqueda de configuración (`/strategies` → 🔍 Buscar) — v3
-- Prueba combinaciones de SL, TP, BE, trailing, filtros y duración con el mismo cargador de datos que el backtest (`load_backtest_data`): **búsqueda = backtest**.
-- **Enfoque:** mayor ganancia, win rate alto (además PF ≥ 1,2) o consistencia alta. Decide dónde se busca y cómo se ordena.
-- **"Gana"** = ≥ 30 operaciones y gana en los primeros 2/3 del periodo **y** en el último 1/3 (que no se usa para elegir). Un trade que abre antes del corte y cierra después no cuenta en ningún tramo, y cada tramo se mide sobre el capital inicial (no hereda lo ganado en el anterior).
-- **Por moneda:** hasta 5 monedas, todas las temporalidades (1D incluido), cada moneda con su propio ranking. **Por temporalidad:** se acepta si gana en ≥ 3/4 de las monedas y las métricas incluyen **todas** (ninguna se descarta después).
-- Prueba el filtro de volumen en ×0,8 / 1,0 / 1,2 / 1,5 y la tendencia de BTC; no prueba el régimen en estrategias que permiten los 3 regímenes (no tendría efecto).
-- Corre en la cola `research` (1 proceso, `nice 19` + `ionice`), una moneda a la vez en memoria, tope técnico de 3 h. Una búsqueda corriendo en todo el sistema y una por estrategia.
-- Historial con enfoque, modo y monedas probadas; **Eliminar** (solo admin).
+### Búsqueda de configuración (`/strategies` → 🔍 Buscar; resultados en «Resultados de búsqueda»)
+- Prueba SL, TP, break-even, trailing, cierre parcial, filtros y duración con el mismo cargador de datos y el mismo motor que el backtest (`load_backtest_data`): **búsqueda = backtest**. Una sola búsqueda, sin enfoque (p140).
+- **Por etapas** (`cli/staged_search.py`, D-75/D-87): 1 SL/TP en cuadrícula, con y sin trailing, eligiendo por zona; 2a–2c gestión (break-even, trailing, activación, cierre en el TP); 3a–3c filtros. Después compiten las configuraciones del **historial** de backtests, un **sorteo** de 200 configuraciones completas y un **refinamiento** de las mejores. ≈ 1.000 pruebas por moneda y temporalidad. En cada etapa pasan las 5 mejores por ganancia, por win rate y por consistencia.
+- **Tres tramos** (D-38 1A): Elegir (primer 60 %, el único que elige), Validación (20 %, nunca elige) y Prueba final (último 20 %, solo informa). Un trade que cruza un corte no cuenta en ningún tramo (N-03; la fila dice cuántos).
+- **Gana** en una moneda = gana al elegir **y** en la validación, con **45 operaciones o más** en los 24 meses. **Solo se guarda** lo que tiene **+16 % o más** en los 24 meses (D-89, fijo; antes +5 % y 30). Por temporalidad: se acepta si gana en ≥ 3/4 de las monedas, con métricas de todas.
+- **Orden:** gana la prueba final → retorno → estrellas → consistencia → menor caída (p150).
+- Corre en la cola `research` (1 proceso, `nice 19` + `ionice`). Al terminar borra (con respaldo y registro) lo tapado por ella y lo que no llega a los mínimos. ↻ Rebuscar desde 1 mes. Auditoría de cobertura: `ops/search_audit.sh` (p151).
 
 ### Paper trading (`/paper-trading`)
 Tick cada minuto (`PaperTradingTickJob`, único). Misma estrategia, comisión, slippage y **funding** (`paper_trades.funding`) que el backtest. Entra al precio del tick (≤ 1–2 min después del cierre de vela). Decide si una señal ya se usó con la misma regla que el motor y guarda como hora de salida la del evento (minuto de 1m). Vigila SL/TP solo con minutos de 1m ya completos en la base (el siguiente ya está guardado: R-22, p83), y decide entradas solo con la vela completa (D-39, p76). No salta un hueco del 1m: espera la reparación y, si a las 26 h sigue, usa la vela completa con SL primero; si la serie de 1m entera lleva 26 h detenida, el tramo final también se evalúa así, vela a vela; si la fuente no tiene ninguna vela de 1m del símbolo, se evalúa así desde el principio (no hay reparación que esperar). Paridad verificable con `tools/analysis/compare_paper_vs_backtest.py --config <id>`.
