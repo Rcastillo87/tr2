@@ -520,7 +520,8 @@ CREATE TABLE public.paper_strategy_configs (
     sharpe_ratio numeric(6,2),
     consistency_pct numeric(5,1),
     profit_factor numeric(5,2),
-    backtest_id bigint NOT NULL
+    backtest_id bigint NOT NULL,
+    preferred boolean DEFAULT false NOT NULL
 );
 
 
@@ -1606,6 +1607,13 @@ CREATE INDEX paper_eval_log_last_at_idx ON public.paper_eval_log USING btree (la
 --
 
 CREATE INDEX paper_eval_log_recent_idx ON public.paper_eval_log USING btree (paper_strategy_config_id, last_at DESC);
+
+
+--
+-- Name: paper_strategy_configs_preferred_symbol_uq; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX paper_strategy_configs_preferred_symbol_uq ON public.paper_strategy_configs USING btree (symbol) WHERE preferred;
 
 
 --

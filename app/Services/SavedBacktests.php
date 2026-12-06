@@ -104,7 +104,7 @@ class SavedBacktests
     {
         $ids = $backtests->pluck('id');
         $configs = $ids->isEmpty() ? collect() : DB::table('paper_strategy_configs')->whereIn('backtest_id', $ids)
-            ->orderBy('id')->get(['id', 'backtest_id', 'symbol', 'active']);
+            ->orderBy('id')->get(['id', 'backtest_id', 'symbol', 'active', 'preferred']);
         $trades = $configs->isEmpty() ? collect() : DB::table('paper_trades')
             ->whereIn('paper_strategy_config_id', $configs->pluck('id'))->where('status', 'closed')
             ->groupBy('paper_strategy_config_id')
@@ -156,6 +156,8 @@ class SavedBacktests
                 'tpm_sort'    => $tpm->filter(fn ($v) => $v !== null)->sum(),
                 'paper'       => $active->isNotEmpty() ? 'active' : ($cfgs->isNotEmpty() ? 'stopped' : 'none'),
                 'config_ids'  => ($active->isNotEmpty() ? $active : $cfgs)->pluck('id')->all(),
+                // p144 (D-85): monedas operando en Paper => ¿es la preferida de su moneda para Real?
+                'preferred'   => $active->mapWithKeys(fn ($c) => [$c->symbol => (bool) $c->preferred])->all(),
                 'paper_n'     => (int) $cfgs->sum(fn ($c) => $trades[$c->id]->n ?? 0),
                 'paper_pnl'   => round((float) $cfgs->sum(fn ($c) => $trades[$c->id]->pnl_pct ?? 0), 2),
             ];

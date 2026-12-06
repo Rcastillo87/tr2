@@ -426,7 +426,9 @@ class BacktestingController extends Controller
             FROM backtests b WHERE (?::bigint IS NULL OR b.strategy_id = ?::bigint)", [$filters['strategy'], $filters['strategy']]);
         $canSearch = Gate::allows('manageUsers');
 
-        return view('backtesting.history', compact('rows', 'filters', 'strategies', 'symbols', 'totals', 'canSearch'));
+        $preferredHolders = app(\App\Services\PreferredConfig::class)->holders();   // p144 (D-85)
+
+        return view('backtesting.history', compact('rows', 'filters', 'strategies', 'symbols', 'totals', 'canSearch', 'preferredHolders'));
     }
 
     /** Dirección anterior de «Backtests guardados» (p53): ahora es el Historial. */
@@ -554,6 +556,27 @@ class BacktestingController extends Controller
         ]);
     }
 
+
+    /** p144 (D-85): marca o desmarca la estrategia preferida de una moneda para Real (desde el Historial). */
+    public function togglePreferred(Request $request, Backtest $backtest, \App\Services\PreferredConfig $preferred)
+    {
+        Gate::authorize('viewAnalysisTools');
+        $symbol = (string) $request->validate(['symbol' => 'required|string|max:20'])['symbol'];
+        try {
+            $r = $preferred->toggle($backtest->id, $symbol, auth()->id());
+        } catch (\Throwable $e) {
+            Log::error("[REAL] Preferida de {$symbol} (backtest #{$backtest->id}): {$e->getMessage()}");
+
+            return back()->withErrors(['error' => "No se pudo cambiar la preferida de {$symbol}: inténtalo de nuevo."]);
+        }
+        if (! $r['ok']) {
+            return back()->withErrors(['error' => "No se puede marcar como preferida: {$r['error']}."]);
+        }
+
+        return back()->with('status', $r['preferred']
+            ? "★ Backtest #{$backtest->id} es ahora la estrategia preferida de {$symbol} en Real."
+            : "{$symbol} queda sin estrategia preferida (Real usa el orden de siempre).");
+    }
 
     public function stopPaper(Backtest $backtest, StrategyConfigSync $sync)
     {

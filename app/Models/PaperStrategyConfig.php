@@ -23,6 +23,7 @@ class PaperStrategyConfig extends Model
     protected $casts = [
         'params' => 'array',
         'active' => 'boolean',
+        'preferred' => 'boolean',   // p144 (D-85): preferida de su moneda para Real (la cambia PreferredConfig)
     ];
 
     public function scopeActive($query)

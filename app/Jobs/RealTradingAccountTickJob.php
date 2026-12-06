@@ -29,6 +29,10 @@ class RealTradingAccountTickJob implements ShouldQueue, ShouldBeUnique
         return (string) $this->accountId;
     }
 
+    /** p144 (D-85): orden de las suscripciones: la de la configuración preferida de su moneda primero. */
+    public const PREFERRED_FIRST = 'COALESCE((SELECT c.preferred FROM paper_strategy_configs c '
+        . 'WHERE c.id = real_strategy_subscriptions.paper_strategy_config_id), false) DESC';
+
     public function handle(): void
     {
         // La cuenta se busca ACA ADENTRO, no en el constructor — asi las
@@ -36,6 +40,9 @@ class RealTradingAccountTickJob implements ShouldQueue, ShouldBeUnique
         // payload del job dentro de la cola de Redis (solo viaja el id).
         $account = BrokerAccount::where('id', $this->accountId)
             ->with(['subscriptions' => fn ($q) => $q->runnable()
+                // p144 (D-85): primero la preferida de su moneda (decide si dos de la misma moneda dan señal a la vez),
+                // luego en el orden en que se crearon. El motor las evalúa en este orden.
+                ->orderByRaw(self::PREFERRED_FIRST)->orderBy('real_strategy_subscriptions.id')
                 ->with('paperStrategyConfig')])
             ->first();
 

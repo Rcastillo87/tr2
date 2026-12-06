@@ -96,7 +96,24 @@ del dueño, D-69 a D-72 (p120, p123–p125). Resumen: «Cierre del ciclo 6» aba
 | p140 | `3fde6e5` | Búsqueda unificada (sin «¿Qué buscas?») y mucho más amplia: todas las herramientas del formulario de backtest | D-81 |
 | p141 | `ff15ed5` | Auditoría de instrumentos: Real arma el trailing fijo del resto al llenarse el parcial; trailing ATR de Real con la mecha de 1m; 1m también en 15m/30m; «Drawdown bajo» con la caída flotante | D-82 |
 | p142 | `a0bb9f6` | Pantalla de backtest: «← Volver» regresa a la página exacta de donde se vino (con sus filtros); «Implementar en Paper» se queda en el Historial | D-83 |
-| p143 | (este) | Pausar / encender Paper desde su pantalla (solo Paper); al encender, opción de borrar todo su historial con respaldo | D-84 |
+| p143 | (pendiente) | Pausar / encender Paper desde su pantalla (solo Paper); al encender, opción de borrar todo su historial con respaldo | D-84 |
+| p144 | (este) | Estrategia preferida por moneda para Real (★ en el Historial): decide cuál abre si dos de la misma moneda dan señal a la vez | D-85 |
+
+### Estrategia preferida por moneda para Real (p144) — 05-dic · D-85
+- **Pedido del dueño:** Real admite varias suscripciones de la misma moneda; si dos quieren abrir a la vez, abría la
+  primera de la lista. Que abra la que él prefiera, marcada desde el Historial de backtests; una sola por moneda.
+- **Hallazgo:** el job de Real (`RealTradingAccountTickJob`) mandaba las suscripciones sin orden (en la práctica, el de
+  creación) y el motor las evalúa en ese orden; la primera que abre bloquea la moneda (una posición por moneda y cuenta).
+- **Cambio:** columna `paper_strategy_configs.preferred` (migración `2026_12_05_01_config_preferred`, índice único
+  parcial por moneda: una sola preferida). El job ordena: preferida de su moneda primero, luego por id
+  (`PREFERRED_FIRST`); el motor no cambia. Solo decide empates: si ya hay una posición abierta de otra estrategia de esa
+  moneda, la preferida espera a que se cierre (dueño). Aplica a todas las cuentas de Real; Paper no cambia.
+- **Pantalla:** en el Historial, fila «Preferida en Real» con ★/☆ por cada moneda operando en Paper (solo
+  configuraciones activas, dueño). SweetAlert dice de quién a quién pasa la preferida, o que se quita
+  (`App\Services\PreferredConfig`). Solo administración.
+- **Pruebas:** `preferred_config_test.py` (migración, índice único y el ORDER BY exacto del job contra PostgreSQL de
+  pruebas) y `preferred_config_test.php` (servicio con base simulada, controlador, ruta y vista): fallan con el código
+  anterior; mutaciones 11/11; regresión completa.
 
 ### Pausar y encender Paper (p143) — 05-dic · D-84
 - **Pedido del dueño:** pausar Paper desde su pantalla; al encender, una ventana pregunta si se borra el historial de

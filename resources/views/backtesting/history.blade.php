@@ -138,6 +138,23 @@
                 </div>
             </div>
 
+            {{-- p144 (D-85): preferida de cada moneda para Real (solo monedas operando en Paper) --}}
+            @if(!empty($r['preferred']))
+                <div class="flex items-center gap-2 flex-wrap px-3 py-1.5 border-b text-[11px]" style="border-color:var(--color-border-soft);">
+                    <span style="color:var(--color-text-muted);" title="Si dos estrategias de la misma moneda dan señal a la vez, Real abre la preferida">Preferida en Real:</span>
+                    @foreach($r['preferred'] as $sym => $isPref)
+                        <form method="POST" action="{{ route('backtesting.toggle-preferred', $r['id']) }}" id="pref-form-{{ $r['id'] }}-{{ $sym }}" class="inline">
+                            @csrf
+                            <input type="hidden" name="symbol" value="{{ $sym }}">
+                            <button type="button" onclick="confirmPreferred({{ $r['id'] }}, @js($sym), {{ $isPref ? 'true' : 'false' }}, @js($r['strategy']))"
+                                    class="px-2 py-0.5 rounded border font-mono"
+                                    style="{{ $isPref ? 'background:#3A2E12; color:#F5C451; border-color:#5A4A1E;' : 'background:var(--color-surface-raised); color:var(--color-text-muted); border-color:var(--color-border-strong);' }}"
+                                    title="{{ $isPref ? 'Preferida de ' . $sym . ' en Real (clic para quitarla)' : 'Marcar como preferida de ' . $sym . ' en Real' }}">{{ $isPref ? '★' : '☆' }} {{ $sym }}</button>
+                        </form>
+                    @endforeach
+                </div>
+            @endif
+
             {{-- Fila 2: calificación y métricas del backtest + Paper --}}
             <div class="overflow-x-auto">
                 <div style="display:grid; grid-template-columns:150px repeat(6,minmax(70px,1fr)) minmax(140px,1.4fr); min-width:820px; align-items:center;">
@@ -228,6 +245,22 @@ document.addEventListener('DOMContentLoaded', function() {
             icon: 'warning', showCancelButton: true, confirmButtonText: 'Sí, detener', cancelButtonText: 'Cancelar',
             background: '#11161F', color: '#E5E9F0', confirmButtonColor: '#F2545B', cancelButtonColor: '#232B38',
         }).then((result) => { if (result.isConfirmed) document.getElementById('stop-form-' + id).submit(); });
+    };
+    // p144 (D-85): preferida de la moneda para Real; una sola por moneda
+    const PREF_HOLDERS = @json($preferredHolders ?? []);
+    window.confirmPreferred = function(id, sym, isPref, strategy) {
+        const me = strategy + ' (#' + id + ')';
+        const holder = PREF_HOLDERS[sym];
+        const text = isPref
+            ? sym + ' queda sin estrategia preferida: Real usa el orden de siempre.'
+            : (holder ? 'La preferida de ' + sym + ' pasa de ' + holder + ' a ' + me + '.'
+                      : me + ' será la preferida de ' + sym + ' en Real.')
+              + ' Si dos estrategias de ' + sym + ' dan señal a la vez, Real abre la preferida; si ya hay una posición abierta de otra, espera a que se cierre.';
+        Swal.fire({
+            title: isPref ? '¿Quitar la preferida de ' + sym + '?' : '¿Preferida de ' + sym + ' en Real?', text: text,
+            icon: 'question', showCancelButton: true, confirmButtonText: isPref ? 'Sí, quitar' : 'Sí, preferida', cancelButtonText: 'Cancelar',
+            background: '#11161F', color: '#E5E9F0', confirmButtonColor: '#B8860B', cancelButtonColor: '#232B38',
+        }).then((result) => { if (result.isConfirmed) document.getElementById('pref-form-' + id + '-' + sym).submit(); });
     };
     window.confirmDelete = function(id) {
         Swal.fire({

@@ -48,6 +48,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/guardados',                      [BacktestingController::class, 'saved'])->name('saved');
         Route::post('/backtest/{backtest}/implement-paper', [\App\Http\Controllers\BacktestingController::class, 'implementPaper'])->name('implement-paper');
         Route::post('/backtest/{backtest}/stop-paper', [\App\Http\Controllers\BacktestingController::class, 'stopPaper'])->name('stop-paper');
+        Route::post('/backtest/{backtest}/preferida', [\App\Http\Controllers\BacktestingController::class, 'togglePreferred'])->name('toggle-preferred');   // p144 (D-85)
         Route::delete('/backtest/{backtest}', [\App\Http\Controllers\BacktestingController::class, 'destroyBacktest'])->name('destroy-backtest');
     });
 
