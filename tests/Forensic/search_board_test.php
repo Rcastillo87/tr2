@@ -127,7 +127,7 @@ $check('W9: crear en el historial: una petición por búsqueda con sus filas', s
     && str_contains($v, "URL_CREATE.replace('__RUN__', run)") && str_contains($v, 'rows: list.map(r => r.id)'));
 $check('W10: fila de varias monedas: detalle por moneda desplegable', str_contains($v, '▸') && str_contains($v, 'detalle por moneda')
     && str_contains($v, "Object.entries(r.detail || {}).filter(([s]) => r.coins.includes(s))"));
-$check('W11: el orden se explica en la pantalla', str_contains($v, 'Orden: <b>retorno total ↓</b> · luego consistencia · profit factor · menor caída · estrellas.'));
+$check('W11: el orden se explica en la pantalla', str_contains($v, 'Orden: primero las que <b>ganan en la prueba final</b> · luego <b>retorno total ↓</b> · estrellas · consistencia · menor caída.'));
 
 echo "\nRESULTADO: " . ($fails === 0 ? 'TODO OK' : "{$fails} FALLA(N)") . "\n";
 exit($fails === 0 ? 0 : 1);

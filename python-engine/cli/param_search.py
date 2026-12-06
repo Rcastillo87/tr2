@@ -50,13 +50,13 @@ COSTS = dict(commission_pct=0.055, slippage_pct=0.05)  # costos honestos, los mi
 # volatilidad NO se envía (no está en el formulario): manda el JSON de la estrategia, igual que en la pantalla.
 UI_FIXED: dict = {}
 ALLOWED_INTERVALS = ('15', '60', '120', '240', 'D')
-MIN_TRADES = 30           # operaciones mínimas (24 meses) para que una moneda cuente como sobreviviente
+MIN_TRADES = 45           # D-89: operaciones mínimas (24 meses) para que una moneda cuente como sobreviviente
 NEAR_MAX = 5              # si nada sobrevive: cuántas "más cercanas" se muestran
 HEARTBEAT_EVERY = 3.0     # segundos entre escrituras de progreso / lectura de cancelación
 
 ALL_REGIMES = frozenset({'TRENDING', 'RANGING', 'VOLATILE'})
 CHOOSE_SHARE, ACCEPT_SHARE = 0.6, 0.2   # tres tramos (D-38 1A): 60 % elegir · 20 % validar · 20 % prueba final
-MIN_TOTAL_RETURN_PCT = 5.0   # D-58 = ParamSearchService::MIN_TOTAL_RETURN_PCT: sin +5 % en 24 meses no se guarda (p136)
+MIN_TOTAL_RETURN_PCT = 16.0  # D-89 = ParamSearchService::MIN_TOTAL_RETURN_PCT: sin +16 % en 24 meses no se guarda (antes +5 %, p136)
 INTERVAL_MODE_SHARE = 0.75  # modo por temporalidad: debe ganar en ≥ 3/4 de las monedas
 BASE_KEYS = ('sl_pct', 'tp_pct', 'be_pct', 'trailing_mode', 'trailing_atr_mult', 'trailing_distance_pct',
              'trailing_activation_buffer_pct', 'regime_filter', 'macro_trend_filter', 'volume_filter',
@@ -381,9 +381,10 @@ def accept(is_: dict, oos: dict, full: dict) -> str | None:
 
 def keep_min_return(rows: list) -> tuple[list, int]:
     """
-    p136 (dueño 02-dic: «si no cumple el filtro principal, no lo guardes»): solo se guardan las filas con +5 % o más en
-    24 meses (D-58), el mismo filtro con que la pantalla las muestra. Devuelve (las que quedan, cuántas ganaron en los
-    dos tramos pero no llegaron): ese número alimenta el motivo «N ganan en los dos tramos, pero ninguna llega a +5 %».
+    p136 (dueño 02-dic: «si no cumple el filtro principal, no lo guardes»): solo se guardan las filas con
+    MIN_TOTAL_RETURN_PCT o más en 24 meses (D-89: +16 %), el mismo mínimo con que la pantalla las muestra. Devuelve (las
+    que quedan, cuántas ganaron en los dos tramos pero no llegaron): ese número alimenta el motivo «N ganan en los dos
+    tramos, pero ninguna llega a +16 %».
     """
     kept = [r for r in rows if float(r.get('ret_total') or 0) >= MIN_TOTAL_RETURN_PCT]
     return kept, len(rows) - len(kept)

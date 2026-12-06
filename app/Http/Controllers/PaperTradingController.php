@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Support\StrategyLabel;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use App\Models\PaperTrade;
@@ -37,6 +38,18 @@ class PaperTradingController extends Controller
             $live = $livePrices[$trade->id] ?? null;
             $trade->current_price    = $live['current_price'] ?? null;
             $trade->floating_pnl_pct = $live['floating_pnl_pct'] ?? null;
+        }
+        // Pendiente de auditoría (dueño 06-dic, p153): la operación sigue con el código con que abrió (config_snapshot);
+        // si la config ya tiene otro código, se marca «código anterior». Una consulta para todas las abiertas.
+        $outdated = $openTrades->isEmpty() ? [] : array_flip(array_map('intval', DB::table('paper_trades as pt')
+            ->join('paper_strategy_configs as psc', 'psc.id', '=', 'pt.paper_strategy_config_id')
+            ->whereIn('pt.id', $openTrades->pluck('id'))
+            ->whereNotNull('pt.strategy_code_md5')
+            ->whereRaw("coalesce(psc.params->>'strategy_code', '') <> ''")
+            ->whereRaw("pt.strategy_code_md5 <> md5(psc.params->>'strategy_code')")
+            ->pluck('pt.id')->all()));
+        foreach ($openTrades as $trade) {
+            $trade->code_outdated = isset($outdated[(int) $trade->id]);
         }
 
         // Operaciones cerradas del mes con filtros

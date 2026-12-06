@@ -34,7 +34,7 @@ import random
 
 TOP = 5                        # p140: las 5 mejores de cada objetivo (antes 3 del enfoque)
 OBJECTIVES = ('gain', 'wr', 'cons')
-STAGE_MIN_TRADES = 18          # mínimo en «elegir» (≈ 60 % de las 30 operaciones de 24 meses) para poder ordenar
+STAGE_MIN_TRADES = 27          # mínimo en «elegir» (60 % de las 45 operaciones de 24 meses, D-89) para poder ordenar
 WR_MIN_PF = 1.2
 SL_GRID = (0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0)     # SL fijo (%)
 R_GRID = (1.0, 1.25, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0)            # TP = R × SL (fijo y SL automático)

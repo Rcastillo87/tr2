@@ -56,7 +56,7 @@ if (is_file($file)) {
     } catch (InvalidArgumentException $x) {
         $threw = true;
     }
-    $check('P7: solo motivos conocidos (selección, antes de ejecutar, rebuscar; p149: tapada, pausada)', $threw && $C::REASONS === ['selection', 'before_run', 'rebuscar', 'tapada', 'pausada']);
+    $check('P7: solo motivos conocidos (selección, antes de ejecutar, rebuscar; p149: tapada, pausada; p153: bajo_minimo)', $threw && $C::REASONS === ['selection', 'before_run', 'rebuscar', 'tapada', 'pausada', 'bajo_minimo']);
     $g = $C::groupPrevious([
         ['run' => 41, 'row' => 'a', 'strategy' => 'FS', 'interval' => '60', 'coins' => ['ETHUSDT'], 'run_at' => 'x'],
         ['run' => 41, 'row' => 'b', 'strategy' => 'FS', 'interval' => '60', 'coins' => ['ETHUSDT'], 'run_at' => 'x'],

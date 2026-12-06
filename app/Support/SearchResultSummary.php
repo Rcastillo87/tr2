@@ -13,7 +13,7 @@ namespace App\Support;
  */
 final class SearchResultSummary
 {
-    public const MIN_TRADES = 30;
+    public const MIN_TRADES = 45;   // D-89 (antes 30) = ParamSearchService::MIN_TRADES = MIN_TRADES de param_search.py
 
     /** Claves que no son parámetros de la estrategia (las pone la pantalla de backtest o la búsqueda). */
     private const NOT_PARAMS = ['strategy_code', 'symbol', 'interval', 'start_date', 'end_date'];
@@ -53,7 +53,7 @@ final class SearchResultSummary
 
     /**
      * Motivo de una búsqueda terminada sin nada que mostrar. $rowsBeforeFilter: filas que ganaron en los dos tramos
-     * (antes del +5 %). null si hubo algo que mostrar.
+     * (antes del mínimo de retorno, +16 %). null si hubo algo que mostrar.
      */
     public static function emptyReason(array $results, int $rowsBeforeFilter, int $shown): ?string
     {
@@ -61,7 +61,7 @@ final class SearchResultSummary
             return null;
         }
         if ($rowsBeforeFilter > 0) {
-            return "{$rowsBeforeFilter} ganan en los dos tramos, pero ninguna llega a +5 % en 24 meses";
+            return "{$rowsBeforeFilter} ganan en los dos tramos, pero ninguna llega a +16 % en 24 meses";
         }
         $near = [];
         foreach ((array) ($results['near'] ?? []) as $k => $v) {

@@ -633,7 +633,7 @@ CREATE TABLE public.param_search_deletions (
     backtest_id bigint,
     run_at timestamp(0) with time zone,
     replaced_by_run_id bigint,
-    CONSTRAINT param_search_deletions_reason_chk CHECK (((reason)::text = ANY ((ARRAY['selection'::character varying, 'before_run'::character varying, 'rebuscar'::character varying, 'tapada'::character varying, 'pausada'::character varying])::text[])))
+    CONSTRAINT param_search_deletions_reason_chk CHECK (((reason)::text = ANY ((ARRAY['selection'::character varying, 'before_run'::character varying, 'rebuscar'::character varying, 'tapada'::character varying, 'pausada'::character varying, 'bajo_minimo'::character varying])::text[])))
 );
 
 

@@ -47,7 +47,7 @@ if (str_contains($cl, 'function purgePlan(')) {
     $check('L3: con --pausadas, las de estrategias pausadas (y no cuentan dos veces)', $pp['pausada'] === [5] && $pp['tapada'] === [9]);
     $two = $C::purgePlan([$r(2, 1, ['60'], ['ETHUSDT'], 'failed', true, 10), $r(1, 1, ['60'], ['ETHUSDT'])], false, $now);
     $check('L4: una fallida NO tapa a una terminada (solo terminadas son dueñas)', $two['tapada'] === []);
-    $check('L5: motivos nuevos y respaldo', $C::REASONS === ['selection', 'before_run', 'rebuscar', 'tapada', 'pausada']
+    $check('L5: motivos nuevos y respaldo (p153: bajo_minimo)', $C::REASONS === ['selection', 'before_run', 'rebuscar', 'tapada', 'pausada', 'bajo_minimo']
         && $C::BACKUP_DIR === 'app/search_backups' && $C::FAILED_KEEP_HOURS === 24);
 } else {
     $check('L1: SearchResultsCleaner::purgePlan existe', false);

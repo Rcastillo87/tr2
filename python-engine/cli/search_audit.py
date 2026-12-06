@@ -8,7 +8,7 @@ Para UNA estrategia, moneda y temporalidad compara:
     cada trailing con cada activación (≈ 10.000), y a las 50 mejores (por «elegir») sus filtros de a uno y el cierre
     parcial en el TP.
 Pregunta: ¿la búsqueda encuentra lo mejor de la completa, o algo muy cerca? Se mira con la MISMA regla de la pantalla
-(gana al elegir Y en la validación, ≥ 30 operaciones, +5 % en 24 meses; orden: gana la prueba final → retorno) y con
+(gana al elegir Y en la validación, ≥ 45 operaciones, +16 % en 24 meses, D-89; orden: gana la prueba final → retorno) y con
 la que usa la búsqueda para elegir (solo el tramo «elegir»).
 
 No escribe nada en la base (solo lee velas, la estrategia y el historial de backtests). Prioridad mínima.
@@ -183,7 +183,8 @@ def text(rep: dict, head: str) -> str:
     return '\n'.join([
         head,
         f"Pruebas: búsqueda {rep['pruebas']['busqueda']} · completa {rep['pruebas']['completa']}",
-        '— Con la regla de la pantalla (gana al elegir y en la validación, +5 %, orden: gana la final → retorno):',
+        f'— Con la regla de la pantalla (gana al elegir y en la validación, {ps.MIN_TRADES}+ operaciones, '
+        f'+{ps.MIN_TOTAL_RETURN_PCT:g} %, orden: gana la final → retorno):',
         f"  mejor de la completa: {line(p['mejor_completa'])}",
         f"  mejor de la búsqueda: {line(p['mejor_busqueda'])}",
         f"  la de la búsqueda está en el puesto {p['puesto_de_la_mejor_de_la_busqueda_en_la_completa']} de la completa"

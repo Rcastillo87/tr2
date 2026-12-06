@@ -37,10 +37,10 @@ $check('A6: la clave cambia con cada métrica que usa la pantalla (retorno, oper
 $few = ['near' => ['BTCUSDT' => [['why' => 'solo 5 operaciones (< 30)', 'n' => 5], ['why' => 'solo 9 operaciones (< 30)', 'n' => 9]],
                    'DOGEUSDT' => [['why' => 'solo 7 operaciones (< 30)', 'n' => 7], ['why' => 'pierde en los primeros meses (-2.0%)', 'n' => 40]]]];
 $r = S::emptyReason($few, 0, 0);
-$check('A4: mayoría con pocas operaciones: lo dice con la media (7) y el mínimo de 30', is_string($r)
-       && str_contains($r, '30 operaciones') && str_contains($r, 'media 7'), $r);
+$check('A4: mayoría con pocas operaciones: lo dice con la media (7) y el mínimo de 45 (D-89)', is_string($r)
+       && str_contains($r, '45 operaciones') && str_contains($r, 'media 7'), $r);
 $check('A5: con algo que mostrar: sin motivo', S::emptyReason($few, 3, 2) === null);
-$check('A6: ganaron en los dos tramos pero ninguna con +5 %: lo dice', str_contains((string) S::emptyReason($few, 4, 0), '4 ganan en los dos tramos'));
+$check('A6: ganaron en los dos tramos pero ninguna con +16 %: lo dice', str_contains((string) S::emptyReason($few, 4, 0), '4 ganan en los dos tramos, pero ninguna llega a +16 %'));
 $val = ['near' => ['X' => [['why' => 'gana al principio (+3.0%) pero pierde en la validación (-1.0%)', 'n' => 40],
                            ['why' => 'gana al principio (+2.0%) pero pierde en la validación (-4.0%)', 'n' => 50],
                            ['why' => 'pierde en los primeros meses (-1.0%)', 'n' => 60]]]];

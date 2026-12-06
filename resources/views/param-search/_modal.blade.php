@@ -85,9 +85,9 @@
             b.classList.toggle('on', b.dataset.mode === mode); b.setAttribute('aria-pressed', b.dataset.mode === mode); });
         // p140: la regla real de la búsqueda por etapas (tres tramos de los 24 meses)
         $('sbRule').innerHTML = `Una configuración entra a la lista solo si <b>gana al Elegir (meses 1–14)</b> y <b>también en la Validación
-            (meses 15–19)</b>, que nunca se usa para elegir, con <b>${opt.limits.min_trades ?? 30} o más operaciones</b>`
+            (meses 15–19)</b>, que nunca se usa para elegir, con <b>${opt.limits.min_trades ?? 45} o más operaciones</b>`
             + (mode === 'interval' ? ', en al menos <b>¾ de las monedas</b> elegidas (las métricas son de todas),' : ', en cada moneda por separado,')
-            + ` y con <b>+5 % o más en los 24 meses</b>. La <b>Prueba final</b> (meses 20–24) se muestra, pero no descarta.`;
+            + ` y con <b>+{{ \App\Services\ParamSearchService::MIN_TOTAL_RETURN_PCT }} % o más en los 24 meses</b>. La <b>Prueba final</b> (meses 20–24) se muestra, pero no descarta.`;
         const avail = available();
         [...coins].forEach(c => { if (!avail.includes(c)) coins.delete(c); });
 

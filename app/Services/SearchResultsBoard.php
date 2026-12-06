@@ -12,7 +12,7 @@ use App\Support\SearchResultSummary;
  *  - Estrategias pausadas: no aparecen (D-77).
  *  - Para cada estrategia + temporalidad + moneda cuenta solo la búsqueda MÁS RECIENTE que la probó; una fila de una
  *    búsqueda anterior se muestra solo si ninguna de sus monedas fue buscada de nuevo con esa temporalidad.
- *  - Filas como las muestra la búsqueda (ParamSearchService::displayRows: +5 %, mínimo de operaciones, se pueden crear),
+ *  - Filas como las muestra la búsqueda (ParamSearchService::displayRows: mínimos de D-89, +16 % y 45 operaciones, se pueden crear),
  *    sin repetidas («mismo resultado»), en el orden único SearchResultSummary::compareRows.
  *  - Una fila de una búsqueda por temporalidad puede tener varias monedas: se muestra entera (métricas combinadas).
  */

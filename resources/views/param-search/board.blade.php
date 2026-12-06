@@ -59,10 +59,10 @@
     </div>
 </div>
 <p class="sb-muted" style="font-size:11px;margin:10px 0 0">
-    Orden: <b>retorno total ↓</b> · luego consistencia · profit factor · menor caída · estrellas.
+    Orden: primero las que <b>ganan en la prueba final</b> · luego <b>retorno total ↓</b> · estrellas · consistencia · menor caída.
     Bandera de la búsqueda: <span class="sb-age fresh"></span>menos de 1 mes · <span class="sb-age aging"></span>de 1 a 3 meses · <span class="sb-age stale"></span>más de 3 meses.
     Desde 1 mes se habilita «↻ Rebuscar»: vuelve a lanzar la búsqueda completa y la reemplaza al terminar.
-    Solo aparecen las que ganan al elegir y en la validación, con el mínimo de operaciones y +{{ \App\Services\ParamSearchService::MIN_TOTAL_RETURN_PCT }} % o más en el total.
+    Solo se guardan y aparecen las que ganan al elegir y en la validación, con <b>{{ \App\Services\ParamSearchService::MIN_TRADES }} o más operaciones</b> en cada moneda ganadora y <b>+{{ \App\Services\ParamSearchService::MIN_TOTAL_RETURN_PCT }} % o más</b> en el total de 24 meses.
     «Tramos»: retorno al elegir, en la validación y en la prueba final (que cuenta en el total, pero no se le exige ganar).
 </p>
 
@@ -213,7 +213,9 @@
     }
     const segs = r => `<span class="sb-sub">Elegir <b class="${SB.cls(r.is?.ret)}">${SB.pct(r.is?.ret)}</b></span>`
         + `<span class="sb-sub">Validación <b class="${SB.cls(r.oos?.ret)}">${SB.pct(r.oos?.ret)}</b></span>`
-        + (r.test ? `<span class="sb-sub">Prueba final <b class="${SB.cls(r.test.ret)}">${SB.pct(r.test.ret)}</b></span>` : '');
+        + (r.test ? `<span class="sb-sub">Prueba final <b class="${SB.cls(r.test.ret)}">${SB.pct(r.test.ret)}</b></span>` : '')
+        // N-03: operaciones que abrieron en un tramo y cerraron en el siguiente; solo si hay alguna
+        + (r.cross > 0 ? `<span class="sb-sub" title="Abrieron en un tramo y cerraron en el siguiente: no se cuentan en ninguno de los dos para no mezclar tramos.">${r.cross} cruza${r.cross === 1 ? '' : 'n'} un corte (no cuenta${r.cross === 1 ? '' : 'n'})</span>` : '');
     function coinsCell(r) {
         if (r.coins.length < 2) return `<b>${short(r.coins)}</b>`;
         const det = open.has(key(r)) ? Object.entries(r.detail || {}).filter(([s]) => r.coins.includes(s)).map(([s, d]) =>

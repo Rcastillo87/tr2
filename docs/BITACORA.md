@@ -20,15 +20,15 @@ del dueño, D-69 a D-72 (p120, p123–p125). Resumen: «Cierre del ciclo 6» aba
    filas con etapa/zona y cierre en el TP; comparar con la anterior de la misma estrategia.
 0. **Tendencias largas (D-73):** cierre parcial del 50 % en el TP en 6 configs, en Paper y Real (p129). Vigilar en la
    Demo los primeros parciales reales (auditoría `tp1_partial_order` / `tp1_partial_filled`, libro de ejecuciones `ok`).
-   Ojo: si se vuelve a guardar/activar el backtest de una de esas configs, sus parámetros (sin `tp1_close_pct`) la pisan y
-   vuelve al TP de siempre; el formulario de backtest no tiene el campo (pantalla con boceto si se quiere).
+   El formulario de backtest ya tiene «Cierre en el TP» (y «trailing solo para el resto»): volver a guardar no lo pierde
+   (revisado 06-dic).
 1. **Del dueño, en curso:** revisar con capturas un backtest de una moneda y otro de varias (D-70: 24 meses reales, un
    solo retorno, DD guardado). Los backtests de las configs ya se volvieron a correr y guardar (25-nov).
 2. **Verificar:** SUI #79 en SL/TP automático (D-45, C6-07): en la lectura de cierre seguía fijo; LINK #64 y PEPE #69 ya
    están en automático.
-3. **Pendientes de antes:** nueva búsqueda de VWAP Tendencia; decidir NEAR #65 (D-43); pantallas con boceto (`cross` en
-   la búsqueda N-03, separación maestra/config/suscripción CFG-06/07/09, funding en pantalla, «código desactualizado»
-   en Paper). (Exportación a Excel y `docs/01–03`: quitados en p152.)
+3. **Pendientes de antes:** nueva búsqueda de VWAP Tendencia; decidir NEAR #65 (D-43); pantalla con boceto: explicar
+   la separación maestra/config/suscripción (CFG-06/07/09). Funding en pantalla: pospuesto hasta que el dueño lo pida
+   (D-90). (`cross` y «código anterior» en Paper: p153. Excel y `docs/01–03`: quitados en p152.)
 4. **Opcional:** walk-forward real (D-67); base `tr2test` en el servidor (D-65, el dueño no la quiso).
 5. **Seguridad:** sin cambios (los `.env` 664 dentro de `/home/tr2` 770; no poner 600).
 - **Tarea manual del dueño:** pegar `docs/PROMPT_MAESTRO.md` (V7.6, con la regla C6-06 en §6.5) en las instrucciones del
@@ -104,8 +104,31 @@ del dueño, D-69 a D-72 (p120, p123–p125). Resumen: «Cierre del ciclo 6» aba
 | p148 | `106c92b` | «Resultados de búsqueda» de ~60 s a menos de 1 s (el JSON se leía varias veces por fila); aviso al ejecutar con prefiltro; panel de avance de las búsquedas en curso | D-86 |
 | p149 | `572e828` | Limpieza de búsquedas: código, columnas y datos en desuso fuera (tapadas, de estrategias pausadas, fallidas viejas; con respaldo y registro); el aviso al ejecutar ya no falla en silencio; indicador de carga | D-86 |
 | p150 | 6228f7c | La búsqueda abarca lo que hacía bien la vieja y más: etapa 1 con y sin trailing, historial, sorteo de configuraciones completas y refinamiento; orden «gana la prueba final → retorno → estrellas» | D-87 |
-| p151 | (pendiente) | Auditoría de cobertura de la búsqueda: compara la búsqueda con una completa de ≈ 9.300 configuraciones en un caso real (solo lectura) | D-87 |
-| p152 | (este) | Limpieza general: código, rutas, vistas, comandos y endpoints del motor sin uso; exportación a Excel y documentos viejos | D-88 |
+| p151 | 3df4bac | Auditoría de cobertura de la búsqueda: compara la búsqueda con una completa de ≈ 9.300 configuraciones en un caso real (solo lectura) | D-87 |
+| p152 | (pendiente) | Limpieza general: código, rutas, vistas, comandos y endpoints del motor sin uso; exportación a Excel y documentos viejos | D-88 |
+| p153 | (este) | Mínimos de la búsqueda +16 % y 45 operaciones (no se guarda lo que no llega; lo guardado antes, borrado con respaldo); operaciones que cruzan un corte en cada fila; «código anterior» en Paper | D-89 |
+
+### Mínimos de la búsqueda, trades que cruzan un corte y «código anterior» (p153) — 06-dic · D-89
+- **Pedido del dueño:** «quiero que por lo menos el filtro se suba a 16 de rentabilidad y 45 trades»; «no son filtros,
+  es para que no guardes búsquedas que no cumplan con estos requisitos mínimos; no editable». No se habían quitado: eran
+  fijos por dentro (+5 % en 24 meses, D-58; 30 operaciones por moneda, D-74) y la pantalla nueva ya no los decía.
+- **Motor:** `MIN_TOTAL_RETURN_PCT` 5 → 16 y `MIN_TRADES` 30 → 45 (`cli/param_search.py`: una moneda con menos de 45 no
+  gana; lo de menos de +16 % no se guarda); etapa 1 `STAGE_MIN_TRADES` 18 → 27 (60 % de 45). La búsqueda corre aparte:
+  sin reinicio del motor.
+- **Laravel:** `ParamSearchService::MIN_TOTAL_RETURN_PCT = 16`, `MIN_TRADES = 45` (`passesMinTrades`: cada moneda
+  ganadora con 45+; `meetsMinimums`; `belowMinimums`); la pantalla, el modal y el aviso al terminar dicen los mínimos
+  desde las mismas constantes. «Orden» en la pantalla corregido a lo de p150 (gana la prueba final → retorno →
+  estrellas → consistencia → menor caída).
+- **Lo guardado antes (supuesto, el dueño no contestó):** las filas bajo los mínimos se borran con `search:limpiar`
+  (respaldo JSON completo antes; registro de cada fila con sus métricas, motivo nuevo `bajo_minimo`, migración
+  `2026_12_06_03`); la búsqueda que queda sin nada que mostrar se borra entera. Backtests, Paper y Real no se tocan.
+- **Pantallas (pendientes de auditoría, boceto aprobado 06-dic):** cada fila dice cuántas operaciones cruzan un corte
+  entre tramos (N-03; no cuentan en ninguno), solo si hay alguna; en Paper, las operaciones abiertas cuya config ya tiene
+  otro código de estrategia llevan «código anterior» (siguen con el código con que abrieron). Funding en pantalla:
+  pospuesto (D-90).
+- **Pruebas:** `search_minimums_screens_test.php` y `search_min_reason_migration_test.py` (nuevas); se ajustan las que
+  fijaban +5 % / 30 (`search_min_return_test`, `staged_search_test` D1–D3 y E1b, `search_result_summary_test`,
+  `search_unified_test`, `search_board_test` W11, `search_cleanup_test`, `search_cleaner_test`); regresión completa.
 
 ### Limpieza general (p152) — 06-dic · D-88
 - **Pedido del dueño:** «no quiero código obsoleto» (revisión de todo el proyecto, solo lectura, 06-dic); aprobado

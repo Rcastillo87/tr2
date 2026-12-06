@@ -23,8 +23,13 @@ class ParamSearchService
     public const MODES = ['interval', 'symbol'];
     /** D-45 (p93): qué SL/TP se prueban. 'fixed' = como siempre (default). */
     public const SLTPS = ['fixed' => 'Fijos (como hoy)', 'auto' => 'Automáticos', 'both' => 'Los dos y comparar'];
-    /** D-58 (p103): solo se muestran (y se pueden crear) las configuraciones con este retorno total en 24 meses o más. */
-    public const MIN_TOTAL_RETURN_PCT = 5.0;
+    /**
+     * D-89 (dueño 06-dic: «no guardes búsquedas que no cumplan con estos requisitos mínimos, no editable»): solo se
+     * guardan, se muestran y se pueden crear las configuraciones con +16 % o más en los 24 meses (antes +5 %, D-58) y
+     * con cada moneda ganadora en 45 operaciones o más (antes 30). Iguales en cli/param_search.py.
+     */
+    public const MIN_TOTAL_RETURN_PCT = 16.0;
+    public const MIN_TRADES = 45;
     /** p147 (D-86): ↻ Rebuscar se habilita cuando la búsqueda cumple 1 mes (la bandera deja de estar en verde). */
     public const RERUN_AFTER_DAYS = 30;
     /** Modo "por moneda": de 1 a MAX_SYMBOLS_SYMBOL_MODE monedas × todas las temporalidades con datos. */
@@ -292,16 +297,48 @@ class ParamSearchService
         return (float) ($summary['total_return_pct'] ?? 0) >= self::MIN_TOTAL_RETURN_PCT;
     }
 
-    /** D-58: la fila llega al retorno mínimo en los 24 meses (con las monedas con que se muestra por defecto). */
-    public function meetsMinReturn(ParamSearchRun $run, array $row): bool
+    /**
+     * D-89: cada moneda ganadora (survivors) tiene MIN_TRADES operaciones o más en los 24 meses. Las búsquedas nuevas ya
+     * lo cumplen (el motor no acepta una moneda con menos); las anteriores pudieron ganar con 30.
+     */
+    public static function passesMinTrades(array $row): bool
     {
-        return self::passesMinReturn($this->summarize($row, self::rowSymbols($row)));
+        foreach ((array) ($row['survivors'] ?? []) as $sym) {
+            if ((int) ($row['symbols'][$sym]['n'] ?? 0) < self::MIN_TRADES) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
-    /** Se puede crear: llega al mínimo de retorno (lo que no se muestra no se crea) y quedó en al menos una moneda. */
+    /** D-89: retorno mínimo (resumen con las monedas con que se muestra) y operaciones mínimas de cada moneda ganadora. */
+    public function meetsMinimums(array $row): bool
+    {
+        return self::passesMinReturn($this->summarize($row, self::rowSymbols($row))) && self::passesMinTrades($row);
+    }
+
+    /**
+     * D-89 (p153): ids de las filas de un JSON de resultados que no llegan a los mínimos (las guardadas por búsquedas
+     * anteriores con +5 % y 30 operaciones). Pura: se prueba sin base.
+     * @return list<string>
+     */
+    public function belowMinimums(array $results): array
+    {
+        $ids = [];
+        foreach ((array) ($results['rows'] ?? []) as $row) {
+            if (is_array($row) && isset($row['id']) && ! $this->meetsMinimums($row)) {
+                $ids[] = (string) $row['id'];
+            }
+        }
+
+        return $ids;
+    }
+
+    /** Se puede crear: llega a los mínimos (lo que no se muestra no se crea) y quedó en al menos una moneda. */
     public function creatable(ParamSearchRun $run, array $row): bool
     {
-        return $this->meetsMinReturn($run, $row) && self::creatableRule($row);
+        return $this->meetsMinimums($row) && self::creatableRule($row);
     }
 
     /** Regla de «se puede crear» sin el mínimo de retorno (ya comprobado). */
@@ -324,7 +361,7 @@ class ParamSearchService
         $rows = [];
         foreach ((is_array($results) ? $results['rows'] ?? [] : []) as $row) {
             $summary = $this->summarize($row, self::rowSymbols($row));
-            if (! self::passesMinReturn($summary)) {   // D-58: menos de +5 % en 24 meses: no se muestra
+            if (! self::passesMinReturn($summary) || ! self::passesMinTrades($row)) {   // D-89: bajo los mínimos: no se muestra
                 continue;
             }
             $rows[] = [
@@ -336,6 +373,8 @@ class ParamSearchService
                 'creatable'  => self::creatableRule($row),
                 // D-38 1A: tramos elegir / validación / prueba final (esta solo informa)
                 'is'         => $row['is'],
+                // N-03: operaciones que abrieron en un tramo y cerraron en el siguiente (no cuentan en ninguno)
+                'cross'      => (int) ($row['is']['cross'] ?? 0) + (int) ($row['oos']['cross'] ?? 0),
                 'oos'        => $row['oos'],
                 'test'       => $row['test'] ?? null,
                 // p132: etapa en que se probó, zona de SL/TP (vecinos que ganan) y filtro probado

@@ -242,7 +242,7 @@ def run(mode):
 # validación misma se prueba en search_three_segments_test / search_engine_v5_test).
 ps.accept = lambda is_, oos, full: None
 REAL_MIN = ps.MIN_TOTAL_RETURN_PCT
-ps.MIN_TOTAL_RETURN_PCT = -1e9   # C: ver todas las filas; el filtro de +5 % al guardar se prueba en D
+ps.MIN_TOTAL_RETURN_PCT = -1e9   # C: ver todas las filas; el mínimo de retorno al guardar se prueba en D
 for mode in ('symbol', 'interval'):
     rc, out = run(mode)
     res = json.loads(out.get('results') or '{}')
@@ -276,32 +276,38 @@ for mode in ('symbol', 'interval'):
     check(f'C5 {mode}: cierre en el TP en la fila solo si es menos de 100', all(float(r['cfg'].get('tp1_close_pct', 50)) < 100
                                                                               for r in allr if 'tp1_close_pct' in r['cfg']))
 
-# ── D. p136: lo que no llega a +5 % en 24 meses no se guarda (dueño 02-dic: «si no cumple el filtro principal, no lo guardes») ──
+# ── D. p136: lo que no llega al mínimo en 24 meses no se guarda (dueño 02-dic: «si no cumple el filtro principal, no lo
+#    guardes»); D-89 (p153): el mínimo es +16 % ──
 ps.MIN_TOTAL_RETURN_PCT = REAL_MIN
-kept, below = ps.keep_min_return([dict(id='a', ret_total=5.0), dict(id='b', ret_total=4.99), dict(id='c', ret_total=12.0),
-                                  dict(id='d', ret_total=-3.0)])
-check('D1: guarda solo +5 % o más (5,00 entra, 4,99 no) y cuenta las que quedaron fuera',
-      [r['id'] for r in kept] == ['a', 'c'] and below == 2, ([r['id'] for r in kept], below))
+kept, below = ps.keep_min_return([dict(id='a', ret_total=16.0), dict(id='b', ret_total=15.99), dict(id='c', ret_total=42.0),
+                                  dict(id='d', ret_total=5.0), dict(id='e', ret_total=-3.0)])
+check('D1: guarda solo +16 % o más (16,00 entra; 15,99 y el +5 % de antes no) y cuenta las que quedaron fuera',
+      [r['id'] for r in kept] == ['a', 'c'] and below == 3, ([r['id'] for r in kept], below))
 php = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'app', 'Services', 'ParamSearchService.php')).read()
-check('D2: el mínimo de Python es el mismo de la pantalla (ParamSearchService::MIN_TOTAL_RETURN_PCT = 5.0)',
-      REAL_MIN == 5.0 and 'public const MIN_TOTAL_RETURN_PCT = 5.0;' in php)
+check('D2: los mínimos de Python son los de la pantalla (D-89: +16 % y 45 operaciones)',
+      REAL_MIN == 16.0 and ps.MIN_TRADES == 45 and 'public const MIN_TOTAL_RETURN_PCT = 16.0;' in php
+      and 'public const MIN_TRADES = 45;' in php and ss.STAGE_MIN_TRADES == 27)
 for mode in ('symbol', 'interval'):
     rc, st = run(mode)
     res = json.loads(st['results']) if isinstance(st.get('results'), str) else (st.get('results') or {})
     rows = res.get('rows') or []
-    check(f'D3 {mode}: ninguna fila guardada bajo +5 %; guardadas + fuera = las que ganaron en los dos tramos',
-          rc == 0 and all(float(r['ret_total']) >= 5.0 for r in rows)
+    check(f'D3 {mode}: ninguna fila guardada bajo +16 % ni con una moneda ganadora de menos de 45 operaciones; '
+          'guardadas + fuera = las que ganaron en los dos tramos',
+          rc == 0 and all(float(r['ret_total']) >= 16.0 for r in rows)
+          and all(int(r['symbols'][s]['n']) >= 45 for r in rows for s in r.get('survivors', []))
           and res.get('survivors') == len(rows) and res.get('passed_both') == len(rows) + res.get('below_min_return', -1)
-          and res.get('below_min_return', 0) > 0 and res.get('min_total_return_pct') == 5.0,
+          and res.get('below_min_return', 0) > 0 and res.get('min_total_return_pct') == 16.0 and res.get('min_trades') == 45,
           (len(rows), res.get('passed_both'), res.get('below_min_return')))
 
 # ── E. p140: búsqueda unificada (sin enfoque) y claves nuevas que se guardan ──
 import importlib  # noqa: E402
 ps2 = importlib.reload(ps)   # accept real (C lo reemplazó)
 seg = lambda pnl: dict(n=20, pnl=pnl, gp=100.0, gl=100.0)
-full = dict(n=40, pf=1.1)
+full = dict(n=50, pf=1.1)
 check('E1: unificada: un PF bajo no descarta (lo marca la etiqueta); p149: sin enfoques',
       ps2.accept(seg(10), seg(10), full) is None and not hasattr(ps2, 'RUN_FOCUSES') and not hasattr(ps2, 'WR_MIN_PF'))
+check('E1b: D-89: una moneda con 44 operaciones en 24 meses no gana; con 45 sí',
+      ps2.accept(seg(10), seg(10), dict(full, n=44)) == 'solo 44 operaciones (< 45)' and ps2.accept(seg(10), seg(10), dict(full, n=45)) is None)
 rc = ps2.row_cfg(dict(ss.BASE, sl_pct=1.0, tp_pct=2.0, trailing_mode='atr', tp1_close_pct=50.0, trailing_after_tp1=True,
                       allowed_regimes=['TRENDING']))
 check('E2: la fila guarda «trailing solo para el resto» (con cierre parcial) y los regímenes permitidos (3c)',

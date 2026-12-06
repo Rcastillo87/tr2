@@ -43,9 +43,9 @@ $check('U6: el motor elige con los tres objetivos (sin enfoque por búsqueda)', 
 $check('U7: p145 (D-86): la página de cada búsqueda se reemplazó por «Resultados de búsqueda» (redirige, filtrada por su estrategia)',
     $show === '' && str_contains($read('app/Http/Controllers/ParamSearchController.php'), "return redirect()->route('strategies.search.board', ['strategy' => \$run->strategy_id]);"));
 
-$check('M1: la regla real: Elegir 1–14, Validación 15–19, +5 % en 24 meses, la Prueba final no descarta',
+$check('M1: la regla real: Elegir 1–14, Validación 15–19, +16 % en 24 meses (D-89), la Prueba final no descarta',
     str_contains($modal, 'gana al Elegir (meses 1–14)') && str_contains($modal, 'también en la Validación')
-    && str_contains($modal, '+5 % o más en los 24 meses') && str_contains($modal, 'se muestra, pero no descarta'));
+    && str_contains($modal, '+{{ \App\Services\ParamSearchService::MIN_TOTAL_RETURN_PCT }} % o más en los 24 meses') && str_contains($modal, 'se muestra, pero no descarta'));
 $check('M2: nada de los textos viejos (40 combinaciones al azar, 16 y 8 meses)', ! str_contains($modal, 'primeros 16 meses')
     && ! str_contains($modal, 'últimos 8') && ! str_contains($modal, 'opt.limits.samples'));
 $check('M3: estimación por moneda y temporalidad, con las pruebas por unidad del servidor', str_contains($ctl, "'minutes_per_coin'  => ParamSearchService::MINUTES_PER_COIN")

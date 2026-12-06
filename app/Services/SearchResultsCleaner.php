@@ -22,7 +22,7 @@ use Illuminate\Support\Facades\Log;
  */
 class SearchResultsCleaner
 {
-    public const REASONS = ['selection', 'before_run', 'rebuscar', 'tapada', 'pausada'];
+    public const REASONS = ['selection', 'before_run', 'rebuscar', 'tapada', 'pausada', 'bajo_minimo'];
 
     /** p149: respaldo (JSON completo) de las búsquedas que se borran al limpiar: storage/app/search_backups. */
     public const BACKUP_DIR = 'app/search_backups';
@@ -68,7 +68,9 @@ class SearchResultsCleaner
                 $runInfo = ['id' => $run->id, 'strategy_id' => $run->strategy_id, 'strategy' => $run->strategy?->name,
                             'at' => ($run->finished_at ?? $run->created_at)?->toIso8601String()];
                 DB::table('param_search_deletions')->insert(array_map(
-                    fn (array $raw) => self::auditEntry($runInfo, $raw, $shown[(string) $raw['id']] ?? null, $userId, $reason, $replacedBy), $removed));
+                    // D-89: una fila que ya no se muestra (bajo los mínimos) se registra igual con sus métricas
+                    fn (array $raw) => self::auditEntry($runInfo, $raw, $shown[(string) $raw['id']]
+                        ?? ['summary' => $this->service->summarize($raw, $this->service->symbolsFor($raw))], $userId, $reason, $replacedBy), $removed));
                 $run->results = $results;
                 $run->save();
                 $out['rows'] += count($removed);
@@ -176,8 +178,10 @@ class SearchResultsCleaner
 
     /**
      * p149: limpieza. $strategyId null = todas. $paused = también las búsquedas de estrategias pausadas (solo a pedido).
+     * p153 (D-89): también las filas que no llegan a los mínimos (+16 % y 45 operaciones por moneda ganadora; las
+     * búsquedas anteriores guardaban desde +5 % y 30), con su registro (motivo «bajo_minimo»).
      * Devuelve cuántas búsquedas y filas se borraron por motivo, y el archivo de respaldo (null si no hubo nada).
-     * @return array{tapada: int, pausada: int, failed: int, rows: int, backup: ?string}
+     * @return array{tapada: int, pausada: int, failed: int, bajo_minimo: int, rows: int, backup: ?string}
      */
     public function purge(?int $strategyId = null, bool $paused = false, ?int $userId = null): array
     {
@@ -193,8 +197,20 @@ class SearchResultsCleaner
             'at' => ($r->finished_at ?? $r->created_at)?->getTimestamp()])->all();
         $pick = self::purgePlan($plain, $paused, time());
         $out = ['tapada' => count($pick['tapada']), 'pausada' => count($pick['pausada']), 'failed' => count($pick['failed']),
-                'rows' => 0, 'backup' => null];
-        $all = array_merge($pick['tapada'], $pick['pausada'], $pick['failed']);
+                'bajo_minimo' => 0, 'rows' => 0, 'backup' => null];
+        // D-89: filas bajo los mínimos de las búsquedas terminadas que se quedan (cada JSON se decodifica una vez)
+        $gone = array_flip(array_merge($pick['tapada'], $pick['pausada'], $pick['failed']));
+        $below = [];
+        foreach ($plain as $r) {
+            if ($r['status'] !== 'done' || isset($gone[$r['id']])) {
+                continue;
+            }
+            $res = ParamSearchRun::whereKey($r['id'])->first(['id', 'results'])?->results;
+            foreach ($this->service->belowMinimums(is_array($res) ? $res : []) as $rowId) {
+                $below[] = ['run' => $r['id'], 'row' => $rowId];
+            }
+        }
+        $all = array_values(array_unique(array_merge(array_keys($gone), array_column($below, 'run'))));
         if ($all === []) {
             return $out;
         }
@@ -215,6 +231,11 @@ class SearchResultsCleaner
             }
         }
         ParamSearchRun::whereIn('id', $pick['failed'])->whereIn('status', ['failed', 'cancelled'])->delete();   // sin resultados
+        if ($below !== []) {   // la búsqueda que se queda sin nada que mostrar se borra entera (deleteRows)
+            $n = $this->deleteRows($below, $userId, 'bajo_minimo')['rows'];
+            $out['bajo_minimo'] = $n;
+            $out['rows'] += $n;
+        }
         Log::info('[BUSQUEDA] Limpieza: ' . json_encode($out));
 
         return $out;

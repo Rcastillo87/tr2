@@ -216,6 +216,11 @@
                                   style="background:#1F2937; color:var(--color-info);">
                                 {{ strtoupper($trade->status ?? 'open') }}
                             </span>
+                            @if ($trade->code_outdated ?? false)
+                                <span class="text-[10px] px-1.5 py-0.5 rounded font-medium ml-1"
+                                      style="background:rgba(251,191,36,.15); color:#FBBF24;"
+                                      title="Esta operación sigue con el código con que abrió. Las nuevas usan el código actual de la estrategia.">código anterior</span>
+                            @endif
                         </td>
                     </tr>
                 @endforeach

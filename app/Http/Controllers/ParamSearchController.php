@@ -105,7 +105,7 @@ class ParamSearchController extends Controller
             'minutes_per_coin'  => ParamSearchService::MINUTES_PER_COIN,   // p140: estimación por moneda y temporalidad
             'tests_per_unit'    => ParamSearchService::TESTS_PER_UNIT,
             'limits'            => ['max_symbols_symbol_mode' => ParamSearchService::MAX_SYMBOLS_SYMBOL_MODE,
-                                    'months' => ParamSearchService::MONTHS, 'min_trades' => 30],
+                                    'months' => ParamSearchService::MONTHS, 'min_trades' => ParamSearchService::MIN_TRADES],
             'fixed'             => ['commission_pct' => 0.055, 'slippage_pct' => 0.05, 'risk_pct' => 1.0],
             'active'            => $active ? $this->state($active) : null,
         ]);
