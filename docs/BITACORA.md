@@ -103,7 +103,22 @@ del dueño, D-69 a D-72 (p120, p123–p125). Resumen: «Cierre del ciclo 6» aba
 | p147 | `7088e97` | ↻ Rebuscar (desde 1 mes): relanza la búsqueda completa y al terminar la reemplaza (se mantiene / ya no cumple / nueva, con registro) | D-86 |
 | p148 | `106c92b` | «Resultados de búsqueda» de ~60 s a menos de 1 s (el JSON se leía varias veces por fila); aviso al ejecutar con prefiltro; panel de avance de las búsquedas en curso | D-86 |
 | p149 | `572e828` | Limpieza de búsquedas: código, columnas y datos en desuso fuera (tapadas, de estrategias pausadas, fallidas viejas; con respaldo y registro); el aviso al ejecutar ya no falla en silencio; indicador de carga | D-86 |
-| p150 | (este) | La búsqueda abarca lo que hacía bien la vieja y más: etapa 1 con y sin trailing, historial, sorteo de configuraciones completas y refinamiento; orden «gana la prueba final → retorno → estrellas» | D-87 |
+| p150 | (pendiente) | La búsqueda abarca lo que hacía bien la vieja y más: etapa 1 con y sin trailing, historial, sorteo de configuraciones completas y refinamiento; orden «gana la prueba final → retorno → estrellas» | D-87 |
+| p151 | (este) | Auditoría de cobertura de la búsqueda: compara la búsqueda con una completa de ≈ 9.300 configuraciones en un caso real (solo lectura) | D-87 |
+
+### Auditoría de cobertura (p151) — 06-dic · D-87
+- **Para qué:** saber si «la mejor» de la búsqueda es de verdad la mejor o hay otras que no se probaron (dueño).
+- **Qué hace** (`cli/search_audit.py`, `ops/search_audit.sh`): para UNA estrategia, moneda y temporalidad corre la
+  búsqueda de la pantalla (etapas, historial, sorteo, refinamiento) y una COMPLETA del núcleo: todos los SL/TP × 4
+  break-even × (sin trailing | cada trailing × cada activación) ≈ 9.300, y a las 50 mejores por «elegir» sus filtros
+  de a uno y el cierre parcial. Cada configuración se evalúa una vez. Informe: la mejor de cada una con la regla de la
+  pantalla (gana al elegir y en la validación, +5 %, orden gana la final → retorno) y con la de elegir (primer 60 %);
+  en qué puesto queda la de la búsqueda en la completa, brecha en puntos y cuántas de las 10 mejores probó la búsqueda.
+  Solo lee (velas, estrategia, historial); prioridad mínima; JSON en `/root/search_audits/`.
+- **Uso:** `tmux new -s auditoria` → `bash ops/search_audit.sh "Reversión a la Media" 1000PEPEUSDT 240`
+  (4h ≈ 15–20 min; 1h ≈ el doble; 15m mucho más: empezar por 4h y 1h).
+- **Pruebas:** `search_audit_test.py` (núcleo, comparación pura, de punta a punta con cuadrícula chica); falla con el
+  código anterior; regresión completa.
 
 ### La búsqueda abarca más (p150) — 06-dic · D-87
 - **Caso del dueño:** el backtest #162 (Reversión a la Media · PEPE 4h, de una búsqueda vieja con enfoque «wr»:
