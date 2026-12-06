@@ -58,7 +58,7 @@ check("A8: seg_view expone 'cross' (lo guarda la búsqueda con cada tramo)", v.g
 check("A9: seg_sum suma 'cross' de varias monedas", ps.seg_sum([is_, is_]).get('cross') == 2, ps.seg_sum([is_, is_]))
 
 # p77: evaluate (dos tramos) delega en evaluate_segments, que arma los tramos entre cortes con last=True solo en el último
-src = inspect.getsource(getattr(ps, 'evaluate_segments', ps.evaluate))
+src = inspect.getsource(ps.evaluate_segments)
 check('A10: evaluate usa el corte con last=True solo en el último tramo',
       ('segment_stats(trades, lo, split)' in src and 'segment_stats(trades, split, end, last=True)' in src)
       or ('segment_stats(trades, a, b, last=(k == len(edges) - 2))' in src and 'zip(edges, edges[1:])' in src))

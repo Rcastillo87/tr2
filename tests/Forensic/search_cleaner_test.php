@@ -56,7 +56,7 @@ if (is_file($file)) {
     } catch (InvalidArgumentException $x) {
         $threw = true;
     }
-    $check('P7: solo motivos conocidos (selección, antes de ejecutar, rebuscar)', $threw && $C::REASONS === ['selection', 'before_run', 'rebuscar']);
+    $check('P7: solo motivos conocidos (selección, antes de ejecutar, rebuscar; p149: tapada, pausada)', $threw && $C::REASONS === ['selection', 'before_run', 'rebuscar', 'tapada', 'pausada']);
     $g = $C::groupPrevious([
         ['run' => 41, 'row' => 'a', 'strategy' => 'FS', 'interval' => '60', 'coins' => ['ETHUSDT'], 'run_at' => 'x'],
         ['run' => 41, 'row' => 'b', 'strategy' => 'FS', 'interval' => '60', 'coins' => ['ETHUSDT'], 'run_at' => 'x'],
@@ -68,7 +68,7 @@ if (is_file($file)) {
     $check('P9: borra dentro de una transacción con la búsqueda bloqueada; no toca búsquedas en curso; registra ANTES de guardar',
         str_contains($src, '->whereKey($runId)->lockForUpdate()->first();') && str_contains($src, 'if (! $run || $run->isActive()) {')
         && strpos($src, "DB::table('param_search_deletions')->insert(") < strpos($src, '$run->save();'));
-    $check('P10: búsqueda sin nada que mostrar: se borra entera', str_contains($src, "\$left = array_filter(\$this->service->displayRows(\$run, 'survivors'), fn (\$r) => ! empty(\$r['creatable']));")
+    $check('P10: búsqueda sin nada que mostrar: se borra entera', str_contains($src, "\$left = array_filter(\$this->service->displayRows(\$run), fn (\$r) => ! empty(\$r['creatable']));")
         && str_contains($src, "if (\$left === []) {\n                    \$run->delete();"));
     $check('P11: no toca backtests, Paper ni Real', ! preg_match('/backtests|paper_strategy_configs|real_|Backtest::/', preg_replace('/\/\*.*?\*\/|\/\/[^\n]*/s', '', $src)));
 } else {
@@ -80,7 +80,7 @@ $O = \App\Support\BacktestOrigin::class;
 if (method_exists($O, 'snapshot')) {
     $snap = $O::snapshot('FSupertrend', '60', ['ETHUSDT'], ['total_return_pct' => 48.2, 'consist_pct' => 83.0, 'profit_factor' => 1.62,
         'max_drawdown_floating_pct' => 14.1, 'total_trades' => 212, 'monthly' => [1]], ['gain']);
-    $meta = $O::forNewBacktest($O::fromSearch(41, 'a', 'all', 'symbol', 'survivors', '2026-12-05T10:00:00+00:00', $snap))['origin_meta'];
+    $meta = $O::forNewBacktest($O::fromSearch(41, 'a', 'symbol', '2026-12-05T10:00:00+00:00', $snap))['origin_meta'];
     $check('O1: la foto del backtest guarda estrategia, temporalidad, monedas, métricas (sin la serie mensual) y etiquetas',
         $meta['snapshot']['strategy'] === 'FSupertrend' && $meta['snapshot']['symbols'] === ['ETHUSDT'] && $meta['snapshot']['labels'] === ['gain']
         && $meta['snapshot']['metrics']['total_return_pct'] === 48.2 && ! isset($meta['snapshot']['metrics']['monthly']), $meta);
@@ -118,7 +118,7 @@ $check('C4: borrar seleccionadas: validado (hasta 5000) y con motivo «selecció
     && str_contains($ctl, "\$out = \$cleaner->deleteRows(\$data['items'], \$request->user()?->id, 'selection');"));
 $check('C5: rutas en Estrategias (solo administración)', str_contains($routes, "Route::post('/resultados/borrar', [\\App\\Http\\Controllers\\ParamSearchController::class, 'deleteRows'])->name('search.board.delete');")
     && str_contains($routes, "Route::post('/busquedas/previas', [\\App\\Http\\Controllers\\ParamSearchController::class, 'previous'])->name('search.previous');"));
-$check('C6: borrar una búsqueda entera también deja registro de lo que mostraba', str_contains($ctl, '// p146 (D-86): lo que mostraba queda registrado antes de borrarla'));
+$check('C6: p149: ya no se borra una búsqueda entera sin registro (sin endpoint; la pantalla borra por filas)', ! str_contains($ctl, 'public function destroy('));
 
 $v = $read('resources/views/param-search/board.blade.php');
 $check('V1: «Seleccionar las N del filtro» (todas las páginas) y «🗑 Borrar seleccionadas (N)»',
@@ -135,8 +135,8 @@ $check('V4: al ejecutar con resultados anteriores: «Sí, borrar y ejecutar» / 
     str_contains($mod, "confirmButtonText: 'Sí, borrar y ejecutar', denyButtonText: 'No, solo ejecutar',") && str_contains($mod, "cancelButtonText: 'Cancelar'")
     && str_contains($mod, 'return r.isConfirmed ? true : (r.isDenied ? false : null);')
     && str_contains($mod, "if (del === null) { busy(null); return; }") && str_contains($mod, '...base, delete_previous: del'));
-$check('V5: sin resultados anteriores (o si no se puede consultar): ejecuta directo, sin borrar', str_contains($mod, 'if (!prev.total) return false;')
-    && str_contains($mod, 'catch (e) { return false; }'));
+$check('V5: sin resultados anteriores: ejecuta directo, sin borrar (p149: si no se puede consultar, pregunta)', str_contains($mod, 'if (!prev.total) return false;')
+    && ! str_contains($mod, 'catch (e) { return false; }'));
 
 echo "\nRESULTADO: " . ($fails === 0 ? 'TODO OK' : "{$fails} FALLA(N)") . "\n";
 exit($fails === 0 ? 0 : 1);

@@ -39,8 +39,8 @@ if (method_exists($S, 'compareRows')) {
     $check('O0: existe SearchResultSummary::compareRows', false);
 }
 $ctl = $read('app/Http/Controllers/ParamSearchController.php');
-$check('O3: la lista de cada búsqueda usa el mismo orden', str_contains($ctl, "usort(\$rows, [SearchResultSummary::class, 'compareRows']);")
-    && ! str_contains($ctl, 'FOCUS_SORT'));
+$check('O3: un solo orden (p149: la lista de cada búsqueda ya no existe; solo «Resultados de búsqueda»)',
+    ! str_contains($ctl, 'public function results(') && ! str_contains($ctl, 'FOCUS_SORT'));
 
 $file = "{$root}/app/Services/SearchResultsBoard.php";
 if (is_file($file)) {

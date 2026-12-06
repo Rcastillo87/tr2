@@ -633,7 +633,7 @@ CREATE TABLE public.param_search_deletions (
     backtest_id bigint,
     run_at timestamp(0) with time zone,
     replaced_by_run_id bigint,
-    CONSTRAINT param_search_deletions_reason_chk CHECK (((reason)::text = ANY ((ARRAY['selection'::character varying, 'before_run'::character varying, 'rebuscar'::character varying])::text[])))
+    CONSTRAINT param_search_deletions_reason_chk CHECK (((reason)::text = ANY ((ARRAY['selection'::character varying, 'before_run'::character varying, 'rebuscar'::character varying, 'tapada'::character varying, 'pausada'::character varying])::text[])))
 );
 
 
@@ -667,10 +667,7 @@ CREATE TABLE public.param_search_runs (
     status character varying(16) DEFAULT 'queued'::character varying NOT NULL,
     intervals jsonb NOT NULL,
     search_symbols jsonb NOT NULL,
-    validation_symbols jsonb DEFAULT '[]'::jsonb NOT NULL,
     months smallint DEFAULT 24 NOT NULL,
-    samples smallint DEFAULT 40 NOT NULL,
-    seed integer DEFAULT 7 NOT NULL,
     strategy_code_md5 character(32),
     period_start date,
     split_date date,
@@ -680,7 +677,6 @@ CREATE TABLE public.param_search_runs (
     progress_total integer DEFAULT 0 NOT NULL,
     progress_note text,
     heartbeat_at timestamp with time zone,
-    pid integer,
     cancel_requested boolean DEFAULT false NOT NULL,
     results jsonb,
     error text,
@@ -688,15 +684,12 @@ CREATE TABLE public.param_search_runs (
     started_at timestamp with time zone,
     finished_at timestamp with time zone,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    focus character varying(8) DEFAULT 'all'::character varying NOT NULL,
     mode character varying(8) DEFAULT 'interval'::character varying NOT NULL,
     sltp character varying(8) DEFAULT 'fixed'::character varying NOT NULL,
     strategy_config jsonb,
     replaces_run_id bigint,
-    CONSTRAINT param_search_runs_focus_chk CHECK (((focus)::text = ANY ((ARRAY['all'::character varying, 'gain'::character varying, 'wr'::character varying, 'cons'::character varying])::text[]))),
     CONSTRAINT param_search_runs_mode_chk CHECK (((mode)::text = ANY ((ARRAY['interval'::character varying, 'symbol'::character varying])::text[]))),
     CONSTRAINT param_search_runs_months_check CHECK (((months >= 6) AND (months <= 36))),
-    CONSTRAINT param_search_runs_samples_check CHECK (((samples >= 1) AND (samples <= 200))),
     CONSTRAINT param_search_runs_sltp_chk CHECK (((sltp)::text = ANY ((ARRAY['fixed'::character varying, 'auto'::character varying, 'both'::character varying])::text[]))),
     CONSTRAINT param_search_runs_status_check CHECK (((status)::text = ANY ((ARRAY['queued'::character varying, 'running'::character varying, 'done'::character varying, 'failed'::character varying, 'cancelled'::character varying])::text[])))
 );

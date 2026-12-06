@@ -57,7 +57,7 @@ class SearchResultsBoard
                     : ($run->strategy->updated_at && $run->created_at && $run->strategy->updated_at->gt($run->created_at)
                         ? ['la estrategia se editó después de esta búsqueda'] : []),
                 // las filas solo de las búsquedas que se van a mostrar (las demás solo cuentan para «la más reciente»)
-                'rows' => $wanted ? $this->service->displayRows($run, 'survivors') : [],
+                'rows' => $wanted ? $this->service->displayRows($run) : [],
             ];
         }
 

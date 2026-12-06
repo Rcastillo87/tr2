@@ -82,15 +82,15 @@ if (str_contains($boardSrc, "'can_rerun'")) {
 $job = $read('app/Jobs/RunParamSearchJob.php');
 $ctl = $read('app/Http/Controllers/ParamSearchController.php');
 $model = $read('app/Models/ParamSearchRun.php');
-$check('S1: relanza la configuración completa (modo, monedas, temporalidades, enfoque, SL/TP) y recuerda cuál reemplaza',
+$check('S1: relanza la configuración completa (modo, monedas, temporalidades, SL/TP) y recuerda cuál reemplaza',
     str_contains($svcSrc, "return \$this->start(\$old->strategy, (string) \$old->mode, (array) \$old->intervals, (array) \$old->search_symbols, \$userId,")
-    && str_contains($svcSrc, "(string) (\$old->focus ?: 'all'), (string) (\$old->sltp ?: 'fixed'), \$old->id);")
+    && str_contains($svcSrc, "(string) (\$old->sltp ?: 'fixed'), \$old->id);")
     && str_contains($svcSrc, "'replaces_run_id'    => \$replacesRunId,") && str_contains($model, "'replaces_run_id',"));
 $check('S2: no se rebusca dos veces a la vez, ni antes de 1 mes',
     str_contains($svcSrc, "ParamSearchRun::where('replaces_run_id', \$old->id)->whereIn('status', ParamSearchRun::ACTIVE)->exists()")
     && str_contains($svcSrc, '$block = self::rerunBlock($old->status,'));
 $check('S3: la tarea reemplaza SOLO si terminó bien (antes del aviso); si falla, la anterior queda',
-    str_contains($job, "\$this->supersedeIfRerun();\n        \$this->notifyResult();")
+    str_contains($job, "\$this->supersedeIfRerun();\n        \$this->purgeShadowed();\n        \$this->notifyResult();")
     && str_contains($job, "if (! \$run || ! \$run->replaces_run_id || \$run->status !== 'done') {")
     && ! str_contains(substr($job, (int) strpos($job, 'public function failed(')), 'supersede')
     && str_contains($cleanSrc, "if (! \$new->replaces_run_id || \$new->status !== 'done') {"));

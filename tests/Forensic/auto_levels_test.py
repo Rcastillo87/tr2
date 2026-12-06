@@ -160,25 +160,17 @@ clash = {f.name: [k for k in OURS if re.search(rf'\b{k}\b', f.read_text(encoding
 clash = {f: ks for f, ks in clash.items() if ks}
 check('K4: ninguna estrategia del repositorio usa los nombres de las claves del SL/TP automático', not clash, clash)
 
-# ── A3. Búsqueda (p93) ──
+# ── A3. Búsqueda (p93; p149: configuraciones de la búsqueda por etapas, cli/staged_search) ──
 from cli import param_search as ps  # noqa: E402
+from cli import staged_search as ss  # noqa: E402
 
-fx = ps.sample_configs(40, 11, 'gain')
-fx2 = ps.sample_configs(40, 11, 'gain', sltp='fixed')
-au = ps.sample_configs(40, 11, 'gain', sltp='auto')
-bo = ps.sample_configs(40, 11, 'gain', sltp='both')
-check('P1: «Fijos»: las mismas configuraciones de siempre, sin claves automáticas',
-      fx == fx2 and not any(k in c for c in fx for k in ps.AUTO_KEYS))
-check('P2: «Automáticos»: todas con SL automático (topes 0,8–5 %) y un TP de la lista',
-      all(c['sl_level_mode'] == 'atr' and c['sl_min_pct'] == 0.8 and c['sl_max_pct'] == 5.0 and c['tp_level_mode'] in ('r', 'atr', 'fixed') for c in au))
-check('P3: «Los dos»: alternan fija / automática y la primera es la de siempre',
-      bo[0] == fx[0] and all(('sl_level_mode' in c) == (k % 2 == 1) for k, c in enumerate(bo)))
-base = lambda c: {k: c[k] for k in ps.BASE_KEYS}   # noqa: E731
-check('P3b: «Los dos»: cada configuración parte de la misma base que en «Fijos» (las fijas no cambian de sorteo)',
-      [base(c) for c in bo] == [base(c) for c in fx])
+grid = [ss.clean(c) for c in ss.stage1()]
+au = [c for c in grid if c.get('sl_level_mode') == 'atr']
+fx = [c for c in grid if 'sl_level_mode' not in c]
+check('P1: la etapa 1 prueba SL/TP fijos y automáticos', bool(au) and bool(fx))
 rc = ps.row_cfg(au[0])
 check('P4: los resultados guardan el modo y sus multiplicadores (para crear el backtest desde la búsqueda)',
-      all(k in rc for k in ('sl_level_mode', 'tp_level_mode', 'sl_atr_mult', 'be_r_mult')) and ps.row_cfg(fx[0]).keys() == set(ps.BASE_KEYS))
+      all(k in rc for k in ('sl_level_mode', 'tp_level_mode', 'sl_atr_mult')) and ps.row_cfg(fx[0]).keys() == set(ps.BASE_KEYS))
 from api.v1.backtest import BacktestRequest as _BR  # noqa: E402
 okreq = all(_BR(strategy='x', strategy_code='c', symbol='BTCUSDT', interval='60', **c) for c in au[:10])
 check('P5: toda configuración automática del buscador pasa la validación del motor', bool(okreq))

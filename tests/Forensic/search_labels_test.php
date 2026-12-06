@@ -51,9 +51,9 @@ $ctl = (string) file_get_contents("{$root}/app/Http/Controllers/ParamSearchContr
 $check('S1: summarize() ordena los meses y da la racha de la suma de las monedas', str_contains($svc, "ksort(\$monthly);")
     && strpos($svc, 'ksort($monthly);') < strpos($svc, "'loss_streak'      => SearchLabels::lossStreak(\$monthly),"));
 $check('S2: resultados: etiquetas y alerta de la MISMA summary que la fila muestra (p145: en ParamSearchService::displayRows)',
-    str_contains($svc, '$summary = $sym === $symS ? $sumS : $this->summarize($row, $sym);')
+    str_contains($svc, '$summary = $this->summarize($row, self::rowSymbols($row));')
     && str_contains($svc, "'labels'     => SearchLabels::for(\$summary, \$row),") && str_contains($svc, "'loss_alert' => SearchLabels::lossAlert(\$summary),")
-    && str_contains($svc, '+ $summary,'));
+    && str_contains($svc, "'summary'    => \$summary,"));
 $check('S3: p145 (D-86): la tabla de búsquedas con «Destacadas» se reemplazó por «Resultados de búsqueda»',
     ! str_contains($ctl, 'labelCounts') && ! is_file("{$root}/resources/views/param-search/show.blade.php"));
 

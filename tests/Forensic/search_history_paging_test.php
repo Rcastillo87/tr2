@@ -26,8 +26,7 @@ $check('N1: lanzar una búsqueda no borra ninguna (start sin prune ni delete)', 
     && ! str_contains($start, '->delete()'));
 $check('N2: ya no existe el borrado automático ni el límite de 10', ! str_contains($svc, 'function prune(') && ! str_contains($svc, 'KEEP_PER_STRATEGY')
     && ! str_contains($ctl, 'KEEP_PER_STRATEGY'));
-$check('N3: en el servicio, la única baja es «Eliminar» (una búsqueda, no activa)', substr_count($svc, '->delete()') === 1
-    && str_contains($svc, "throw new DomainException('La búsqueda está en cola o en curso: cancélala antes de eliminarla.');"));
+$check('N3: p149: el servicio de búsqueda no borra búsquedas (lo hace SearchResultsCleaner, con registro)', substr_count($svc, '->delete()') === 0);
 $all = [];
 foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator("{$root}/app")) as $f) {
     if (str_ends_with((string) $f, '.php') && preg_match('/ParamSearchRun::[^;]*->delete\(\)/s', (string) file_get_contents((string) $f))) {
@@ -35,7 +34,8 @@ foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator("{$root}/a
     }
 }
 sort($all);
-$check('N4: fuera del servicio solo se borran al borrar la estrategia (StrategyConfigSync)', $all === ['app/Services/StrategyConfigSync.php'], $all);
+$check('N4: solo se borran al borrar la estrategia (StrategyConfigSync) y en la limpieza con respaldo y registro (p149, SearchResultsCleaner)',
+    $all === ['app/Services/SearchResultsCleaner.php', 'app/Services/StrategyConfigSync.php'], $all);
 
 // p145 (D-86): «Búsquedas de esta estrategia» se reemplazó por «Resultados de búsqueda»: todas las búsquedas cuentan
 // (la más reciente de cada estrategia, moneda y temporalidad), de 50 en 50, con los filtros en la dirección.

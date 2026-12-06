@@ -101,7 +101,37 @@ del dueño, D-69 a D-72 (p120, p123–p125). Resumen: «Cierre del ciclo 6» aba
 | p145 | `399c613` | «Resultados de búsqueda»: todas las búsquedas juntas con filtros por estrategia, moneda y temporalidad; reemplaza la página de cada búsqueda | D-86 |
 | p146 | `b6865dc` | Borrar resultados seleccionados (o todos los del filtro), aviso al ejecutar con resultados anteriores y auditoría de borrados | D-86 |
 | p147 | `7088e97` | ↻ Rebuscar (desde 1 mes): relanza la búsqueda completa y al terminar la reemplaza (se mantiene / ya no cumple / nueva, con registro) | D-86 |
-| p148 | (este) | «Resultados de búsqueda» de ~60 s a menos de 1 s (el JSON se leía varias veces por fila); aviso al ejecutar con prefiltro; panel de avance de las búsquedas en curso | D-86 |
+| p148 | `106c92b` | «Resultados de búsqueda» de ~60 s a menos de 1 s (el JSON se leía varias veces por fila); aviso al ejecutar con prefiltro; panel de avance de las búsquedas en curso | D-86 |
+| p149 | (este) | Limpieza de búsquedas: código, columnas y datos en desuso fuera (tapadas, de estrategias pausadas, fallidas viejas; con respaldo y registro); el aviso al ejecutar ya no falla en silencio; indicador de carga | D-86 |
+
+### Limpieza de búsquedas (p149) — 05-dic · D-86
+- **Pedido del dueño:** «no quiero código obsoleto ni tablas o campos; si cambiamos a este esquema y lo viejo no sirve,
+  no pasa nada». Revisado contra el servidor: 105 búsquedas, todas v5, ninguna con validación en otras monedas.
+  Primera instalación abortada por la guarda: también exigía enfoque «unificada» y 100 se buscaron con enfoque
+  (gain / wr / cons). El enfoque no es incompatible (solo decidió cómo se buscó): la guarda ya no lo mira.
+- **Datos:** `php artisan search:limpiar [--pausadas]` (`SearchResultsCleaner::purge`): borra las búsquedas tapadas (una
+  más nueva de la misma estrategia volvió a probar TODAS sus monedas y temporalidades: ninguna fila se veía), las
+  fallidas o canceladas de más de un día y, con `--pausadas`, las de estrategias pausadas. Antes de borrar, respaldo
+  JSON completo en `storage/app/search_backups`; cada fila queda en `param_search_deletions` (motivos nuevos «tapada»
+  y «pausada»). El instalador lo corre una vez con `--pausadas`; después, cada búsqueda que termina bien limpia lo
+  tapado de su estrategia (`RunParamSearchJob::purgeShadowed`). Backtests, Paper y Real no se tocan.
+- **Columnas fuera** (`param_search_runs`): `pid` (nadie la leía), `validation_symbols`, `focus`, `samples`, `seed`.
+  Migración `2026_12_06_01` ANTES del código (guarda: aborta si queda una búsqueda que no sea v5 o con validación en
+  otras monedas; motivos nuevos) y
+  `2026_12_06_02` DESPUÉS del código (quita las columnas).
+- **Código fuera:** enfoques (`FOCUSES`, `FOCUS_SORT`, «foco» en el origen del backtest), compatibilidad con
+  resultados v1–v4 (`robusta`/`validada`, ramas por versión), endpoints de la página vieja (resultados de una
+  búsqueda, eliminar búsqueda entera), `estimateMinutes`, `ParamSearchService::delete`, `countsBySymbol`, el modo
+  «survivors/all» de las monedas, estilos sin uso (enfoque, pestañas, historial, KPIs), en el motor los modos de
+  consola (`--validar`, búsqueda por consola, espacios por enfoque, `sample_configs`, `evaluate` de dos tramos,
+  `aggregate`, `other_symbols`), `ops/backtest_from_search.php`, y en las filas guardadas `discarded`, `oos_ok`, `m1`.
+  `param_search_v3_test` (probaba los espacios por enfoque) se reemplaza por `search_engine_v5_test`.
+- **Arreglos:** el aviso «Ya hay resultados» ya no sigue en silencio si la consulta falla (pregunta «Ejecutar sin
+  borrar / Cancelar»; así se lanzó la #362 sin preguntar cuando la consulta tardaba > 60 s); indicador de carga en
+  «Resultados de búsqueda»; al terminar sin rentables, el aviso dice por qué (las que más se acercaron);
+  «Crear en historial» manda de a 5 por pedido (con más de 5 filas de una búsqueda daba error).
+- **Pruebas:** `search_cleanup_test.php`, `search_engine_v5_test.py`, `search_cleanup_migration_test.py`; fallan con el
+  código anterior; mutaciones 14/14; se ajustan las pruebas estáticas que fijaban el código quitado; regresión completa.
 
 ### Rapidez y panel de avance (p148) — 05-dic · D-86
 - **Medido en el servidor (dueño):** la pantalla tardaba 58,7 s (1.439 filas) y el aviso «Ya hay resultados» con «Buscar

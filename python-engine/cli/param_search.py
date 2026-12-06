@@ -9,33 +9,23 @@ calendario completos hasta el último mes cerrado). Módulo Estrategias (--run-i
   · VALIDACIÓN (siguiente 20 %): nunca elige; una configuración se acepta solo si también gana aquí.
   · PRUEBA FINAL (último 20 %): ni elige ni acepta; solo se informa (el número honesto: con cientos de combinaciones
     alguna pasa la validación por suerte, y la prueba final no participó en nada).
-Modos de consola: dos tramos de siempre (EN MUESTRA 2/3 · FUERA DE MUESTRA 1/3).
-"ROBUSTA" = gana en muestra en la mayoría de los símbolos Y también fuera de muestra.
-"VALIDADA" = robusta que además gana en monedas que la búsqueda nunca vio.
-
-Modos (desde python-engine/):
-  venv/bin/python cli/param_search.py                       # consola: 5 estrategias · 15m/H1/H4 · BTC ETH SOL LINK
-  venv/bin/python cli/param_search.py --strategies "VWAP Reversión" --intervals 60,120 --samples 40
-  venv/bin/python cli/param_search.py --validar /tmp/x_robustas.json --symbols otros
-  venv/bin/python cli/param_search.py --run-id N            # búsqueda del módulo Estrategias (tabla param_search_runs)
-El modo --run-id corre en 1 proceso con prioridad mínima, escribe progreso/latido en la fila y respeta la cancelación.
-Resultados v3 (--run-id): una configuración GANA en una moneda si tiene ≥ MIN_TRADES operaciones y gana en muestra Y fuera
-de muestra (enfoque win rate: además PF ≥ 1,2). Modo por moneda: cada moneda con su propio ranking. Modo por temporalidad:
-se acepta si gana en ≥ 3/4 de las monedas, con métricas de TODAS (ninguna se descarta después de ver el resultado).
+Lo lanza RunParamSearchJob (Laravel) con --run-id: 1 proceso con prioridad mínima, escribe progreso/latido en la fila
+y respeta la cancelación. Por etapas (cli/staged_search.py). Una configuración GANA en una moneda si tiene ≥ MIN_TRADES
+operaciones y gana al elegir Y en la validación. Por moneda: cada moneda con su propio ranking. Por temporalidad: se
+acepta si gana en ≥ 3/4 de las monedas, con métricas de TODAS (ninguna se descarta después de ver el resultado).
+  venv/bin/python cli/param_search.py --run-id N
+p149: sin modos de consola, enfoques ni compatibilidad con resultados anteriores a v5.
 """
 import argparse
 import asyncio
-import csv
 import hashlib
 import json
 import math
 import os
-import random
 import resource
 import sys
 import time
 import traceback
-import zlib
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -60,34 +50,12 @@ COSTS = dict(commission_pct=0.055, slippage_pct=0.05)  # costos honestos, los mi
 # volatilidad NO se envía (no está en el formulario): manda el JSON de la estrategia, igual que en la pantalla.
 UI_FIXED: dict = {}
 ALLOWED_INTERVALS = ('15', '60', '120', '240', 'D')
-MAX_VALIDATE = 5          # robustas que se validan en otras monedas (las de mayor retorno)
 MIN_TRADES = 30           # operaciones mínimas (24 meses) para que una moneda cuente como sobreviviente
 NEAR_MAX = 5              # si nada sobrevive: cuántas "más cercanas" se muestran
 HEARTBEAT_EVERY = 3.0     # segundos entre escrituras de progreso / lectura de cancelación
 
-# Espacio de búsqueda (todos son campos de la UI de Backtesting). Modos de consola: SLTP/TRAILING de siempre.
-SLTP = [(1.0, 2.0), (1.5, 3.0), (2.0, 4.0), (1.5, 4.5), (2.5, 5.0), (3.0, 6.0)]
-TRAILING = [None, ('atr', 2.0), ('atr', 3.0), ('fixed', 1.5)]
-# Módulo Estrategias (v3): el enfoque elegido decide dónde se busca (y cómo se ordena: lo hace Laravel).
-#   gain: objetivos amplios y trailing (dejar correr) · wr: objetivos cercanos y break-even temprano (cerrar seguido)
-#   cons: objetivos medios con filtros de régimen/macro/volumen más frecuentes (evitar meses malos)
-FOCUSES = ('gain', 'wr', 'cons')          # espacios de los modos de consola (SPACES) y búsquedas de antes
-RUN_FOCUSES = ('all',) + FOCUSES          # p140: 'all' = unificada (las búsquedas nuevas)
-SPACES = {
-    'gain': dict(sltp=[(1.5, 3.0), (2.0, 4.0), (1.5, 4.5), (2.5, 5.0), (3.0, 6.0), (2.0, 6.0)],
-                 trailing=[None, ('atr', 2.0), ('atr', 3.0), ('fixed', 1.5), ('fixed', 2.5)],
-                 be=(99.0, 0.5), duration=(0, 48, 96), filters=0.4),
-    'wr':   dict(sltp=[(1.5, 1.0), (2.0, 1.5), (2.0, 2.0), (2.5, 1.5), (3.0, 2.0), (1.5, 2.0)],
-                 trailing=[None, None, ('fixed', 1.0)],
-                 be=(0.4, 0.6, 99.0), duration=(0, 24, 48), filters=0.5),
-    'cons': dict(sltp=[(1.0, 2.0), (1.5, 3.0), (2.0, 4.0), (1.5, 2.5), (2.0, 3.0)],
-                 trailing=[None, ('atr', 2.0), ('fixed', 1.5)],
-                 be=(0.5, 99.0), duration=(24, 48), filters=0.65),
-}
-VOLUME_MULTS = (0.8, 1.0, 1.2, 1.5)   # filtro de volumen: el mejor nivel cambia por moneda (auditoría de filtros)
 ALL_REGIMES = frozenset({'TRENDING', 'RANGING', 'VOLATILE'})
 CHOOSE_SHARE, ACCEPT_SHARE = 0.6, 0.2   # tres tramos (D-38 1A): 60 % elegir · 20 % validar · 20 % prueba final
-WR_MIN_PF = 1.2           # enfoque win rate: además profit factor ≥ 1,2 (ganar seguido sin perder plata)
 MIN_TOTAL_RETURN_PCT = 5.0   # D-58 = ParamSearchService::MIN_TOTAL_RETURN_PCT: sin +5 % en 24 meses no se guarda (p136)
 INTERVAL_MODE_SHARE = 0.75  # modo por temporalidad: debe ganar en ≥ 3/4 de las monedas
 BASE_KEYS = ('sl_pct', 'tp_pct', 'be_pct', 'trailing_mode', 'trailing_atr_mult', 'trailing_distance_pct',
@@ -95,19 +63,9 @@ BASE_KEYS = ('sl_pct', 'tp_pct', 'be_pct', 'trailing_mode', 'trailing_atr_mult',
              'volume_filter_period', 'volume_filter_mult', 'max_duration', 'max_duration_profit', 'close_on_opposite',
              'regime_adx_trending', 'regime_adx_ranging', 'regime_ambiguous_as', 'btc_trend_filter')
 
-# D-45 (p93): SL/TP automáticos en la búsqueda. 'fixed' = como siempre (mismo sorteo); 'auto' = todas automáticas;
-# 'both' = una de cada dos automática (las fijas salen del mismo sorteo de siempre). Topes del SL: los de auto_levels.
+# D-45 (p93): SL/TP de la búsqueda: 'both' = fijos y automáticos (lo único que se lanza desde p132)
 SLTP_CHOICES = ('fixed', 'auto', 'both')
 AUTO_KEYS = ('sl_level_mode', 'tp_level_mode', 'sl_atr_mult', 'sl_min_pct', 'sl_max_pct', 'be_r_mult', 'tp_r_mult', 'tp_atr_mult')
-NO_BE_R = 20.0            # break-even a 20 veces el SL = nunca (equivale al «sin BE» de 99 % del modo fijo)
-AUTO_SPACES = {
-    'gain': dict(sl_k=(1.5, 2.0, 2.5, 3.0), tp=(('r', 2.0), ('r', 3.0), ('atr', 4.0), ('atr', 6.0), ('fixed', None)),
-                 be_r=(NO_BE_R, 1.0)),
-    'wr':   dict(sl_k=(1.5, 2.0, 2.5, 3.0), tp=(('r', 1.0), ('r', 1.5), ('atr', 2.0), ('atr', 3.0)),
-                 be_r=(0.5, 1.0, NO_BE_R)),
-    'cons': dict(sl_k=(1.5, 2.0, 2.5), tp=(('r', 1.5), ('r', 2.0), ('atr', 3.0), ('fixed', None)),
-                 be_r=(1.0, NO_BE_R)),
-}
 
 DATA: dict = {}           # (símbolo, intervalo) -> BacktestData | None
 SIGNAL_CACHE: dict = {}
@@ -126,7 +84,7 @@ def regime_useful(code: str) -> bool:
     try:
         return frozenset(_compile_strategy_class(code).allowed_regimes) != ALL_REGIMES
     except Exception:
-        return True   # si no compila aquí, fallará igual en evaluate(); no se decide nada
+        return True   # si no compila aquí, fallará igual al evaluar; no se decide nada
 
 
 def strategy_regimes(code: str) -> list:
@@ -137,67 +95,6 @@ def strategy_regimes(code: str) -> list:
     except Exception:
         return []
     return [r for r in ('TRENDING', 'RANGING', 'VOLATILE') if r in allowed]
-
-
-def with_auto_levels(cfg: dict, rng: random.Random, focus: str | None) -> dict:
-    """D-45: la misma configuración con SL automático y un TP de AUTO_SPACES (sl_pct / tp_pct / be_pct quedan de
-    respaldo, como en el formulario)."""
-    sp = AUTO_SPACES.get(focus or 'gain', AUTO_SPACES['gain'])
-    tp_level_mode, mult = rng.choice(sp['tp'])
-    out = dict(cfg, sl_level_mode='atr', sl_atr_mult=rng.choice(sp['sl_k']), sl_min_pct=0.8, sl_max_pct=5.0,
-               be_r_mult=rng.choice(sp['be_r']), tp_level_mode=tp_level_mode)
-    if tp_level_mode == 'r':
-        out['tp_r_mult'] = mult
-    elif tp_level_mode == 'atr':
-        out['tp_atr_mult'] = mult
-    return out
-
-
-def sample_configs(n: int, seed: int, focus: str | None = None, regime: bool = True, sltp: str = 'fixed') -> list[dict]:
-    """
-    n configuraciones distintas. focus=None: espacio de los modos de consola; 'gain'|'wr'|'cons': SPACES.
-    regime=False: la estrategia no limita regímenes -> filtro de régimen siempre apagado (no tendría efecto).
-    En los enfoques se prueba además el nivel del filtro de volumen (VOLUME_MULTS).
-    """
-    rng = random.Random(seed)
-    auto_rng = random.Random(seed * 7919 + 1)   # sorteo aparte: las fijas salen idénticas a las de siempre
-    sp = SPACES.get(focus) if focus else None
-    seen, out = set(), []
-    while len(out) < n and len(seen) < 5000:
-        sl, tp = rng.choice(sp['sltp'] if sp else SLTP)
-        tr = rng.choice(sp['trailing'] if sp else TRAILING)
-        if sp:   # break-even: 99 = sin BE; si no, fracción del TP
-            be = rng.choice(sp['be'])
-            be_pct = 99.0 if be >= 99 else round(tp * be, 2)
-        else:
-            be_pct = rng.choice([99.0, round(tp * 0.5, 2)])
-        f = sp['filters'] if sp else None
-        buffer = rng.choice([0.5, 1.0]) if tr else 0.0      # mismo orden de sorteo que antes (consola reproducible)
-        regime_on = (rng.random() < (f if sp else 0.5)) and regime
-        macro_on = rng.random() < (f if sp else 0.5)
-        volume_on = rng.random() < (f * 0.8 if sp else 0.4)
-        # nivel de volumen solo si el filtro está encendido (apagado, el nivel no cambia nada: evita duplicados)
-        volume_mult = rng.choice(VOLUME_MULTS) if sp and volume_on else 1.2
-        cfg = dict(sl_pct=sl, tp_pct=tp,
-                   be_pct=be_pct,
-                   trailing_mode=tr[0] if tr else None,
-                   trailing_atr_mult=tr[1] if tr and tr[0] == 'atr' else 2.0,
-                   trailing_distance_pct=tr[1] if tr and tr[0] == 'fixed' else 1.0,
-                   trailing_activation_buffer_pct=buffer,
-                   regime_filter=regime_on, macro_trend_filter=macro_on,
-                   volume_filter=volume_on, volume_filter_period=20, volume_filter_mult=volume_mult,
-                   max_duration=rng.choice(sp['duration'] if sp else [0, 24, 48]), max_duration_profit=False,
-                   close_on_opposite=rng.random() < 0.3,
-                   regime_adx_trending=25.0, regime_adx_ranging=20.0, regime_ambiguous_as='RANGING',
-                   # tendencia de BTC (altcoins): solo en los enfoques y al final del sorteo (consola reproducible)
-                   btc_trend_filter=bool(sp) and rng.random() < f * 0.5)
-        if sltp == 'auto' or (sltp == 'both' and len(out) % 2 == 1):
-            cfg = with_auto_levels(cfg, auto_rng, focus)
-        key = json.dumps(cfg, sort_keys=True)
-        if key not in seen:
-            seen.add(key)
-            out.append(cfg)
-    return out
 
 
 def ui_period(months: int, today: date | None = None) -> tuple[datetime, datetime]:
@@ -310,16 +207,6 @@ async def strategies_from_db(names=None, strategy_id=None):
     return out
 
 
-async def other_symbols(exclude: set) -> list[str]:
-    import asyncpg
-    c = await asyncpg.connect(dsn())
-    try:
-        rows = await c.fetch("SELECT DISTINCT symbol FROM collector_configs WHERE broker = 'bybit' AND active ORDER BY symbol")
-    finally:
-        await c.close()
-    return [r['symbol'] for r in rows if r['symbol'] not in exclude]
-
-
 # ─────────────────────────────── evaluación ───────────────────────────────
 
 def naive_utc(x) -> pd.Timestamp:
@@ -370,15 +257,6 @@ def segment_stats(trades, lo, hi, last=False):
                 wins=sum(1 for p in pnl if p > 0))
 
 
-def evaluate(name, code, scfg, sym, iv, configs, start, split, end, tick=None):
-    """
-    Dos tramos (modos de consola): por configuración, (i, en muestra, fuera de muestra, métricas del periodo completo
-    tal como las calcula /backtest/run, las de las estrellas).
-    """
-    out = evaluate_segments(name, code, scfg, sym, iv, configs, start, [split], end, tick=tick)
-    return None if out is None else [(i, segs[0], segs[1], full) for i, segs, full in out]
-
-
 def segment_cuts(start, end) -> list:
     """Cortes de los tres tramos del módulo Estrategias: 60 % elegir · 20 % validar · 20 % prueba final (D-38 1A)."""
     lo, hi = naive_utc(start), naive_utc(end)
@@ -422,29 +300,12 @@ def evaluate_segments(name, code, scfg, sym, iv, configs, start, cuts, end, tick
                     # p141 (D-2): caída con la operación abierta (flotante); la de cierres sola la subestima
                     ddf=finite(m.get('max_drawdown_floating_pct', m['max_drawdown_pct']), 2),
                     gp=finite(m.get('gross_profit', 0.0)), gl=finite(m.get('gross_loss', 0.0)),
-                    m=[finite(by_month.get(k, 0.0)) for k in month_keys(start, end)], m1=data.minute_df is not None)
+                    m=[finite(by_month.get(k, 0.0)) for k in month_keys(start, end)])
         segs = [segment_stats(trades, a, b, last=(k == len(edges) - 2)) for k, (a, b) in enumerate(zip(edges, edges[1:]))]
         out.append((i, segs, full))
         if tick:
             tick(f"{sym} · {iv}")
     return out
-
-
-def aggregate(by_sym: dict, symbols: list) -> dict | None:
-    """Tramos en/fuera de muestra sumados sobre los símbolos de búsqueda + criterios candidata/robusta."""
-    if len(by_sym) < len(symbols):
-        return None
-    need = math.ceil(len(symbols) * 0.75)
-    agg = {}
-    for part, k in (('is', 0), ('oos', 1)):
-        st = [v[k] for v in by_sym.values()]
-        agg[part] = dict(n=sum(x['n'] for x in st), pf=pf(sum(x['gp'] for x in st), sum(x['gl'] for x in st)),
-                         ret=round(sum(x['pnl'] for x in st) / (INITIAL * len(st)) * 100, 2),
-                         pos=int(sum(x['pnl'] > 0 for x in st)), dd=round(max(x['dd'] for x in st), 1))
-    cand = (agg['is']['pf'] >= 1.15 and agg['is']['pos'] >= need and agg['is']['n'] >= 15 * len(symbols)
-            and agg['is']['dd'] <= 25)
-    robust = cand and agg['oos']['pf'] >= 1.1 and agg['oos']['pos'] >= need and agg['oos']['n'] >= 6 * len(symbols)
-    return dict(**agg, candidata=bool(cand), robusta=bool(robust))
 
 
 def totals(symbols_full: dict) -> tuple[float, float]:
@@ -504,11 +365,10 @@ def seg_sum(parts: list) -> dict:
                 pos=int(sum(x['pnl'] > 0 for x in parts)), cross=sum(x.get('cross', 0) for x in parts))
 
 
-def accept(is_: dict, oos: dict, full: dict, focus: str) -> str | None:
+def accept(is_: dict, oos: dict, full: dict) -> str | None:
     """
     None si la configuración GANA en esa moneda; si no, el motivo. Gana = mínimo de operaciones, ganancia en el tramo
-    donde se elige Y en el de validación (que nunca elige); enfoque win rate: además PF ≥ 1,2. La prueba final (v4) no
-    participa: solo se informa.
+    donde se elige Y en el de validación (que nunca elige). La prueba final no participa: solo se informa.
     """
     if full['n'] < MIN_TRADES:
         return f"solo {full['n']} operaciones (< {MIN_TRADES})"
@@ -516,8 +376,6 @@ def accept(is_: dict, oos: dict, full: dict, focus: str) -> str | None:
         return f"pierde en los primeros meses ({seg_view(is_)['ret']:+.1f}%)"
     if oos['pnl'] <= 0:
         return f"gana al principio ({seg_view(is_)['ret']:+.1f}%) pero pierde en la validación ({seg_view(oos)['ret']:+.1f}%)"
-    if focus == 'wr' and (full['pf'] or 0) < WR_MIN_PF:
-        return f"profit factor {full['pf']} (< {WR_MIN_PF})"
     return None
 
 
@@ -537,8 +395,8 @@ def closeness(is_: dict, oos: dict) -> float:
 
 
 def parts(v: tuple) -> tuple:
-    """(elegir, validar, completo, prueba final | None): v3 guardaba 3 elementos, v4 agrega la prueba final."""
-    return (v[0], v[1], v[2], v[3] if len(v) > 3 else None)
+    """(elegir, validar, completo, prueba final)."""
+    return tuple(v)
 
 
 def row_cfg(config: dict) -> dict:
@@ -553,20 +411,19 @@ def row_cfg(config: dict) -> dict:
     return out
 
 
-def symbol_mode_rows(per_cfg: dict, configs: dict, focus: str, symbols: list) -> tuple[list, dict]:
+def symbol_mode_rows(per_cfg: dict, configs: dict, symbols: list) -> tuple[list, dict]:
     """Modo por moneda: cada moneda por separado. Una fila por (configuración, moneda) que gana; casi-ganadoras por moneda."""
     rows, near = [], {s: [] for s in symbols}
     for (iv, i), by_sym in per_cfg.items():
         cfg = row_cfg(configs[iv][i])
         for sym, v in by_sym.items():
             is_, oos, full, test = parts(v)
-            why = accept(is_, oos, full, focus)
+            why = accept(is_, oos, full)
             base = dict(interval=iv, cfg=cfg, symbol=sym, symbols={sym: dict(role='win' if why is None else 'lose', why=why, **full)},
                         **{'is': seg_view(is_), 'oos': seg_view(oos)})
-            if test is not None:   # prueba final: solo informa (no cambia why)
-                base['test'] = seg_view(test)
+            base['test'] = seg_view(test)   # prueba final: solo informa (no cambia why)
             if why is None:
-                r = dict(id=f"{sym}-{iv}-{i}", survivors=[sym], discarded=[], oos_ok=True, **base)
+                r = dict(id=f"{sym}-{iv}-{i}", survivors=[sym], **base)
                 r['ret_total'], r['consist'] = totals({sym: full})
                 rows.append(r)
             else:
@@ -575,7 +432,7 @@ def symbol_mode_rows(per_cfg: dict, configs: dict, focus: str, symbols: list) ->
     return rows, near
 
 
-def interval_mode_rows(per_cfg: dict, configs: dict, focus: str, symbols: list) -> tuple[list, list, int]:
+def interval_mode_rows(per_cfg: dict, configs: dict, symbols: list) -> tuple[list, list, int]:
     """
     Modo por temporalidad: la configuración se acepta si gana (accept) en ≥ 3/4 de las monedas. Ninguna moneda se descarta
     después de ver el resultado: las métricas (tramos y totales) son de TODAS las monedas probadas.
@@ -587,17 +444,15 @@ def interval_mode_rows(per_cfg: dict, configs: dict, focus: str, symbols: list) 
             continue
         cfg = row_cfg(configs[iv][i])
         pv = {s: parts(v) for s, v in by_sym.items()}
-        why = {s: accept(is_, oos, full, focus) for s, (is_, oos, full, _) in pv.items()}
+        why = {s: accept(is_, oos, full) for s, (is_, oos, full, _) in pv.items()}
         wins = sorted(s for s, w in why.items() if w is None)
         r = dict(id=f"{iv}-{i}", interval=iv, cfg=cfg,
                  symbols={s: dict(role='win' if why[s] is None else 'lose', why=why[s], **full) for s, (_, _, full, _) in pv.items()},
-                 survivors=wins, discarded=sorted(s for s in by_sym if s not in wins),
-                 **{'is': seg_sum([v[0] for v in pv.values()]), 'oos': seg_sum([v[1] for v in pv.values()])})
-        if all(v[3] is not None for v in pv.values()):   # prueba final (v4): de TODAS las monedas, solo informa
-            r['test'] = seg_sum([v[3] for v in pv.values()])
+                 survivors=wins, **{'is': seg_sum([v[0] for v in pv.values()]), 'oos': seg_sum([v[1] for v in pv.values()]),
+                                    'test': seg_sum([v[3] for v in pv.values()])})   # prueba final: de TODAS, solo informa
         r['ret_total'], r['consist'] = totals({s: v[2] for s, v in pv.items()})
         if len(wins) >= need:
-            rows.append(dict(r, oos_ok=True))
+            rows.append(r)
         else:
             near.append(dict(r, why=f"gana en {len(wins)} de {len(symbols)} monedas (necesita {need})",
                              score=(len(wins), min(r['is']['ret'], r['oos']['ret']))))
@@ -612,13 +467,13 @@ def sltp_id(cfg: dict) -> tuple:
     return (cfg.get('sl_level_mode'), cfg['sl_pct'], cfg['tp_pct'], cfg.get('sl_atr_mult'), cfg.get('tp_r_mult'))
 
 
-def staged_plan(units: list, evaluate_stage, stats_fn, focus: str, regime: bool, regimes: list | None = None) -> dict:
+def staged_plan(units: list, evaluate_stage, stats_fn, regime: bool, regimes: list | None = None) -> dict:
     """
     Búsqueda por etapas (p132; ampliada y unificada en p140, cli/staged_search.py) sobre varias unidades a la vez.
     unidad = (intervalo, monedas): por moneda, una por moneda; por temporalidad, una con todas las monedas (se ordena
     con la suma de todas). evaluate_stage(etapa, {unidad: configs}) corre los backtests; stats_fn(unidad, configs) ->
-    {clave: «elegir»}. p140: en cada etapa pasan las mejores por ganancia, win rate y consistencia (best_union); el
-    enfoque (focus) ya no decide (se conserva el parámetro por las búsquedas en cola de antes). regimes: los regímenes
+    {clave: «elegir»}. p140: en cada etapa pasan las mejores por ganancia, win rate y consistencia (best_union).
+    regimes: los regímenes
     que permite la estrategia (para «quitando uno» en 3c). Devuelve las zonas de la etapa 1 por (unidad, SL/TP).
     """
     from cli import staged_search as ss
@@ -670,15 +525,14 @@ def run_mode(run_id: int, max_minutes: float) -> int:
               run_id, status, json.dumps(results, ensure_ascii=False) if results is not None else None, error,
               rep.done, rep.total, rep.phase, rep.note)
 
-    row = rep.q("""UPDATE param_search_runs SET status = 'running', pid = $2, started_at = now(), heartbeat_at = now(),
-                   updated_at = now() WHERE id = $1 AND status = 'queued' RETURNING *""", run_id, os.getpid())
+    row = rep.q("""UPDATE param_search_runs SET status = 'running', started_at = now(), heartbeat_at = now(),
+                   updated_at = now() WHERE id = $1 AND status = 'queued' RETURNING *""", run_id)
     if row is None:
         print(f"La búsqueda #{run_id} no existe o ya no está en cola.", file=sys.stderr)
         return 2
     try:
         intervals = [str(x) for x in json.loads(row['intervals'])]
         search = [str(x) for x in json.loads(row['search_symbols'])]
-        focus = row['focus'] if row['focus'] in RUN_FOCUSES else 'all'
         sltp = row.get('sltp') if row.get('sltp') in SLTP_CHOICES else 'fixed'   # D-45 (columna de p93)
         mode = row['mode'] if row['mode'] in ('interval', 'symbol') else 'interval'
         bad = [iv for iv in intervals if iv not in ALLOWED_INTERVALS]
@@ -691,7 +545,6 @@ def run_mode(run_id: int, max_minutes: float) -> int:
         start, end = ui_period(int(row['months']))
         split, test_start = segment_cuts(start, end)   # D-38 1A: elegir | validar | prueba final
         start_n, end_n = naive_utc(start), naive_utc(end)
-        samples = int(row['samples'])
         # p130: también los parámetros de la estrategia con los que corre (los backtests creados desde aquí los usan)
         rep.q("""UPDATE param_search_runs SET strategy_code_md5 = $2, period_start = $3, split_date = $4,
                  period_end = $5, strategy_config = $6::jsonb WHERE id = $1 RETURNING id""",
@@ -753,7 +606,7 @@ def run_mode(run_id: int, max_minutes: float) -> int:
                 units = [(iv, (sym,)) for iv in intervals if DATA.get((sym, iv)) is not None]
                 zone_by.update(staged_plan(
                     units, lambda st, cands: [eval_unit(st, u[0], sym, cs) for u, cs in cands.items()],
-                    stats_fn, focus, use_regime, regimes))
+                    stats_fn, use_regime, regimes))
                 drop_data([sym])
         else:
             # Por temporalidad: cada etapa ordena con la suma de TODAS las monedas -> una pasada por moneda y etapa
@@ -768,7 +621,7 @@ def run_mode(run_id: int, max_minutes: float) -> int:
                             eval_unit(st, u[0], sym, cs)
                     drop_data([sym])
 
-            zone_by = staged_plan(units, eval_stage, stats_fn, focus, use_regime, regimes)
+            zone_by = staged_plan(units, eval_stage, stats_fn, use_regime, regimes)
 
         configs: dict = {}
         per_cfg: dict = {}
@@ -780,12 +633,12 @@ def run_mode(run_id: int, max_minutes: float) -> int:
             per_cfg[(iv, i)] = by_sym
         need = None
         if mode == 'symbol':
-            rows, near = symbol_mode_rows(per_cfg, configs, focus, search)
+            rows, near = symbol_mode_rows(per_cfg, configs, search)
         else:
-            rows, near, need = interval_mode_rows(per_cfg, configs, focus, search)
+            rows, near, need = interval_mode_rows(per_cfg, configs, search)
         passed_both = len(rows)
         rows, below_min = keep_min_return(rows)   # p136: lo que no llega a +5 % en 24 meses no se guarda
-        rows.sort(key=lambda r: (-r['ret_total'], -r['consist']))   # Laravel reordena según el enfoque
+        rows.sort(key=lambda r: (-r['ret_total'], -r['consist']))   # Laravel reordena (SearchResultSummary::compareRows)
         key_of = {(iv, i): k for (iv, k), i in index.items()}
         units_by_iv: dict = {}
         for u, _sid in zone_by:
@@ -801,21 +654,21 @@ def run_mode(run_id: int, max_minutes: float) -> int:
                 m['zona'] = dict(vecinos=z['neighbors'], ganan=z['winning'])
             r['meta'] = m
 
-        results = dict(version=5, staged=True, strategy=name, focus=focus, sltp=sltp, mode=mode, need=need, months=month_keys(start, end),
+        results = dict(version=5, staged=True, strategy=name, sltp=sltp, mode=mode, need=need, months=month_keys(start, end),
                        period=dict(start=f"{start_n:%Y-%m-%d}", split=f"{split:%Y-%m-%d}", test=f"{test_start:%Y-%m-%d}",
                                    end=f"{end_n:%Y-%m-%d}"),
                        shares=dict(choose=CHOOSE_SHARE, accept=ACCEPT_SHARE),
-                       intervals=intervals, search_symbols=search, min_trades=MIN_TRADES, wr_min_pf=WR_MIN_PF,
+                       intervals=intervals, search_symbols=search, min_trades=MIN_TRADES,
                        tested=len(per_cfg), candidates=passed_both, survivors=len(rows),
                        passed_both=passed_both, below_min_return=below_min, min_total_return_pct=MIN_TOTAL_RETURN_PCT,
-                       oos_ok=len(rows), test_ok=sum(1 for r in rows if (r.get('test') or {}).get('ret', 0) > 0),
+                       test_ok=sum(1 for r in rows if (r.get('test') or {}).get('ret', 0) > 0),
                        costs=dict(**COSTS, risk_pct=RISK_PCT, initial_balance=INITIAL),
                        elapsed_s=round(time.time() - t0, 1),
                        peak_mem_mb=round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024, 1),
                        rows=rows, near=near)
         rep.phase, rep.note, rep.done, rep.total = 'fin', 'Terminada', rep.total, rep.total   # 100 %
         finish('done', results)
-        print(f"Búsqueda #{run_id} ({mode}, enfoque {focus}): {len(per_cfg)} configuraciones · {passed_both} pasan la "
+        print(f"Búsqueda #{run_id} ({mode}): {len(per_cfg)} configuraciones · {passed_both} pasan la "
               f"validación · {len(rows)} con +{MIN_TOTAL_RETURN_PCT:g} % (guardadas) · {results['test_ok']} ganan también en la prueba final · {results['elapsed_s']} s · "
               f"{results['peak_mem_mb']} MB")
         return 0
@@ -838,129 +691,12 @@ def run_mode(run_id: int, max_minutes: float) -> int:
         loop.close()
 
 
-# ─────────────────────────────── modos de consola ───────────────────────────────
-
-def validate(a) -> int:
-    """Valida configuraciones ya elegidas (un *_robustas.json) en otras monedas, con el mismo periodo que la UI."""
-    t0 = time.time()
-    picks = json.loads(Path(a.validar).read_text(encoding='utf-8'))
-    used = set(picks[0].get('simbolos', []))
-    symbols = asyncio.run(other_symbols(used)) if a.symbols.strip() == 'otros' else \
-        [s.strip() for s in a.symbols.split(',') if s.strip()]
-    intervals = sorted({str(p['intervalo']) for p in picks})
-    strategies = {n: (code, cfg) for n, code, cfg in asyncio.run(strategies_from_db({p['estrategia'] for p in picks}))}
-    start, end = ui_period(a.months)
-    start_n, end_n = naive_utc(start), naive_utc(end)
-    split = start_n + (end_n - start_n) * 2 / 3
-    print(f"Validando {len(picks)} configuraciones en {len(symbols)} monedas: {', '.join(symbols)}")
-    print(f"Periodo {start_n:%Y-%m-%d} → {end_n:%Y-%m-%d} ({a.months} meses, igual que la pantalla) · cargando datos…", flush=True)
-    asyncio.run(load_data(symbols, intervals, start, end))
-    for k, p in enumerate(picks, 1):
-        cfg = {kk: p.get(kk, False) if kk == 'btc_trend_filter' else p[kk] for kk in BASE_KEYS}   # json viejos sin BTC
-        code, scfg = strategies[p['estrategia']]
-        print(f"\n═══ Configuración {k}: {p['estrategia']} · {p['intervalo']} · SL {cfg['sl_pct']} / TP {cfg['tp_pct']} / BE {cfg['be_pct']} "
-              f"· trailing {cfg['trailing_mode']} · régimen {cfg['regime_filter']} · macro {cfg['macro_trend_filter']} "
-              f"· volumen {cfg['volume_filter']} · dur {cfg['max_duration']} · opuesta {cfg['close_on_opposite']}")
-        print(f"  {'Moneda':12} {'Trades':>6} │ {'PF':>6} {'Ret':>8} {'DD':>6} │ {'PF in':>6} {'PF fuera':>8}  datos 1m")
-        agg_gp = agg_gl = 0.0
-        pos = valid = 0
-        for sym in symbols:
-            res = evaluate(p['estrategia'], code, scfg, sym, str(p['intervalo']), [cfg], start, split, end_n)
-            if not res:
-                print(f"  {sym:12} sin datos suficientes")
-                continue
-            _, is_, oos, f = res[0]
-            agg_gp, agg_gl, valid = agg_gp + (f['gp'] or 0), agg_gl + (f['gl'] or 0), valid + 1
-            pos += (f['ret'] or 0) > 0
-            print(f"  {sym:12} {f['n']:>6} │ {f['pf'] if f['pf'] is not None else '-':>6} {f['ret']:>7}% {f['dd']:>5}% │ "
-                  f"{pf(is_['gp'], is_['gl']):>6} {pf(oos['gp'], oos['gl']):>8}  {'sí' if f['m1'] else 'NO (vela grande, SL primero)'}")
-        print(f"  → PF conjunto {pf(agg_gp, agg_gl)} · ganan {pos}/{valid} monedas")
-    print(f"\nTiempo total: {(time.time() - t0) / 60:.1f} min")
-    return 0
-
-
-def console_search(a) -> int:
-    symbols = [s.strip() for s in a.symbols.split(',') if s.strip()]
-    intervals = [s.strip() for s in a.intervals.split(',') if s.strip()]
-    names = [s.strip() for s in a.strategies.split(',') if s.strip()]
-    t0 = time.time()
-    if a.synthetic:
-        strategies = [('sintética', Path(a.synthetic).read_text(encoding='utf-8'), {})]
-        start, end = synthetic_data(symbols, intervals, a.months)
-    else:
-        strategies = asyncio.run(strategies_from_db(names))
-        start, end = ui_period(a.months)
-        print(f"Cargando datos ({a.months} meses, igual que la pantalla)…", flush=True)
-        asyncio.run(load_data(symbols, intervals, start, end))
-    start_n, end_n = naive_utc(start), naive_utc(end)
-    split = start_n + (end_n - start_n) * 2 / 3
-    print(f"En muestra: {start_n:%Y-%m-%d} → {split:%Y-%m-%d} · Fuera de muestra: {split:%Y-%m-%d} → {end_n:%Y-%m-%d}")
-    configs = {(n, iv): sample_configs(a.samples, a.seed + zlib.crc32(f'{n}|{iv}'.encode()) % 1000)
-               for n, _, _ in strategies for iv in intervals}
-    groups = [(n, code, scfg, iv, sym) for n, code, scfg in strategies for iv in intervals for sym in symbols]
-    print(f"{len(strategies)} estrategias × {len(intervals)} intervalos × {len(symbols)} símbolos × {a.samples} configs "
-          f"= {len(groups) * a.samples} backtests · 1 proceso\n", flush=True)
-    per_cfg = {}
-    for k, (n, code, scfg, iv, sym) in enumerate(groups, 1):
-        out = evaluate(n, code, scfg, sym, iv, configs[(n, iv)], start, split, end_n)
-        for i, is_, oos, _ in (out or []):
-            per_cfg.setdefault((n, iv, i), {})[sym] = (is_, oos)
-        print(f"  [{k}/{len(groups)}] {n} · {sym} · {iv} · {(time.time() - t0) / 60:.1f} min", flush=True)
-
-    rows = []
-    for (n, iv, i), by_sym in per_cfg.items():
-        agg = aggregate(by_sym, symbols)
-        if agg:
-            rows.append(dict(estrategia=n, intervalo=iv, cfg=configs[(n, iv)][i], **agg))
-    stamp = datetime.now().strftime('%Y%m%d_%H%M')
-    out_csv = Path(f'/tmp/tr2_busqueda_{stamp}.csv')
-    with out_csv.open('w', newline='', encoding='utf-8') as fh:
-        w = csv.writer(fh)
-        w.writerow(['estrategia', 'intervalo', 'robusta', 'candidata', 'is_pf', 'is_ret', 'is_pos', 'is_n', 'is_dd',
-                    'oos_pf', 'oos_ret', 'oos_pos', 'oos_n', 'oos_dd', 'config'])
-        for r in sorted(rows, key=lambda r: (-r['robusta'], -r['is']['pf'])):
-            w.writerow([r['estrategia'], r['intervalo'], r['robusta'], r['candidata'],
-                        *(r['is'][k] for k in ('pf', 'ret', 'pos', 'n', 'dd')),
-                        *(r['oos'][k] for k in ('pf', 'ret', 'pos', 'n', 'dd')), json.dumps(r['cfg'], ensure_ascii=False)])
-    cands = sorted([r for r in rows if r['candidata']], key=lambda r: -r['is']['pf'])
-    robust = [r for r in cands if r['robusta']]
-    print(f"\nProbadas {len(rows)} configuraciones · {len(cands)} candidatas · {len(robust)} ROBUSTAS\n")
-    for r in cands[:20]:
-        print(f"{'✔ ' if r['robusta'] else '  '}{r['estrategia'][:24]:24} {r['intervalo']:>4} │ PF in {r['is']['pf']:>6} "
-              f"{r['is']['ret']:>6}% {r['is']['pos']}/{len(symbols)} │ PF fuera {r['oos']['pf']:>6} {r['oos']['ret']:>6}% "
-              f"{r['oos']['pos']}/{len(symbols)} · {r['oos']['n']} trades")
-    if robust:
-        out_json = Path(f'/tmp/tr2_busqueda_{stamp}_robustas.json')
-        out_json.write_text(json.dumps([dict(estrategia=r['estrategia'], intervalo=r['intervalo'], simbolos=symbols,
-                                             meses=a.months, **COSTS, riesgo_pct=RISK_PCT, **r['cfg'],
-                                             en_muestra=dict(pf=r['is']['pf'], ret=r['is']['ret']),
-                                             fuera_de_muestra=dict(pf=r['oos']['pf'], ret=r['oos']['ret']))
-                                        for r in robust[:5]], ensure_ascii=False, indent=1), encoding='utf-8')
-        print(f"\nTop robustas: {out_json}")
-    print(f"Todas: {out_csv}\nTiempo total: {(time.time() - t0) / 60:.1f} min")
-    return 0
-
-
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument('--run-id', type=int, help='búsqueda del módulo Estrategias (fila de param_search_runs)')
-    ap.add_argument('--max-minutes', type=float, default=180.0, help='tope técnico de duración del modo --run-id')
-    ap.add_argument('--strategies', default='', help='nombres separados por coma (vacío = todas)')
-    ap.add_argument('--symbols', default='BTCUSDT,ETHUSDT,SOLUSDT,LINKUSDT')
-    ap.add_argument('--intervals', default='15,60,240')
-    ap.add_argument('--months', type=int, default=24)
-    ap.add_argument('--samples', type=int, default=60, help='configuraciones por estrategia e intervalo')
-    ap.add_argument('--seed', type=int, default=7)
-    ap.add_argument('--synthetic', metavar='CODIGO_PY', help=argparse.SUPPRESS)  # validar la herramienta sin DB
-    ap.add_argument('--validar', metavar='JSON', help='evalúa SOLO las configuraciones de ese JSON en --symbols; '
-                                                      '"--symbols otros" = monedas que la búsqueda no usó')
+    ap.add_argument('--run-id', type=int, required=True, help='búsqueda del módulo Estrategias (fila de param_search_runs)')
+    ap.add_argument('--max-minutes', type=float, default=180.0, help='tope técnico de duración')
     a = ap.parse_args()
-    if a.run_id:
-        return run_mode(a.run_id, a.max_minutes)
-    low_priority()
-    if a.validar:
-        return validate(a)
-    return console_search(a)
+    return run_mode(a.run_id, a.max_minutes)
 
 
 if __name__ == '__main__':

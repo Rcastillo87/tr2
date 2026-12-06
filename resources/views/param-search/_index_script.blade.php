@@ -12,7 +12,7 @@
                 return setTimeout(tick, s.status === 'running' ? 5000 : 15000);
             }
             chip.querySelector('.sb-dot')?.remove();
-            const n = s.survivors ?? s.validated ?? 0;
+            const n = s.survivors ?? 0;
             chip.classList.add(s.status === 'done' ? (n > 0 ? 'ok' : 'muted') : 'bad');
             label.textContent = s.status === 'done' ? `Búsqueda ${chip.dataset.sbIvs} terminada · ${n} rentable(s) · ver resultados`
                 : `Búsqueda ${chip.dataset.sbIvs} ${s.status === 'cancelled' ? 'cancelada' : 'falló'}`;

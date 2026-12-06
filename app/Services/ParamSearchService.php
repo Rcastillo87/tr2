@@ -20,16 +20,9 @@ class ParamSearchService
 {
     public const INTERVALS = ['15', '60', '120', '240', 'D'];
     public const MONTHS = 24;
-    public const SAMPLES = 40;
     public const MODES = ['interval', 'symbol'];
-    /** Enfoque (v3): qué combinaciones se prueban (cli/param_search.py SPACES) y cómo se ordenan los resultados. */
-    /** p140 (D-81): las búsquedas nuevas son 'all' (unificada: ganancia, win rate y consistencia a la vez); las otras
-     *  claves quedan para mostrar las búsquedas de antes. */
-    public const FOCUSES = ['all' => 'Unificada', 'gain' => 'Mayor ganancia', 'wr' => 'Win rate alto', 'cons' => 'Consistencia alta'];
-    /** Orden de los resultados por enfoque: métrica principal de summarize() (desempate: retorno total, estrellas). */
     /** D-45 (p93): qué SL/TP se prueban. 'fixed' = como siempre (default). */
     public const SLTPS = ['fixed' => 'Fijos (como hoy)', 'auto' => 'Automáticos', 'both' => 'Los dos y comparar'];
-    public const FOCUS_SORT = ['all' => 'total_return_pct', 'gain' => 'total_return_pct', 'wr' => 'win_rate', 'cons' => 'consist_pct'];
     /** D-58 (p103): solo se muestran (y se pueden crear) las configuraciones con este retorno total en 24 meses o más. */
     public const MIN_TOTAL_RETURN_PCT = 5.0;
     /** p147 (D-86): ↻ Rebuscar se habilita cuando la búsqueda cumple 1 mes (la bandera deja de estar en verde). */
@@ -62,16 +55,10 @@ class ParamSearchService
         return $sets ? array_values(array_intersect(...$sets)) : [];
     }
 
-    public function estimateMinutes(array $intervals, int $coins = 1): int
-    {
-        return (int) ceil(max(1, $coins) * array_sum(array_map(fn ($iv) => self::MINUTES_PER_COIN[$iv] ?? 1.0, $intervals)));
-    }
-
     /**
      * Crea la búsqueda y la encola (cola research: corren de a una, en orden de llegada).
      *  - mode "interval": UNA temporalidad y de 1 a todas las monedas con datos en ella.
      *  - mode "symbol":   de 1 a MAX_SYMBOLS_SYMBOL_MODE monedas y TODAS las temporalidades con datos para ellas.
-     *  - focus: p140 siempre 'all' (unificada); gain | wr | cons solo por compatibilidad.
      * Una sola búsqueda en cola o corriendo por estrategia (índice único en la base).
      *
      * @throws DomainException con un mensaje para el usuario
@@ -90,7 +77,7 @@ class ParamSearchService
     }
 
     public function start(Strategy $strategy, string $mode, array $intervals, array $symbols, ?int $userId,
-                          string $focus = 'all', string $sltp = 'fixed', ?int $replacesRunId = null): ParamSearchRun
+                          string $sltp = 'fixed', ?int $replacesRunId = null): ParamSearchRun
     {
         if (! $strategy->active) {
             throw new DomainException("«{$strategy->name}» está pausada: actívala en Estrategias para buscar.");
@@ -99,9 +86,6 @@ class ParamSearchService
         $intervals = array_values(array_unique(array_map('strval', $intervals)));
         if (! in_array($mode, self::MODES, true)) {
             throw new DomainException('Modo de búsqueda no válido.');
-        }
-        if (! array_key_exists($focus, self::FOCUSES)) {
-            throw new DomainException('Enfoque de búsqueda no válido.');
         }
         if (! array_key_exists($sltp, self::SLTPS)) {
             throw new DomainException('Opción de SL/TP no válida.');
@@ -136,14 +120,10 @@ class ParamSearchService
                 'user_id'            => $userId,
                 'status'             => 'queued',
                 'mode'               => $mode,
-                'focus'              => $focus,
                 'sltp'               => $sltp,
                 'intervals'          => $intervals,
                 'search_symbols'     => $symbols,
-                'validation_symbols' => [],
                 'months'             => self::MONTHS,
-                'samples'            => self::SAMPLES,
-                'seed'               => random_int(1, 1_000_000),   // cada búsqueda prueba combinaciones distintas
                 'replaces_run_id'    => $replacesRunId,              // p147: rebúsqueda de esa búsqueda
             ]);
         } catch (QueryException $e) {
@@ -163,13 +143,12 @@ class ParamSearchService
      *
      * @return array{created: array<int, string>, skipped: array<string, string>}
      */
-    public function startAll(string $mode, array $intervals, array $symbols, ?int $userId, string $focus = 'all',
-                             string $sltp = 'fixed'): array
+    public function startAll(string $mode, array $intervals, array $symbols, ?int $userId, string $sltp = 'fixed'): array
     {
         $created = $skipped = [];
         foreach (Strategy::where('active', true)->orderBy('name')->get() as $s) {
             try {
-                $created[$this->start($s, $mode, $intervals, $symbols, $userId, $focus, $sltp)->id] = $s->name;
+                $created[$this->start($s, $mode, $intervals, $symbols, $userId, $sltp)->id] = $s->name;
             } catch (DomainException $e) {
                 $skipped[$s->name] = $e->getMessage();
             }
@@ -180,7 +159,7 @@ class ParamSearchService
 
     /**
      * p147 (D-86) ↻ Rebuscar: vuelve a lanzar la configuración COMPLETA de una búsqueda terminada (estrategia, modo,
-     * monedas, temporalidades, enfoque y SL/TP; código y parámetros actuales de la estrategia). Al terminar bien,
+     * monedas, temporalidades y SL/TP; código y parámetros actuales de la estrategia). Al terminar bien,
      * RunParamSearchJob llama a SearchResultsCleaner::supersede: lo que sigue cumpliendo queda actualizado (con las
      * métricas nuevas), lo que no se borra con registro y lo nuevo se agrega. Si falla o se cancela, la anterior queda
      * igual. Backtests, Paper y Real no se tocan.
@@ -203,7 +182,7 @@ class ParamSearchService
         }
 
         return $this->start($old->strategy, (string) $old->mode, (array) $old->intervals, (array) $old->search_symbols, $userId,
-            (string) ($old->focus ?: 'all'), (string) ($old->sltp ?: 'fixed'), $old->id);
+            (string) ($old->sltp ?: 'fixed'), $old->id);
     }
 
     /** ¿Se puede rebuscar? null = sí; si no, el motivo (pura: se prueba sin base). */
@@ -232,26 +211,6 @@ class ParamSearchService
             } elseif ($run->status === 'running') {
                 $run->update(['cancel_requested' => true]);
             }
-        });
-    }
-
-    /**
-     * Elimina una búsqueda terminada, fallida o cancelada (y sus resultados). Los backtests que ya se crearon desde
-     * ella en el historial no se tocan. Una en cola o en curso primero se cancela.
-     *
-     * @throws DomainException
-     */
-    public function delete(ParamSearchRun $run): void
-    {
-        DB::transaction(function () use ($run) {
-            $run = ParamSearchRun::whereKey($run->id)->lockForUpdate()->first();
-            if (! $run) {
-                return;
-            }
-            if ($run->isActive()) {
-                throw new DomainException('La búsqueda está en cola o en curso: cancélala antes de eliminarla.');
-            }
-            $run->delete();
         });
     }
 
@@ -327,10 +286,6 @@ class ParamSearchService
         ];
     }
 
-    /**
-     * Se puede crear en el historial: búsquedas nuevas (v2) = la configuración sobrevivió en al menos una moneda;
-     * búsquedas anteriores (v1) = robusta y validada (la regla con la que se hicieron).
-     */
     /** D-58: un resumen (summarize) llega al retorno total mínimo de los 24 meses. */
     public static function passesMinReturn(array $summary): bool
     {
@@ -340,85 +295,58 @@ class ParamSearchService
     /** D-58: la fila llega al retorno mínimo en los 24 meses (con las monedas con que se muestra por defecto). */
     public function meetsMinReturn(ParamSearchRun $run, array $row): bool
     {
-        return self::passesMinReturn($this->summarize($row, self::rowSymbols(self::versionOf($run->results), $row, 'survivors')));
+        return self::passesMinReturn($this->summarize($row, self::rowSymbols($row)));
     }
 
+    /** Se puede crear: llega al mínimo de retorno (lo que no se muestra no se crea) y quedó en al menos una moneda. */
     public function creatable(ParamSearchRun $run, array $row): bool
     {
-        return $this->meetsMinReturn($run, $row)   // D-58: lo que no se muestra no se crea
-            && self::creatableRule(self::versionOf($run->results), $row, (array) $run->validation_symbols);
+        return $this->meetsMinReturn($run, $row) && self::creatableRule($row);
     }
 
     /** Regla de «se puede crear» sin el mínimo de retorno (ya comprobado). */
-    private static function creatableRule(int $version, array $row, array $validationSymbols): bool
+    private static function creatableRule(array $row): bool
     {
-        if ($version >= 2) {
-            return ! empty($row['survivors']);
-        }
-
-        return ! empty($row['robusta']) && ($row['validada'] === true || $validationSymbols === []);
-    }
-
-    /** p148: versión del JSON de resultados. */
-    private static function versionOf(mixed $results): int
-    {
-        return (int) ((is_array($results) ? $results['version'] ?? 1 : 1));
+        return ! empty($row['survivors']);
     }
 
     /**
-     * Monedas con las que se resume y se crea una fila. v3: por moneda = su moneda; por temporalidad = TODAS las probadas
-     * (ninguna se descarta después de ver el resultado). v2: sobrevivientes o todas las probadas.
-     */
-    /**
-     * Filas de una búsqueda tal como se muestran (p145: antes en ParamSearchController::results; ahora también las usa
-     * la pantalla «Resultados de búsqueda»). symbols=survivors (las monedas que sobrevivieron) | all (todas las probadas).
+     * Filas de una búsqueda tal como se muestran en «Resultados de búsqueda» (solo resultados v5). Monedas de cada fila:
+     * por moneda, su moneda; por temporalidad, TODAS las probadas (ninguna se descarta después de ver el resultado).
      * Sin ordenar: el orden lo da SearchResultSummary::compareRows.
      */
-    public function displayRows(ParamSearchRun $run, string $mode = 'survivors'): array
+    public function displayRows(ParamSearchRun $run): array
     {
         // p148: el JSON de resultados se decodifica UNA vez (cada $run->results lo decodifica entero otra vez: con
         // cientos de filas eran ~60 s por pantalla) y cada fila se resume una sola vez por juego de monedas.
         $results = $run->results;
-        $version = self::versionOf($results);
-        $validation = (array) $run->validation_symbols;
         $created = $this->createdStates($run, $results);   // conciliado con los backtests que existen (RQ-01.2)
         $rows = [];
         foreach ((is_array($results) ? $results['rows'] ?? [] : []) as $row) {
-            $symS = self::rowSymbols($version, $row, 'survivors');
-            $sumS = $this->summarize($row, $symS);
-            if (! self::passesMinReturn($sumS)) {   // D-58: menos de +5 % en 24 meses: no se muestra
+            $summary = $this->summarize($row, self::rowSymbols($row));
+            if (! self::passesMinReturn($summary)) {   // D-58: menos de +5 % en 24 meses: no se muestra
                 continue;
             }
-            $sym = $mode === 'survivors' ? $symS : self::rowSymbols($version, $row, $mode);
-            $summary = $sym === $symS ? $sumS : $this->summarize($row, $sym);
             $rows[] = [
                 'id'         => $row['id'],
                 'symbol'     => $row['symbol'] ?? null,
                 'interval'   => $row['interval'],
                 'cfg'        => $row['cfg'],
-                'survivors'  => $row['survivors'] ?? array_keys($row['symbols'] ?? []),
-                'discarded'  => $row['discarded'] ?? [],
-                'oos_ok'     => $row['oos_ok'] ?? (($row['oos']['ret'] ?? 0) > 0),
-                // v2: toda fila guardada sobrevivió (compatibilidad con la pantalla actual)
-                'robusta'    => $row['robusta'] ?? ! empty($row['survivors']),
-                'validada'   => $row['validada'] ?? ! empty($row['survivors']),
-                'creatable'  => self::creatableRule($version, $row, $validation),
+                'survivors'  => $row['survivors'] ?? [],
+                'creatable'  => self::creatableRule($row),
+                // D-38 1A: tramos elegir / validación / prueba final (esta solo informa)
                 'is'         => $row['is'],
                 'oos'        => $row['oos'],
-                'val'        => $row['val'] ?? null,
-                // v4 (D-38 1A): prueba final, el último 20 % que no eligió ni aceptó; solo se muestra
                 'test'       => $row['test'] ?? null,
                 // p132: etapa en que se probó, zona de SL/TP (vecinos que ganan) y filtro probado
                 'meta'       => $row['meta'] ?? null,
-                // symbols: lista para la columna "Monedas que ganan" (sobrevivientes + descartadas); las métricas son de las sobrevivientes
-                'summary'    => ['symbols' => array_values(array_unique(array_merge($sym, $row['discarded'] ?? [])))]
-                                + $summary,
+                'summary'    => $summary,
                 // p139 (D-80): etiquetas (varias a la vez) y alerta de pérdidas prolongadas, calculadas con lo guardado
                 'labels'     => SearchLabels::for($summary, $row),
                 'loss_alert' => SearchLabels::lossAlert($summary),
-                'detail'     => array_map(fn ($s) => ['role' => in_array($s['role'] ?? 'search', ['survivor', 'discarded'], true) ? 'search' : ($s['role'] ?? 'search'), 'why' => $s['why'] ?? null, 'ret' => $s['ret'] ?? null,
-                                                      'pf' => $s['pf'] ?? null, 'n' => $s['n'] ?? 0, 'dd' => $s['dd'] ?? null,
-                                                      'm1' => $s['m1'] ?? null], $row['symbols']),
+                // detalle por moneda (filas de varias monedas)
+                'detail'     => array_map(fn ($s) => ['ret' => $s['ret'] ?? null, 'pf' => $s['pf'] ?? null, 'n' => $s['n'] ?? 0,
+                                                      'dd' => $s['dd'] ?? null], $row['symbols']),
                 'created'    => isset($created[$row['id']]) ? array_diff_key($created[$row['id']], ['token' => true]) : null,
             ];
         }
@@ -426,22 +354,14 @@ class ParamSearchService
         return $rows;
     }
 
-    public function symbolsFor(ParamSearchRun $run, array $row, string $mode): array
+    public function symbolsFor(array $row): array
     {
-        return self::rowSymbols(self::versionOf($run->results), $row, $mode);
+        return self::rowSymbols($row);
     }
 
-    private static function rowSymbols(int $version, array $row, string $mode): array
+    private static function rowSymbols(array $row): array
     {
-        $all = array_keys($row['symbols'] ?? []);
-        if ($version >= 3) {
-            return isset($row['symbol']) ? [(string) $row['symbol']] : $all;
-        }
-        if ($mode === 'all') {
-            return $all;
-        }
-
-        return $row['survivors'] ?? array_values(array_filter($all, fn ($s) => (float) ($row['symbols'][$s]['ret'] ?? 0) > 0));
+        return isset($row['symbol']) ? [(string) $row['symbol']] : array_keys($row['symbols'] ?? []);
     }
 
     /**

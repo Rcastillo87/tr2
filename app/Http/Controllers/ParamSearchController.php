@@ -18,6 +18,9 @@ use Illuminate\Support\Facades\DB;
 /** Estrategias → 🔍 Buscar configuración (endpoints JSON; la pantalla de resultados llega en el paso de vistas). */
 class ParamSearchController extends Controller
 {
+    /** Filas por pedido de «Crear en historial» (cada una corre un backtest completo); la pantalla manda de a tantas. */
+    public const CREATE_MAX_ROWS = 5;
+
     public function __construct(private readonly ParamSearchService $service)
     {
     }
@@ -94,7 +97,6 @@ class ParamSearchController extends Controller
         }
         $active = ParamSearchRun::with('strategy:id,name')->where('strategy_id', $strategy->id)
             ->whereIn('status', ParamSearchRun::ACTIVE)->first();
-        $queued = ParamSearchRun::whereIn('status', ParamSearchRun::ACTIVE)->count();
 
         return response()->json([
             'strategy'          => ['id' => $strategy->id, 'name' => $strategy->name],
@@ -102,15 +104,9 @@ class ParamSearchController extends Controller
             'symbols'           => $byInterval,
             'minutes_per_coin'  => ParamSearchService::MINUTES_PER_COIN,   // p140: estimación por moneda y temporalidad
             'tests_per_unit'    => ParamSearchService::TESTS_PER_UNIT,
-            // min_symbols/max_symbols: compatibilidad con la ventana actual (hasta las pantallas del paso 4)
-            'limits'            => ['min_symbols' => 1, 'max_symbols' => max(1, ...array_values(array_map('count', $byInterval))),
-                                    'max_symbols_symbol_mode' => ParamSearchService::MAX_SYMBOLS_SYMBOL_MODE,
-                                    'months' => ParamSearchService::MONTHS, 'samples' => ParamSearchService::SAMPLES,
-                                    'min_trades' => 30],
-            'queued'            => $queued,
+            'limits'            => ['max_symbols_symbol_mode' => ParamSearchService::MAX_SYMBOLS_SYMBOL_MODE,
+                                    'months' => ParamSearchService::MONTHS, 'min_trades' => 30],
             'fixed'             => ['commission_pct' => 0.055, 'slippage_pct' => 0.05, 'risk_pct' => 1.0],
-            'focuses'           => ParamSearchService::FOCUSES,
-            'sltps'             => ParamSearchService::SLTPS,
             'active'            => $active ? $this->state($active) : null,
         ]);
     }
@@ -120,7 +116,7 @@ class ParamSearchController extends Controller
         $data = $this->validateStart($request);
         try {
             $run = $this->service->start($strategy, $data['mode'], $data['intervals'] ?? [], $data['symbols'], $request->user()?->id,
-                $data['focus'], $data['sltp']);
+                $data['sltp']);
         } catch (DomainException $e) {
             return response()->json(['success' => false, 'error' => $e->getMessage()], 422);
         }
@@ -183,7 +179,7 @@ class ParamSearchController extends Controller
     public function startAll(Request $request, SearchResultsCleaner $cleaner): JsonResponse
     {
         $data = $this->validateStart($request);
-        $out = $this->service->startAll($data['mode'], $data['intervals'] ?? [], $data['symbols'], $request->user()?->id, $data['focus'],
+        $out = $this->service->startAll($data['mode'], $data['intervals'] ?? [], $data['symbols'], $request->user()?->id,
             $data['sltp']);
         if ($data['delete_previous']) {   // p146: solo de las estrategias cuya búsqueda se encoló
             foreach (ParamSearchRun::whereIn('id', array_keys($out['created']))->get() as $run) {
@@ -196,15 +192,12 @@ class ParamSearchController extends Controller
     }
 
     /**
-     * mode: interval (una temporalidad, 1..N monedas) | symbol (1..3 monedas, todas las temporalidades).
-     * Compatibilidad: sin "mode" se deduce (1 temporalidad = interval; varias = symbol).
+     * mode: interval (una temporalidad, 1..N monedas) | symbol (1..5 monedas, todas las temporalidades).
      */
     private function validateStart(Request $request): array
     {
         $data = $request->validate([
-            'mode'        => ['sometimes', 'in:interval,symbol'],
-            'focus'       => ['sometimes', 'in:' . implode(',', array_keys(ParamSearchService::FOCUSES))],
-            'sltp'        => ['sometimes', 'in:' . implode(',', array_keys(ParamSearchService::SLTPS))],
+            'mode'        => ['required', 'in:interval,symbol'],
             'intervals'   => ['sometimes', 'array', 'max:5'],
             'intervals.*' => ['string'],
             'symbols'     => ['required', 'array', 'min:1', 'max:50'],
@@ -212,8 +205,6 @@ class ParamSearchController extends Controller
             'delete_previous' => ['sometimes', 'boolean'],   // p146 (D-86): «Sí, borrar y ejecutar»
         ]);
         $data['delete_previous'] = (bool) ($data['delete_previous'] ?? false);
-        $data['mode'] ??= count($data['intervals'] ?? []) === 1 ? 'interval' : 'symbol';
-        $data['focus'] = 'all';   // p140 (D-81): una sola búsqueda, sin enfoque (ganancia, win rate y consistencia a la vez)
         $data['sltp'] = 'both';   // p132: la búsqueda por etapas prueba fijos y automáticos (ya no se elige)
 
         return $data;
@@ -227,27 +218,6 @@ class ParamSearchController extends Controller
         return response()->json($this->state($run->fresh('strategy')));
     }
 
-    /** Eliminar una búsqueda terminada, fallida o cancelada (solo administración: grupo de rutas can:manageUsers). */
-    public function destroy(Request $request, ParamSearchRun $run, SearchResultsCleaner $cleaner): JsonResponse
-    {
-        try {
-            if (! $run->isActive()) {   // p146 (D-86): lo que mostraba queda registrado antes de borrarla
-                $items = array_map(fn ($r) => ['run' => $run->id, 'row' => (string) $r['id']],
-                    array_filter($this->service->displayRows($run, 'survivors'), fn ($r) => ! empty($r['creatable'])));
-                if ($items) {
-                    $cleaner->deleteRows(array_values($items), $request->user()?->id, 'selection');
-                }
-            }
-            if ($run = ParamSearchRun::find($run->id)) {
-                $this->service->delete($run);
-            }
-        } catch (DomainException $e) {
-            return response()->json(['success' => false, 'error' => $e->getMessage()], 422);
-        }
-
-        return response()->json(['success' => true]);
-    }
-
     public function cancel(ParamSearchRun $run): JsonResponse
     {
         $this->service->cancel($run);
@@ -259,31 +229,12 @@ class ParamSearchController extends Controller
      * Resultados con las mismas métricas que el historial. symbols=survivors (por defecto: las monedas que
      * sobrevivieron) | all (todas las probadas, incluidas las descartadas).
      */
-    public function results(Request $request, ParamSearchRun $run): JsonResponse
-    {
-        $mode = $request->query('symbols') === 'all' ? 'all' : 'survivors';
-        $rows = $this->service->displayRows($run, $mode);
-        // p145 (D-86): un solo orden en todas las pantallas: retorno, consistencia, PF, menor caída y estrellas
-        usort($rows, [SearchResultSummary::class, 'compareRows']);
-
-        return response()->json(['run' => $this->state($run->fresh('strategy')), 'symbols_mode' => $mode,
-                                 'version' => (int) ($run->results['version'] ?? 1), 'min_trades' => $run->results['min_trades'] ?? null,
-                                 'months' => count($run->results['months'] ?? []), 'rows' => $rows,
-                                 'focus' => $run->results['focus'] ?? 'gain', 'mode' => $run->results['mode'] ?? null,
-                                 'need' => $run->results['need'] ?? null, 'wr_min_pf' => $run->results['wr_min_pf'] ?? null,
-                                 'near' => $run->results['near'] ?? []]);
-    }
-
     public function create(Request $request, ParamSearchRun $run): JsonResponse
     {
         $data = $request->validate([
-            'rows'    => ['required', 'array', 'min:1', 'max:5'],
+            'rows'    => ['required', 'array', 'min:1', 'max:' . self::CREATE_MAX_ROWS],
             'rows.*'  => ['string', 'max:20'],
-            'symbols' => ['required', 'in:survivors,all,search,winners'],
         ]);
-        if (in_array($data['symbols'], ['search', 'winners'], true)) {   // valores de la ventana actual
-            $data['symbols'] = 'survivors';
-        }
         if ($run->status !== 'done') {
             return response()->json(['success' => false, 'error' => 'La búsqueda no ha terminado.'], 422);
         }
@@ -317,7 +268,7 @@ class ParamSearchController extends Controller
         if ($blocked !== null) {
             return response()->json(['success' => false, 'error' => $blocked], 409);
         }
-        CreateBacktestsFromSearchJob::dispatch($run->id, $ids, $data['symbols'], $request->user()->id, $token)
+        CreateBacktestsFromSearchJob::dispatch($run->id, $ids, $request->user()->id, $token)
             ->onConnection(ParamSearchService::QUEUE_CONNECTION)->onQueue(ParamSearchService::QUEUE);
 
         return response()->json(['success' => true, 'message' => count($data['rows']) . ' configuración(es) en cola para crear en el historial.']);
@@ -338,20 +289,15 @@ class ParamSearchController extends Controller
             'progress_note'  => $run->progress_note,
             'intervals'      => $run->intervals,
             'search_symbols' => $run->search_symbols,
-            'focus'          => $run->focus,
             'mode'           => $run->mode,
-            'validation_symbols' => $run->validation_symbols,
             'created_at'     => $run->created_at?->toIso8601String(),
             'started_at'     => $run->started_at?->toIso8601String(),
             'finished_at'    => $run->finished_at?->toIso8601String(),
-            'period'         => $r['period'] ?? null,
-            'period_labels'  => \App\Support\SearchPeriodLabels::build($r['period'] ?? null),   // C6-04: fechas reales
             'tested'         => $r['tested'] ?? null,
-            'candidates'     => $r['candidates'] ?? $r['survivors'] ?? null,
-            'robust'         => $r['robust'] ?? $r['survivors'] ?? null,
-            'validated'      => $r['validated'] ?? $r['survivors'] ?? null,
             'survivors'      => $r['survivors'] ?? null,
-            'oos_ok'         => $r['oos_ok'] ?? null,
+            // p149: si terminó sin nada que mostrar, por qué (las que más se acercaron)
+            'empty_reason'   => $run->status === 'done' && (int) ($r['survivors'] ?? 0) === 0
+                ? SearchResultSummary::emptyReason($r, count($r['rows'] ?? []), 0) : null,
             'elapsed_s'      => $r['elapsed_s'] ?? null,
             'outdated'       => $run->isOutdated(),
             'error'          => $run->error,

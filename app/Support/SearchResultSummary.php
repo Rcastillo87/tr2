@@ -3,12 +3,10 @@
 namespace App\Support;
 
 /**
- * Historial y resultados de la búsqueda (p130):
- *  - countsBySymbol: lo que se encontró, por moneda, contando SOLO lo que se muestra (D-58: +5 % en 24 meses). Antes la
- *    columna «Resultado» mostraba el conteo de la búsqueda, sin ese filtro, y no cuadraba con lo que se ve al abrirla.
- *    p136: además solo las que se pueden crear y las de «mismo resultado» una vez (como las pestañas de la pantalla).
+ * Resultados de la búsqueda (p130):
+ *  - compareRows / sameResultKey: orden único y «mismo resultado» de «Resultados de búsqueda» (p145).
  *  - emptyReason: por qué no se encontró nada, con el motivo más frecuente de las que más se acercaron (decisión del
- *    dueño 30-nov: en diario se mantiene el mínimo de 30 operaciones y se explica).
+ *    dueño 30-nov: en diario se mantiene el mínimo de 30 operaciones y se explica); p149: en el aviso al terminar.
  *  - changedParams: parámetros propios de la estrategia que cambiaron desde la búsqueda (la búsqueda guarda los suyos
  *    desde p130; antes la estrategia se podía editar después y el backtest creado no coincidía).
  * Puro (sin Laravel): tests/Forensic/search_result_summary_test.php.
@@ -19,40 +17,6 @@ final class SearchResultSummary
 
     /** Claves que no son parámetros de la estrategia (las pone la pantalla de backtest o la búsqueda). */
     private const NOT_PARAMS = ['strategy_code', 'symbol', 'interval', 'start_date', 'end_date'];
-
-    /**
-     * @param array         $rows   results['rows'] de la búsqueda
-     * @param callable      $shown  fn(array $row): bool — la fila se muestra (D-58 +5 % y que se pueda crear)
-     * @param callable|null $key    fn(array $row): string — filas con la misma clave dan el mismo resultado y la
-     *                              pantalla las junta en una («≡ también … (mismo resultado)»): se cuentan una vez (p136)
-     * @return array<string,int> moneda sin USDT => cantidad, de más a menos (empates: alfabético)
-     */
-    public static function countsBySymbol(array $rows, callable $shown, ?callable $key = null): array
-    {
-        $out = $seen = [];
-        foreach ($rows as $row) {
-            if (! is_array($row) || ! $shown($row)) {
-                continue;
-            }
-            if ($key !== null) {
-                $k = $key($row);
-                if (isset($seen[$k])) {
-                    continue;
-                }
-                $seen[$k] = true;
-            }
-            $syms = isset($row['symbol']) && $row['symbol'] !== null && $row['symbol'] !== ''
-                ? [(string) $row['symbol']]
-                : array_values((array) ($row['survivors'] ?? array_keys((array) ($row['symbols'] ?? []))));
-            foreach (array_unique($syms) as $s) {
-                $k = str_replace('USDT', '', (string) $s);
-                $out[$k] = ($out[$k] ?? 0) + 1;
-            }
-        }
-        uksort($out, fn ($a, $b) => [$out[$b], $a] <=> [$out[$a], $b]);
-
-        return $out;
-    }
 
     /**
      * p145 (D-86, dueño 05-dic): un solo orden para los resultados de búsqueda: retorno total ↓, consistencia ↓,

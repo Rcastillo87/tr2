@@ -34,6 +34,8 @@
 <div id="sbActive" class="mb-3"></div>
 
 <div id="sbBoardLabels" class="sb-card mb-3" style="padding:10px 12px;display:none"></div>
+<div id="sbBoardLoading" class="sb-card mb-3" style="padding:18px;text-align:center;font-size:13px;color:var(--color-text-secondary)">
+    <span class="sb-spin" aria-hidden="true"></span> Cargando resultados…</div>
 <div id="sbBoardEmpty" class="sb-alert info mb-3" style="display:none"></div>
 <div class="sb-card sb-table" id="sbBoardTable" style="overflow:hidden;display:none"><div style="overflow-x:auto">
     <table class="sb-rs">
@@ -80,6 +82,7 @@
     const LABELS = @json($labelDefs);   // p139 (D-80): clave => [icono, nombre]
     const LOSS_MONTHS = {{ \App\Support\SearchLabels::LOSS_STREAK_MONTHS }};
     const PER_PAGE = 50;
+    const CREATE_MAX = {{ \App\Http\Controllers\ParamSearchController::CREATE_MAX_ROWS }};   // p149: el servidor acepta hasta 5 por pedido
     const $ = id => document.getElementById(id);
     let data = null, rows = [], page = 1, labOn = new Set(), onlyLoss = false, selected = new Map(), pending = new Set(), timer = null, open = new Set();
     let active = [], activeTimer = null;
@@ -93,6 +96,7 @@
         const q = new URLSearchParams();
         const f = { ...FILTERS, ...change };
         Object.entries(f).forEach(([k, v]) => { if (v) q.set(k, v); });
+        $('sbBoardLoading').style.display = ''; $('sbBoardTable').style.display = 'none';   // p149: se ve que está cargando
         window.location.href = URL_BOARD + (q.toString() ? '?' + q : '');
     }
     function selects() {
@@ -158,7 +162,9 @@
     function finished(s) {
         const what = `${SB.esc(s.strategy || '')} · ${(s.intervals || []).map(i => SB.LABEL[i] || i).join(', ')}`;
         const html = s.status === 'done'
-            ? `<div class="sb-alert" style="margin-bottom:6px;background:#16331F;border:1px solid #1F5130;color:var(--color-profit)">✓ Terminó: ${what} · ${s.survivors ?? 0} configuración(es) rentable(s)${s.replaces_run_id ? ` · reemplazó a la #${s.replaces_run_id}` : ''}. La tabla ya las incluye.</div>`
+            ? (s.survivors
+                ? `<div class="sb-alert" style="margin-bottom:6px;background:#16331F;border:1px solid #1F5130;color:var(--color-profit)">✓ Terminó: ${what} · ${s.survivors} configuración(es) rentable(s)${s.replaces_run_id ? ` · reemplazó a la #${s.replaces_run_id}` : ''}. La tabla ya las incluye.</div>`
+                : `<div class="sb-alert warn" style="margin-bottom:6px">○ Terminó sin configuraciones rentables: ${what}${s.empty_reason ? ' · ' + SB.esc(s.empty_reason) : ''}.</div>`)
             : `<div class="sb-alert err" style="margin-bottom:6px">${s.status === 'cancelled' ? '⏹ Cancelada' : '✗ Falló'}: ${what}${s.error ? ' · ' + SB.esc(s.error) : ''}</div>`;
         $('sbDone').insertAdjacentHTML('afterbegin', html);
     }
@@ -284,8 +290,10 @@
     async function load() {
         clearTimeout(timer);
         const q = new URLSearchParams(Object.entries(FILTERS).filter(([, v]) => v));
+        if (!data) $('sbBoardLoading').style.display = '';   // p149: indicador mientras llegan los datos
         try { data = await SB.api(URL_DATA + (q.toString() ? '?' + q : '')); }
-        catch (e) { $('sbBoardEmpty').style.display = 'block'; $('sbBoardEmpty').textContent = 'No se pudieron cargar los resultados: ' + e.message; return; }
+        catch (e) { $('sbBoardLoading').style.display = 'none'; $('sbBoardEmpty').style.display = 'block'; $('sbBoardEmpty').textContent = 'No se pudieron cargar los resultados: ' + e.message; return; }
+        $('sbBoardLoading').style.display = 'none';
         rows = data.rows; active = data.active || []; selects(); activeBar(); render();
         if (active.length) { clearTimeout(activeTimer); activeTimer = setTimeout(pollActive, 4000); }
         // creando backtests: la tabla se recarga para ver su estado (las búsquedas en curso van por pollActive)
@@ -302,11 +310,14 @@
         const byRun = {};
         picked.forEach(r => (byRun[r.run_id] ??= []).push(r));
         const errors = [];
-        for (const [run, list] of Object.entries(byRun)) {   // una petición por búsqueda (cada búsqueda crea las suyas)
-            try {
-                await SB.api(URL_CREATE.replace('__RUN__', run), { method: 'POST', body: JSON.stringify({ rows: list.map(r => r.id), symbols: 'survivors' }) });
-                list.forEach(r => pending.add(key(r)));
-            } catch (e) { errors.push(`#${run}: ${e.message}`); }
+        for (const [run, all] of Object.entries(byRun)) {   // por búsqueda, de a CREATE_MAX (lo que acepta el servidor)
+            for (let i = 0; i < all.length; i += CREATE_MAX) {
+                const list = all.slice(i, i + CREATE_MAX);
+                try {
+                    await SB.api(URL_CREATE.replace('__RUN__', run), { method: 'POST', body: JSON.stringify({ rows: list.map(r => r.id) }) });
+                    list.forEach(r => pending.add(key(r)));
+                } catch (e) { errors.push(`#${run}: ${e.message}`); }
+            }
         }
         selected.clear();
         Swal.fire({ ...SB.SWAL, icon: errors.length ? 'warning' : 'success', title: errors.length ? 'Algunas no se pudieron crear' : 'En cola',

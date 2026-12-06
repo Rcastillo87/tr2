@@ -25,13 +25,13 @@ if (is_file($file)) {
 
 if (class_exists('App\Support\BacktestOrigin')) {
     $O = 'App\Support\BacktestOrigin';
-    $meta = $O::fromSearch(12, 'r34', 'gain', 'robust', 'survivors', '2026-11-08T14:00:00+00:00');
+    $meta = $O::fromSearch(12, 'r34', 'robust', '2026-11-08T14:00:00+00:00');
 
     $n = $O::forNewBacktest($meta);
-    $check('O1: foto de búsqueda válida -> search con run, fila, foco, modo, monedas, fecha de búsqueda y de creación',
+    $check('O1: foto de búsqueda válida -> search con run, fila, modo, fecha de búsqueda y de creación (p149: sin foco ni modo de monedas)',
         $n['origin'] === 'search' && $n['origin_meta']['run_id'] === 12 && $n['origin_meta']['row_id'] === 'r34'
-        && $n['origin_meta']['focus'] === 'gain' && $n['origin_meta']['mode'] === 'robust'
-        && $n['origin_meta']['symbols_mode'] === 'survivors' && $n['origin_meta']['search_at'] === '2026-11-08T14:00:00+00:00'
+        && $n['origin_meta']['mode'] === 'robust' && ! isset($n['origin_meta']['focus']) && ! isset($n['origin_meta']['symbols_mode'])
+        && $n['origin_meta']['search_at'] === '2026-11-08T14:00:00+00:00'
         && strtotime((string) ($n['origin_meta']['created_at'] ?? '')) !== false, $n);
 
     $check('O2: sin atributo -> manual sin foto', $O::forNewBacktest(null) === ['origin' => 'manual', 'origin_meta' => null]);
@@ -59,11 +59,11 @@ if (class_exists('App\Support\BacktestOrigin')) {
     $check('O6: describe null / desconocido -> «Origen no registrado»',
         $O::describe(null, null) === 'Origen no registrado' && $O::describe('otro', ['run_id' => 1]) === 'Origen no registrado');
     $d = $O::describe('search', $n['origin_meta']);
-    $check('O7: describe búsqueda = «Búsqueda #12 · fila r34 · foco gain · modo robust · 2026-11-08»',
-        $d === 'Búsqueda #12 · fila r34 · foco gain · modo robust · 2026-11-08', $d);
+    $check('O7: describe búsqueda = «Búsqueda #12 · fila r34 · modo robust · 2026-11-08»',
+        $d === 'Búsqueda #12 · fila r34 · modo robust · 2026-11-08', $d);
     $d = $O::describe('search', ['run_id' => 7, 'row_id' => 'r1', 'focus' => 'wr', 'mode' => null,
                                  'search_at' => '2026-10-31T12:00:00+00:00', 'recovered' => true]);
-    $check('O8: recuperado del historial, sin modo', $d === 'Búsqueda #7 · fila r1 · foco wr · 2026-10-31 (recuperado del historial de la búsqueda)', $d);
+    $check('O8: recuperado del historial, sin modo (el foco de backtests viejos ya no se muestra)', $d === 'Búsqueda #7 · fila r1 · 2026-10-31 (recuperado del historial de la búsqueda)', $d);
 }
 
 // Cableado (estático)
@@ -80,8 +80,8 @@ $svc = (string) @file_get_contents("{$root}/app/Services/BacktestFromSearch.php"
 $check('W3: BacktestFromSearch pone la foto como atributo interno de la petición de guardado',
     str_contains($svc, '$req->attributes->set(BacktestOrigin::REQUEST_ATTRIBUTE, $origin)'));
 $job = (string) @file_get_contents("{$root}/app/Jobs/CreateBacktestsFromSearchJob.php");
-$check('W4: el job pasa BacktestOrigin::fromSearch(run, fila, foco, modo, monedas, fecha) a run()',
-    (bool) preg_match('/BacktestOrigin::fromSearch\(\$run->id, \(string\) \$rowId, \$run->focus, \$run->mode,\s*\$this->symbolsMode/', $job)
+$check('W4: el job pasa BacktestOrigin::fromSearch(run, fila, modo, fecha, foto) a run()',
+    str_contains($job, 'BacktestOrigin::fromSearch($run->id, (string) $rowId, $run->mode, $run->created_at?->toIso8601String(),')
     && (bool) preg_match('/\(int\) \$run->months, true, \$origin(, \$run->strategy_config)?\)/', $job));   // p130: + parámetros de la búsqueda
 $model = (string) @file_get_contents("{$root}/app/Models/Backtest.php");
 $check('W5: Backtest: origin y origin_meta asignables, origin_meta como array',

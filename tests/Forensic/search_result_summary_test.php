@@ -24,29 +24,9 @@ require "{$root}/app/Services/BacktestPayload.php";
 use App\Support\DailySessionHint as H;
 use App\Support\SearchResultSummary as S;
 
-// ── A. conteo por moneda ──
-$rows = [['id' => 1, 'symbol' => 'BTCUSDT', 'ret' => 9], ['id' => 2, 'symbol' => 'DOGEUSDT', 'ret' => 7],
-         ['id' => 3, 'symbol' => 'DOGEUSDT', 'ret' => 3], ['id' => 4, 'symbol' => 'DOGEUSDT', 'ret' => 12],
-         ['id' => 5, 'symbol' => 'BTCUSDT', 'ret' => 6], ['id' => 6, 'symbol' => 'DOGEUSDT', 'ret' => 8]];
-$shown = fn (array $r) => $r['ret'] >= 5;
-$c = S::countsBySymbol($rows, $shown);
-$check('A1: solo lo que se muestra (+5 %), por moneda y de más a menos: DOGE 3 · BTC 2', $c === ['DOGE' => 3, 'BTC' => 2], $c);
-$c = S::countsBySymbol([['survivors' => ['ETHUSDT', 'SOLUSDT'], 'ret' => 9], ['survivors' => ['ETHUSDT'], 'ret' => 9]], $shown);
-$check('A2: por temporalidad cuenta las monedas que quedan (ETH 2 · SOL 1)', $c === ['ETH' => 2, 'SOL' => 1], $c);
-$check('A3: sin nada que mostrar: vacío', S::countsBySymbol($rows, fn () => false) === []);
-// p136 (dueño 02-dic, búsqueda #230: historial «DOGE 65 · ENA 7 · 1000PEPE 6», pestañas 27 · 6 · 3): las de «mismo
-// resultado» se cuentan una vez, como las junta la pantalla
+// ── A. «mismo resultado» (p149: el conteo por moneda de la pantalla vieja se quitó) ──
 $sum = fn (float $ret, int $n) => ['total_return_pct' => $ret, 'total_trades' => $n, 'consist_pct' => 42.0, 'profit_factor' => 1.48, 'max_drawdown_pct' => 5.5];
-$pepe = [['id' => 'a', 'symbol' => '1000PEPEUSDT', 'interval' => 'D', 'survivors' => ['1000PEPEUSDT'], 's' => $sum(14.1, 47)],
-         ['id' => 'b', 'symbol' => '1000PEPEUSDT', 'interval' => 'D', 'survivors' => ['1000PEPEUSDT'], 's' => $sum(14.1, 47)],
-         ['id' => 'c', 'symbol' => '1000PEPEUSDT', 'interval' => 'D', 'survivors' => ['1000PEPEUSDT'], 's' => $sum(10.6, 47)],
-         ['id' => 'd', 'symbol' => '1000PEPEUSDT', 'interval' => '240', 'survivors' => ['1000PEPEUSDT'], 's' => $sum(10.6, 47)],
-         ['id' => 'e', 'symbol' => 'ENAUSDT', 'interval' => 'D', 'survivors' => ['ENAUSDT'], 's' => $sum(14.1, 47)]];
-$key = fn (array $r) => S::sameResultKey($r, $r['s']);
-$c = S::countsBySymbol($pepe, fn () => true, $key);
-$check('A4: «mismo resultado» cuenta una vez (misma temporalidad y métricas); otra temporalidad u otra moneda cuentan aparte',
-       $c === ['1000PEPE' => 3, 'ENA' => 1], $c);
-$check('A5: sin clave, cuenta todas (como antes)', S::countsBySymbol($pepe, fn () => true) === ['1000PEPE' => 4, 'ENA' => 1]);
+$check('A0: p149: sin countsBySymbol (pantalla vieja)', ! method_exists(S::class, 'countsBySymbol'));
 $k = fn (array $chg) => S::sameResultKey(['interval' => 'D', 'survivors' => ['X']], array_merge($sum(1, 2), $chg));
 $check('A6: la clave cambia con cada métrica que usa la pantalla (retorno, operaciones, consistencia, PF, caída)',
        count(array_unique([$k([]), $k(['total_return_pct' => 1.01]), $k(['total_trades' => 3]), $k(['consist_pct' => 43.0]),

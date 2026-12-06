@@ -17,6 +17,7 @@ use Throwable;
  * resultados en la fila; aquí solo se lanza y, si el proceso muere sin cerrar la fila, se marca fallida.
  * Al terminar deja un aviso (terminada / fallida) para el admin. p147: si era una rebúsqueda y terminó bien, la
  * búsqueda anterior se reemplaza (SearchResultsCleaner::supersede); si falló o se canceló, la anterior queda igual.
+ * p149: al terminar bien, se borran (con respaldo y registro) las búsquedas de la estrategia que quedaron tapadas.
  */
 class RunParamSearchJob implements ShouldQueue
 {
@@ -53,7 +54,22 @@ class RunParamSearchJob implements ShouldQueue
         }
         $this->closeIfOpen(mb_substr($err ?: 'El proceso terminó sin resultado.', -2000));
         $this->supersedeIfRerun();
+        $this->purgeShadowed();
         $this->notifyResult();
+    }
+
+    /** p149: lo que esta búsqueda tapó de su estrategia (y fallidas viejas) se borra con respaldo y registro. */
+    private function purgeShadowed(): void
+    {
+        $run = ParamSearchRun::find($this->runId);
+        if (! $run || $run->status !== 'done') {
+            return;
+        }
+        try {
+            app(SearchResultsCleaner::class)->purge($run->strategy_id, false, $run->user_id);
+        } catch (Throwable $e) {
+            Log::warning("[PARAM-SEARCH] #{$run->id} no se pudo limpiar lo tapado: " . $e->getMessage());
+        }
     }
 
     /** p147 (D-86): rebúsqueda terminada → reemplaza a la anterior y avisa cuántas se mantienen, ya no cumplen y son nuevas. */

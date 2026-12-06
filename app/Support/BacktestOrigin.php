@@ -19,22 +19,19 @@ final class BacktestOrigin
     /** Clave del atributo interno de la petición (Request::$attributes, no Request::input). */
     public const REQUEST_ATTRIBUTE = 'tr2.backtest_origin';
 
-    private const SEARCH_KEYS = ['run_id', 'row_id', 'focus', 'mode', 'symbols_mode', 'search_at', 'snapshot'];
+    private const SEARCH_KEYS = ['run_id', 'row_id', 'mode', 'search_at', 'snapshot'];
 
     /**
      * Foto de la búsqueda para un backtest creado desde ella. p146 (D-86): $snapshot = lo que la búsqueda mostraba de esa
      * configuración (estrategia, temporalidad, monedas, métricas y etiquetas), para que el origen se entienda aunque la
      * búsqueda o ese resultado se borren después.
      */
-    public static function fromSearch(int $runId, string $rowId, ?string $focus, ?string $mode, string $symbolsMode,
-                                      ?string $searchAt, ?array $snapshot = null): array
+    public static function fromSearch(int $runId, string $rowId, ?string $mode, ?string $searchAt, ?array $snapshot = null): array
     {
         return [
             'run_id'       => $runId,
             'row_id'       => $rowId,
-            'focus'        => $focus,
             'mode'         => $mode,
-            'symbols_mode' => $symbolsMode,
             'search_at'    => $searchAt,
             'snapshot'     => $snapshot,
         ];
@@ -79,9 +76,6 @@ final class BacktestOrigin
             return 'Origen no registrado';
         }
         $parts = ['Búsqueda #' . ($meta['run_id'] ?? '?'), 'fila ' . ($meta['row_id'] ?? '?')];
-        if (! empty($meta['focus'])) {
-            $parts[] = 'foco ' . $meta['focus'];
-        }
         if (! empty($meta['mode'])) {
             $parts[] = 'modo ' . $meta['mode'];
         }

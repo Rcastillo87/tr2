@@ -256,7 +256,8 @@ def real_suite():
         data = ps.DATA[('BTCUSDT', iv)]
         for name, code, scfg in strategies:
             bad, nt_all = [], 0
-            for j, cfg in enumerate(ps.sample_configs(8, 3)):
+            from cli import staged_search as ss   # p149: configuraciones de la búsqueda por etapas
+            for j, cfg in enumerate([ss.clean(c) for c in ss.stage1()][::7][:8]):
                 cfg = dict(cfg, **ps.UI_FIXED)
                 mk = maker(code, iv, cfg, scfg, 'BTCUSDT', data.macro_df if cfg['macro_trend_filter'] else None)
                 sig = mk().compute_signals(data.df)

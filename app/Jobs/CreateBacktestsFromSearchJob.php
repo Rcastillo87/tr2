@@ -26,10 +26,9 @@ class CreateBacktestsFromSearchJob implements ShouldQueue
     public ?string $token = null;
 
     /**
-     * @param string $symbolsMode survivors (monedas que sobrevivieron) | all (todas las probadas)
      * @param ?string $token reserva hecha por ParamSearchController::create (RQ-01.2); null = trabajo encolado antes de p51
      */
-    public function __construct(public int $runId, public array $rowIds, public string $symbolsMode, public int $userId,
+    public function __construct(public int $runId, public array $rowIds, public int $userId,
                                 ?string $token = null)
     {
         $this->token = $token;
@@ -56,7 +55,7 @@ class CreateBacktestsFromSearchJob implements ShouldQueue
                 $this->mark($rowId, ['status' => 'error', 'error' => 'Esta configuración no se puede crear.']);
                 continue;
             }
-            $symbols = $service->symbolsFor($run, $row, $this->symbolsMode);
+            $symbols = $service->symbolsFor($row);
             if ($symbols === []) {
                 $this->mark($rowId, ['status' => 'error', 'error' => 'Ninguna moneda para crear.']);
                 continue;
@@ -64,8 +63,7 @@ class CreateBacktestsFromSearchJob implements ShouldQueue
             $this->mark($rowId, ['status' => 'running', 'symbols' => $symbols, 'token' => $this->token]);
             try {
                 $summary = $service->summarize($row, $symbols);   // p146 (D-86): foto con lo que mostraba la búsqueda
-                $origin = BacktestOrigin::fromSearch($run->id, (string) $rowId, $run->focus, $run->mode,
-                    $this->symbolsMode, $run->created_at?->toIso8601String(),
+                $origin = BacktestOrigin::fromSearch($run->id, (string) $rowId, $run->mode, $run->created_at?->toIso8601String(),
                     BacktestOrigin::snapshot($run->strategy?->name, (string) $row['interval'], $symbols, $summary,
                         \App\Support\SearchLabels::for($summary, $row)));
                 $out = $creator->run($user, $run->strategy, $row['cfg'], (string) $row['interval'], $symbols,

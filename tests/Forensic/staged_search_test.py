@@ -197,8 +197,8 @@ def run(mode):
 
 
 # Datos aleatorios: casi nada ganaría la validación. Para ver las filas de TODAS las etapas se acepta todo aquí (la
-# validación misma se prueba en search_three_segments_test / param_search_v3_test).
-ps.accept = lambda is_, oos, full, focus: None
+# validación misma se prueba en search_three_segments_test / search_engine_v5_test).
+ps.accept = lambda is_, oos, full: None
 REAL_MIN = ps.MIN_TOTAL_RETURN_PCT
 ps.MIN_TOTAL_RETURN_PCT = -1e9   # C: ver todas las filas; el filtro de +5 % al guardar se prueba en D
 for mode in ('symbol', 'interval'):
@@ -247,8 +247,8 @@ import importlib  # noqa: E402
 ps2 = importlib.reload(ps)   # accept real (C lo reemplazó)
 seg = lambda pnl: dict(n=20, pnl=pnl, gp=100.0, gl=100.0)
 full = dict(n=40, pf=1.1)
-check('E1: unificada (\'all\'): un PF bajo no descarta (lo marca la etiqueta); el enfoque win rate de antes sí',
-      'all' in ps2.RUN_FOCUSES and ps2.accept(seg(10), seg(10), full, 'all') is None and ps2.accept(seg(10), seg(10), full, 'wr') is not None)
+check('E1: unificada: un PF bajo no descarta (lo marca la etiqueta); p149: sin enfoques',
+      ps2.accept(seg(10), seg(10), full) is None and not hasattr(ps2, 'RUN_FOCUSES') and not hasattr(ps2, 'WR_MIN_PF'))
 rc = ps2.row_cfg(dict(ss.BASE, sl_pct=1.0, tp_pct=2.0, trailing_mode='atr', tp1_close_pct=50.0, trailing_after_tp1=True,
                       allowed_regimes=['TRENDING']))
 check('E2: la fila guarda «trailing solo para el resto» (con cierre parcial) y los regímenes permitidos (3c)',

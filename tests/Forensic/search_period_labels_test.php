@@ -39,8 +39,8 @@ if (is_file($file)) {
 $c = (string) @file_get_contents("{$root}/app/Http/Controllers/ParamSearchController.php");
 $v = (string) @file_get_contents("{$root}/resources/views/param-search/board.blade.php");   // p145 (D-86): «Resultados de búsqueda»
 $b = (string) @file_get_contents("{$root}/app/Services/SearchResultsBoard.php");
-$check('C1: el controlador entrega period_labels desde el período guardado',
-    str_contains($c, "'period_labels'  => \\App\\Support\\SearchPeriodLabels::build(\$r['period'] ?? null),"));
+$check('C1: p149: el estado de una búsqueda ya no lleva period_labels (lo lleva cada fila de «Resultados de búsqueda»)',
+    ! str_contains($c, "'period_labels'"));
 $check('C2: cada fila de «Resultados de búsqueda» lleva el total de su búsqueda con el último día que cuenta',
     str_contains($b, "'period' => SearchPeriodLabels::build(\$res['period'] ?? null),")
     && str_contains($v, '${SB.esc(r.period.total)}'));

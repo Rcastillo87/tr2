@@ -11,7 +11,10 @@ use Illuminate\Support\Facades\Log;
  *  - por selección en «Resultados de búsqueda» (filas sueltas o todas las del filtro);
  *  - antes de ejecutar una búsqueda nueva, los resultados anteriores de esa estrategia en las mismas monedas y
  *    temporalidades que la búsqueda va a probar («Sí, borrar y ejecutar»);
- *  - (p147) al rebuscar, las que ya no cumplen.
+ *  - (p147) al rebuscar, las que ya no cumplen;
+ *  - (p149) limpieza: búsquedas «tapadas» (una más nueva de la misma estrategia volvió a probar TODAS sus monedas y
+ *    temporalidades: ninguna fila se ve), de estrategias pausadas (una vez, al instalar p149) y fallidas o canceladas
+ *    de más de un día. Con respaldo JSON completo antes de borrar.
  * Se borra la FILA de la búsqueda (esa configuración, con sus monedas); el resto de la búsqueda queda. Si la búsqueda se
  * queda sin nada que mostrar, se borra entera. Cada fila borrada deja un registro en param_search_deletions (quién,
  * cuándo, por qué, estrategia, monedas, métricas, configuración y su backtest si lo tenía). Los backtests ya creados,
@@ -19,7 +22,12 @@ use Illuminate\Support\Facades\Log;
  */
 class SearchResultsCleaner
 {
-    public const REASONS = ['selection', 'before_run', 'rebuscar'];
+    public const REASONS = ['selection', 'before_run', 'rebuscar', 'tapada', 'pausada'];
+
+    /** p149: respaldo (JSON completo) de las búsquedas que se borran al limpiar: storage/app/search_backups. */
+    public const BACKUP_DIR = 'app/search_backups';
+    /** p149: fallidas o canceladas: se borran pasado un día (ya no tienen nada que mostrar). */
+    public const FAILED_KEEP_HOURS = 24;
 
     public function __construct(private readonly ParamSearchService $service)
     {
@@ -48,7 +56,7 @@ class SearchResultsCleaner
                     return;
                 }
                 $shown = [];
-                foreach ($this->service->displayRows($run, 'survivors') as $r) {
+                foreach ($this->service->displayRows($run) as $r) {
                     $shown[(string) $r['id']] = $r;
                 }
                 $results = (array) $run->results;
@@ -64,7 +72,7 @@ class SearchResultsCleaner
                 $run->results = $results;
                 $run->save();
                 $out['rows'] += count($removed);
-                $left = array_filter($this->service->displayRows($run, 'survivors'), fn ($r) => ! empty($r['creatable']));
+                $left = array_filter($this->service->displayRows($run), fn ($r) => ! empty($r['creatable']));
                 if ($left === []) {
                     $run->delete();   // sin nada que mostrar: la búsqueda se borra entera (sus filas ya quedaron registradas)
                     $out['runs_deleted']++;
@@ -88,7 +96,7 @@ class SearchResultsCleaner
         if (! $new->replaces_run_id || $new->status !== 'done') {
             return null;
         }
-        $creatable = fn (ParamSearchRun $r) => array_values(array_filter($this->service->displayRows($r, 'survivors'), fn ($x) => ! empty($x['creatable'])));
+        $creatable = fn (ParamSearchRun $r) => array_values(array_filter($this->service->displayRows($r), fn ($x) => ! empty($x['creatable'])));
         $newRows = $creatable($new);
         $old = ParamSearchRun::find($new->replaces_run_id);
         if (! $old || $old->isActive()) {   // ya se borró (a mano) mientras tanto: todo lo de la nueva es nuevo
@@ -146,7 +154,7 @@ class SearchResultsCleaner
         $out = [];
         $runs = $ids === [] ? [] : ParamSearchRun::with('strategy:id,name,active')->whereIn('id', $ids)->orderByDesc('id')->get();
         foreach ($runs as $run) {
-            foreach ($this->service->displayRows($run, 'survivors') as $r) {
+            foreach ($this->service->displayRows($run) as $r) {
                 if (! empty($r['creatable']) && self::matches($r, $symbols, $intervals)) {
                     $out[] = ['run' => $run->id, 'row' => (string) $r['id'], 'strategy_id' => $run->strategy_id,
                               'strategy' => $run->strategy->name, 'interval' => (string) $r['interval'], 'coins' => self::coins($r),
@@ -164,6 +172,109 @@ class SearchResultsCleaner
     public static function coins(array $row): array
     {
         return ($row['symbol'] ?? null) !== null ? [(string) $row['symbol']] : array_values(array_map('strval', (array) ($row['survivors'] ?? [])));
+    }
+
+    /**
+     * p149: limpieza. $strategyId null = todas. $paused = también las búsquedas de estrategias pausadas (solo a pedido).
+     * Devuelve cuántas búsquedas y filas se borraron por motivo, y el archivo de respaldo (null si no hubo nada).
+     * @return array{tapada: int, pausada: int, failed: int, rows: int, backup: ?string}
+     */
+    public function purge(?int $strategyId = null, bool $paused = false, ?int $userId = null): array
+    {
+        $q = ParamSearchRun::query()->whereNotIn('status', ParamSearchRun::ACTIVE)
+            ->with('strategy:id,active')->orderByDesc('id');
+        if ($strategyId !== null) {
+            $q->where('strategy_id', $strategyId);
+        }
+        $runs = $q->get(['id', 'strategy_id', 'status', 'intervals', 'search_symbols', 'finished_at', 'created_at']);
+        $plain = $runs->map(fn (ParamSearchRun $r) => ['id' => $r->id, 'strategy_id' => $r->strategy_id, 'status' => $r->status,
+            'intervals' => (array) $r->intervals, 'search_symbols' => (array) $r->search_symbols,
+            'active' => (bool) ($r->strategy?->active ?? false),
+            'at' => ($r->finished_at ?? $r->created_at)?->getTimestamp()])->all();
+        $pick = self::purgePlan($plain, $paused, time());
+        $out = ['tapada' => count($pick['tapada']), 'pausada' => count($pick['pausada']), 'failed' => count($pick['failed']),
+                'rows' => 0, 'backup' => null];
+        $all = array_merge($pick['tapada'], $pick['pausada'], $pick['failed']);
+        if ($all === []) {
+            return $out;
+        }
+        $out['backup'] = $this->backup($all);   // antes de borrar nada
+        foreach (['tapada' => $pick['tapada'], 'pausada' => $pick['pausada']] as $reason => $ids) {
+            foreach ($ids as $id) {
+                $res = ParamSearchRun::whereKey($id)->first(['id', 'results'])?->results;
+                $items = [];
+                foreach ((array) (is_array($res) ? $res['rows'] ?? [] : []) as $r) {
+                    if (is_array($r) && isset($r['id'])) {
+                        $items[] = ['run' => $id, 'row' => (string) $r['id']];
+                    }
+                }
+                if ($items !== []) {
+                    $out['rows'] += $this->deleteRows($items, $userId, $reason)['rows'];   // con registro de cada fila
+                }
+                ParamSearchRun::whereKey($id)->whereNotIn('status', ParamSearchRun::ACTIVE)->delete();   // ya sin filas
+            }
+        }
+        ParamSearchRun::whereIn('id', $pick['failed'])->whereIn('status', ['failed', 'cancelled'])->delete();   // sin resultados
+        Log::info('[BUSQUEDA] Limpieza: ' . json_encode($out));
+
+        return $out;
+    }
+
+    /** Respaldo JSON completo (todas las columnas, resultados incluidos) antes de borrar. */
+    private function backup(array $ids): string
+    {
+        $dir = storage_path(self::BACKUP_DIR);
+        if (! is_dir($dir)) {
+            mkdir($dir, 0750, true);
+        }
+        $file = $dir . '/busquedas-' . gmdate('Ymd-His') . '-' . substr(md5(implode(',', $ids)), 0, 6) . '.json';
+        $data = DB::table('param_search_runs')->whereIn('id', $ids)->orderBy('id')->get()->map(fn ($r) => (array) $r)->all();
+        if (file_put_contents($file, json_encode($data, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)) === false) {
+            throw new \RuntimeException("no se pudo escribir el respaldo {$file}: no se borró nada");
+        }
+
+        return $file;
+    }
+
+    /**
+     * Qué se borra (pura: se prueba sin base). $runs de la más nueva a la más vieja (terminadas, fallidas o canceladas).
+     *  - tapada: terminada y cada (temporalidad, moneda) que probó la volvió a probar una búsqueda TERMINADA más nueva
+     *    de la misma estrategia (la regla de «Resultados de búsqueda»: ninguna de sus filas se ve).
+     *  - pausada: terminada, de una estrategia pausada (solo con $paused).
+     *  - failed: fallida o cancelada de más de FAILED_KEEP_HOURS.
+     * @return array{tapada: list<int>, pausada: list<int>, failed: list<int>}
+     */
+    public static function purgePlan(array $runs, bool $paused, int $now): array
+    {
+        $owner = [];
+        $out = ['tapada' => [], 'pausada' => [], 'failed' => []];
+        foreach ($runs as $r) {
+            if ($r['status'] !== 'done') {
+                if (in_array($r['status'], ['failed', 'cancelled'], true) && $r['at'] !== null
+                    && $now - (int) $r['at'] > self::FAILED_KEEP_HOURS * 3600) {
+                    $out['failed'][] = (int) $r['id'];
+                }
+                continue;
+            }
+            $keys = [];
+            foreach ($r['intervals'] as $iv) {
+                foreach ($r['search_symbols'] as $sym) {
+                    $keys[] = "{$r['strategy_id']}|{$iv}|{$sym}";
+                }
+            }
+            $covered = $keys !== [];
+            foreach ($keys as $k) {
+                $covered = $covered && isset($owner[$k]);
+                $owner[$k] ??= $r['id'];
+            }
+            if ($paused && ! $r['active']) {
+                $out['pausada'][] = (int) $r['id'];
+            } elseif ($covered) {
+                $out['tapada'][] = (int) $r['id'];
+            }
+        }
+
+        return $out;
     }
 
     /** p148: ¿esa búsqueda probó alguna de esas temporalidades y alguna de esas monedas? (sin leer sus resultados) */

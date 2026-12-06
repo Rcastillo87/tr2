@@ -48,14 +48,12 @@ if ($ok) {
 $svcSrc = (string) file_get_contents("{$root}/app/Services/ParamSearchService.php");
 $ctl = (string) file_get_contents("{$root}/app/Http/Controllers/ParamSearchController.php");
 $view = (string) file_get_contents("{$root}/resources/views/param-search/board.blade.php");   // p145 (D-86)
-$check('B1: las filas por debajo del mínimo se saltan (todas las búsquedas, sin aviso; p145: ParamSearchService::displayRows)',
-    str_contains($svcSrc, "\$sumS = \$this->summarize(\$row, \$symS);\n            if (! self::passesMinReturn(\$sumS)) {   // D-58: menos de +5 % en 24 meses: no se muestra\n                continue;")
-    && str_contains($ctl, '$rows = $this->service->displayRows($run, $mode);'));
+$check('B1: las filas por debajo del mínimo se saltan (todas las búsquedas, sin aviso; ParamSearchService::displayRows)',
+    str_contains($svcSrc, "\$summary = \$this->summarize(\$row, self::rowSymbols(\$row));\n            if (! self::passesMinReturn(\$summary)) {   // D-58: menos de +5 % en 24 meses: no se muestra\n                continue;"));
 $check('B2: creatable() rechaza lo que no se muestra (no se crea por un id directo)',
-    str_contains($svcSrc, "public function creatable(ParamSearchRun \$run, array \$row): bool\n    {\n        return \$this->meetsMinReturn(\$run, \$row)   // D-58: lo que no se muestra no se crea\n            && self::creatableRule("));
-$check('B3: meetsMinReturn usa las monedas de la vista por defecto (survivors) y summarize()',
-    str_contains($svcSrc, "self::passesMinReturn(\$this->summarize(\$row, self::rowSymbols(self::versionOf(\$run->results), \$row, 'survivors')))")
-    && str_contains($svcSrc, "\$symS = self::rowSymbols(\$version, \$row, 'survivors');"));
+    str_contains($svcSrc, "public function creatable(ParamSearchRun \$run, array \$row): bool\n    {\n        return \$this->meetsMinReturn(\$run, \$row) && self::creatableRule(\$row);"));
+$check('B3: meetsMinReturn usa las monedas de la fila y summarize()',
+    str_contains($svcSrc, "self::passesMinReturn(\$this->summarize(\$row, self::rowSymbols(\$row)))"));
 $check('B6: el texto ya no dice que la prueba final «no eligió ni aceptó»',
     ! str_contains($view, 'no eligió ni aceptó') && ! str_contains($view, 'que no eligieron ni aceptaron')
     && ! str_contains($view, 'la prueba final solo se muestra.'));

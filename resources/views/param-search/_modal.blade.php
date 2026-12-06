@@ -60,7 +60,7 @@
     const URL_SHOW = @json(route('strategies.search.show', '__RUN__'));
     const URL_PREVIOUS = @json(route('strategies.search.previous'));   // p146 (D-86)
     const PREFERRED = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'XRPUSDT'];
-    let opt = null, target = null, mode = 'interval', iv = null, coins = new Set(), sltp = 'both';
+    let opt = null, target = null, mode = 'interval', iv = null, coins = new Set();
     // D-45 (p93): qué SL/TP se prueban. 'fixed' = como siempre (default)
     const SLTP = {
         fixed: ['SL y TP en %: 1 % / 2 %, 1,5 % / 3 %…', 'Prueba solo SL y TP fijos, exactamente como hasta ahora.'],
@@ -143,7 +143,7 @@
         coins = new Set(b.dataset.all === '1' ? available() : []); render(); });
 
     async function open(t, optionsId) {
-        target = t; opt = null; mode = 'interval'; iv = '240'; coins = new Set(); sltp = 'both';
+        target = t; opt = null; mode = 'interval'; iv = '240'; coins = new Set();
         $('sbTitle').textContent = t.all ? '🔍 Buscar en todas las estrategias' : '🔍 Buscar configuración';
         $('sbSub').textContent = 'Cargando opciones…';
         $('sbStart').textContent = $('sbStart').dataset.label = t.all ? `Buscar en las ${t.all} estrategias` : 'Iniciar búsqueda';
@@ -177,7 +177,12 @@
     async function askPrevious(base) {
         let prev;
         try { prev = await SB.api(URL_PREVIOUS, { method: 'POST', body: JSON.stringify({ ...base, strategy: target.all ? null : target.id }) }); }
-        catch (e) { return false; }   // si no se puede consultar, se ejecuta sin borrar nada
+        catch (e) {   // p149: nunca en silencio (antes se ejecutaba sin preguntar si la consulta fallaba)
+            const r = await Swal.fire({ ...SB.SWAL, icon: 'warning', title: 'No se pudo revisar los resultados anteriores',
+                html: `${SB.esc(e.message)}<br><br>Puedes ejecutar sin borrar nada, o cancelar e intentarlo de nuevo.`,
+                showCancelButton: true, confirmButtonText: 'Ejecutar sin borrar', cancelButtonText: 'Cancelar' });
+            return r.isConfirmed ? false : null;
+        }
         if (!prev.total) return false;
         const fmt = iso => iso ? new Date(iso).toLocaleDateString('es-CO', { day: '2-digit', month: 'short' }) : '';
         const list = prev.groups.slice(0, 12).map(g => `<li>${target.all ? SB.esc(g.strategy) + ' · ' : ''}${SB.esc(g.coins)} ${SB.esc(SB.LABEL[g.interval] || g.interval)}`
@@ -197,7 +202,7 @@
 
     window.sbStart = async function () {
         busy('⏳ Revisando resultados anteriores…');
-        const base = { mode, sltp, intervals: mode === 'interval' ? [iv] : [], symbols: [...coins] };
+        const base = { mode, intervals: mode === 'interval' ? [iv] : [], symbols: [...coins] };
         const del = await askPrevious(base);
         if (del === null) { busy(null); return; }   // Cancelar: no se ejecuta nada
         busy(del ? '⏳ Borrando anteriores y lanzando…' : '⏳ Lanzando…');

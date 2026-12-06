@@ -1,6 +1,5 @@
 {{-- Estilos del módulo "Buscar configuración" (autocontenidos: no dependen de recompilar Tailwind) --}}
 <style>
-    .sb-accent { --sb-a: #8B5CF6; --sb-a-soft: rgba(139, 92, 246, .14); }
     .btn-search { background: #8B5CF6; }
     .btn-search[disabled] { opacity: .45; cursor: not-allowed; transform: none; filter: none; }
     .sb-chip { display: inline-flex; align-items: center; gap: 6px; margin-top: 5px; padding: 2px 8px; border-radius: 999px; font-size: 10px;
@@ -65,10 +64,6 @@
     .sb-ok { color: var(--color-profit); } .sb-now { color: #C4B5FD; } .sb-wait { color: var(--color-text-muted); }
     .sb-pos { color: var(--color-profit); } .sb-neg { color: var(--color-loss); } .sb-muted { color: var(--color-text-muted); }
     .sb-sub { display: block; font-size: 10px; color: var(--color-text-muted); }
-    .sb-kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
-    .sb-kpi { background: var(--color-surface); border: 1px solid var(--color-border-soft); border-radius: 8px; padding: 10px 12px; }
-    .sb-kpi span { font-size: 10px; color: var(--color-text-muted); text-transform: uppercase; letter-spacing: .04em; }
-    .sb-kpi b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; }
     table.sb-rs { width: 100%; min-width: 1100px; border-collapse: collapse; font-size: 12px; }
     table.sb-rs th { background: var(--color-surface-raised); color: var(--color-text-muted); font-weight: 500; padding: 9px 8px; text-align: left; white-space: nowrap; }
     table.sb-rs th.r, table.sb-rs td.r { text-align: right; }
@@ -89,8 +84,6 @@
                flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; box-shadow: 0 -6px 20px rgba(0, 0, 0, .35); z-index: 5; }
     .sb-foot select { background: var(--color-surface); color: var(--color-text-primary); border: 1px solid var(--color-border-strong); border-radius: 6px;
                       padding: 6px 8px; font-size: 12px; }
-    .sb-hrow { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; align-items: center; padding: 9px 12px;
-               border-top: 1px solid var(--color-border-soft); font-size: 12px; }
     /* paso 4: modos, reglas y resultados v2 */
     .sb-mode { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .sb-mode button { text-align: left; border: 1px solid var(--color-border-strong); background: var(--color-surface); border-radius: 10px;
@@ -112,34 +105,11 @@
     .sb-dup { font-size: 10px; color: var(--color-text-muted); margin-top: 4px; }
     .sb-qd b { color: var(--color-profit); }
     .sb-cards { display: none; }
-    /* v3: enfoque, pestañas por moneda, tramos, historial */
-    .sb-focus { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-    .sb-focus button { text-align: left; border: 1px solid var(--color-border-strong); background: var(--color-surface); border-radius: 10px;
-                       padding: 10px 12px; color: var(--color-text-secondary); cursor: pointer; display: grid; gap: 3px; align-content: start; }
-    .sb-focus button b { color: var(--color-text-primary); font-size: 13px; }
-    .sb-focus button small { font-size: 11px; color: var(--color-text-muted); line-height: 1.35; }
-    .sb-focus button.on { border-color: #8B5CF6; background: rgba(139, 92, 246, .14); }
-    .sb-focus button.on b { color: #DDD6FE; }
-    .sb-sltp-box { border: 1px solid rgba(77, 143, 232, .45); border-radius: 12px; padding: 12px; background: rgba(77, 143, 232, .05); }
-    .sb-sltp button.on { border-color: #4D8FE8; background: rgba(77, 143, 232, .16); }
-    .sb-sltp button.on b { color: #CFE0F8; }
-    .sb-tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--color-border-soft); }
-    .sb-tab { border: 0; border-bottom: 2px solid transparent; background: none; padding: 10px 14px; font-size: 13px; font-weight: 600;
-              color: var(--color-text-muted); cursor: pointer; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; }
-    .sb-tab.on { border-bottom-color: #8B5CF6; color: var(--color-text-primary); }
-    .sb-tab i { font-style: normal; font-size: 10px; padding: 2px 7px; border-radius: 999px; background: var(--color-surface-raised); color: var(--color-text-muted); }
-    .sb-tab i.ok { background: #16331F; color: var(--color-profit); }
-    table.sb-rs th.key { color: #C4B5FD; }
-    .sb-near { display: grid; gap: 6px; font-size: 12px; }
-    table.sb-hist { width: 100%; min-width: 900px; border-collapse: collapse; font-size: 12px; }
-    table.sb-hist th { background: var(--color-surface-raised); color: var(--color-text-muted); font-weight: 500; padding: 8px 10px; text-align: left; white-space: nowrap; }
-    table.sb-hist td { padding: 9px 10px; border-top: 1px solid var(--color-border-soft); vertical-align: top; }
-    .sb-badge.focus { background: rgba(139, 92, 246, .16); color: #C4B5FD; }
     .sb-btn.sm { padding: 6px 10px; font-size: 11px; }
+    .sb-spin { display: inline-block; width: 14px; height: 14px; border: 2px solid rgba(167, 139, 250, .3); border-top-color: #A78BFA;
+               border-radius: 50%; vertical-align: -2px; margin-right: 6px; animation: sb-spin .8s linear infinite; }
+    @keyframes sb-spin { to { transform: rotate(360deg); } }
     @media (max-width: 760px) {
-        .sb-focus { grid-template-columns: 1fr; }
-        .sb-kpis { grid-template-columns: repeat(2, 1fr); }
-        .sb-kpis .sb-kpi:last-child { grid-column: span 2; }
         .sb-lock { grid-template-columns: repeat(2, 1fr); }
         .sb-seg { grid-template-columns: repeat(3, 1fr); }
         .sb-table { display: none; }

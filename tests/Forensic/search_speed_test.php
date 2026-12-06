@@ -93,7 +93,7 @@ namespace {
     $check('R4: 40 filas en menos de 0,5 s', $dt < 0.5, round($dt, 3));
     \App\Models\ParamSearchRun::$reads = 0;
     $svc->creatable($run, $rows[0]);
-    $check('R5: creatable() de una fila: una lectura', \App\Models\ParamSearchRun::$reads === 1, \App\Models\ParamSearchRun::$reads);
+    $check('R5: creatable() de una fila: a lo sumo una lectura (p149: ninguna)', \App\Models\ParamSearchRun::$reads <= 1, \App\Models\ParamSearchRun::$reads);
 
     // ── A: aviso al ejecutar ──
     require_once "{$root}/app/Services/SearchResultsCleaner.php";
@@ -127,7 +127,7 @@ namespace {
         && str_contains($view, '<span class="sb-badge run">En curso · ${mmss(el)}</span>') && str_contains($view, 'faltan ~')
         && str_contains($view, "['datos', 'Cargando velas'], ['busqueda', 'Probando combinaciones'], ['fin', 'Quedándose con las rentables']")
         && str_contains($view, ".º en turno") && str_contains($view, 'data-cancel="${s.id}"'));
-    $check('P4: aviso al terminar (rentables) o si falló / se canceló', str_contains($view, '✓ Terminó: ${what} · ${s.survivors ?? 0} configuración(es) rentable(s)')
+    $check('P4: aviso al terminar (rentables) o si falló / se canceló', str_contains($view, '✓ Terminó: ${what} · ${s.survivors} configuración(es) rentable(s)')
         && str_contains($view, "s.status === 'cancelled' ? '⏹ Cancelada' : '✗ Falló'"));
     $check('P5: la ventana dice qué está haciendo (revisando / lanzando) y vuelve a su texto si se cancela o falla',
         str_contains($mod, "busy('⏳ Revisando resultados anteriores…');") && str_contains($mod, "busy(del ? '⏳ Borrando anteriores y lanzando…' : '⏳ Lanzando…');")

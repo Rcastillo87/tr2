@@ -1,8 +1,7 @@
 """
 Fase 12 · 1A (D-38): la búsqueda del módulo Estrategias usa tres tramos.
   60 % ELEGIR · 20 % VALIDAR (la configuración se acepta solo si también gana aquí) · 20 % PRUEBA FINAL (solo informa).
-Ningún trade cuenta en dos tramos; la prueba final nunca cambia qué se acepta; las búsquedas v3 (dos tramos) se siguen
-leyendo; los modos de consola conservan sus dos tramos. Sin DB: datos sintéticos y el motor real.
+Ningún trade cuenta en dos tramos; la prueba final nunca cambia qué se acepta. Sin DB: datos sintéticos y el motor real.
 Uso: cd python-engine && venv/bin/python ../tests/Forensic/search_three_segments_test.py
 """
 import json
@@ -46,7 +45,8 @@ end_n = ps.naive_utc(end)
 code = ("class T(BaseStrategy):\n    def generate_signals(self, df):\n        import numpy as np\n        df = df.copy()\n"
         "        x = np.random.default_rng(3).random(len(df))\n        df['signal'] = 0\n        df.loc[x < 0.04, 'signal'] = 1\n"
         "        df.loc[x > 0.96, 'signal'] = -1\n        return df\n")
-configs = ps.sample_configs(4, 5, 'cons')
+from cli import staged_search as ss  # noqa: E402
+configs = [ss.clean(c) for c in ss.stage1()][:4]
 if cuts:
     c1, c2 = cuts(start, end)
     out = ps.evaluate_segments('t', code, {}, 'XAUSDT', '60', configs, start, [c1, c2], end_n)
@@ -61,17 +61,13 @@ if cuts:
     crossed = sum(s_[0]['cross'] + s_[1]['cross'] for _, s_, _ in out)
     check('M4 la operación que abre antes de un corte y cierra después no cuenta en ningún tramo (N-03): se informa aparte',
           crossed > 0 and all(s_[2]['cross'] == 0 for _, s_, _ in out), crossed)
-    two = ps.evaluate('t', code, {}, 'XAUSDT', '60', configs, start, c1, end_n)
-    seg2 = ps.evaluate_segments('t', code, {}, 'XAUSDT', '60', configs, start, [c1], end_n)
-    check('M3 consola (evaluate, dos tramos) = evaluate_segments con un solo corte',
-          [(i, a, b, f) for i, a, b, f in two] == [(i, s_[0], s_[1], f) for i, s_, f in seg2])
 
 # 3. La prueba final solo informa
-cfgs = {'60': ps.sample_configs(3, 1, 'gain')}
+cfgs = {'60': configs[:3]}
 per = {('60', 0): {'SOL': (seg(100), seg(40), full(), seg(-30))},     # pasa la validación, pierde en la prueba final
        ('60', 1): {'SOL': (seg(100), seg(-10), full(), seg(90))},     # pierde la validación, gana la prueba final
        ('60', 2): {'SOL': (seg(100), seg(40), full(), seg(25))}}
-rows, near = ps.symbol_mode_rows(per, cfgs, 'gain', ['SOL'])
+rows, near = ps.symbol_mode_rows(per, cfgs, ['SOL'])
 ids = sorted(r['id'] for r in rows)
 check('P1 por moneda: se aceptan las que pasan la validación, gane o pierda la prueba final', ids == ['SOL-60-0', 'SOL-60-2'], ids)
 check('P2 la prueba final NO rescata a la que perdió la validación', [n['id'] for n in near['SOL']] == ['SOL-60-1']
@@ -83,15 +79,12 @@ check('P3 cada fila trae la prueba final (retorno y operaciones)', r0.get('test'
 syms = ['BTC', 'ETH', 'SOL', 'XRP']
 per = {('60', 0): {'BTC': (seg(100), seg(40), full(), seg(10)), 'ETH': (seg(60), seg(20), full(), seg(-50)),
                    'SOL': (seg(50), seg(10), full(), seg(5)), 'XRP': (seg(-200), seg(-100), full(ret=-3), seg(-80))}}
-rows, near, need = ps.interval_mode_rows(per, cfgs, 'gain', syms)
+rows, near, need = ps.interval_mode_rows(per, cfgs, syms)
 exp = round((10 - 50 + 5 - 80) / (ps.INITIAL * 4) * 100, 2)
 check('P4 por temporalidad: prueba final promediada sobre TODAS las monedas (también la perdedora)',
       rows and rows[0].get('test', {}).get('ret') == exp, (rows[0].get('test') if rows else None, exp))
 
-# 4. Búsquedas v3 guardadas (tres elementos por moneda): sin prueba final y sin romper
-per3 = {('60', 0): {'SOL': (seg(100), seg(40), full())}}
-rows, _ = ps.symbol_mode_rows(per3, cfgs, 'gain', ['SOL'])
-check('V1 tuplas v3 (sin prueba final): misma fila de siempre, sin clave test', rows and 'test' not in rows[0], rows[0].keys() if rows else None)
+# 4. Filas serializables a JSON
 try:
     json.dumps(rows)
     check('V2 filas serializables a JSON', True)

@@ -70,7 +70,7 @@ $svcSrc = (string) @file_get_contents("{$root}/app/Services/ParamSearchService.p
 preg_match('/public function displayRows\(.*?\n    }\n/s', $svcSrc, $m);
 $dr = $m[0] ?? '';
 $check('W1: las filas que se muestran usan createdStates() y no exponen el token',
-    str_contains($res, '$this->service->displayRows($run, $mode)') && str_contains($dr, '$this->createdStates($run, $results)')
+    str_contains($dr, '$this->createdStates($run, $results)')
     && str_contains($dr, "array_diff_key(\$created[\$row['id']], ['token' => true])") && ! str_contains($dr, "\$run->results['created']"));
 $lock = strpos($cre, 'lockForUpdate()');
 $blk = strpos($cre, 'ParamSearchService::creationBlock(');
@@ -80,7 +80,7 @@ $check('W2: create(): bloquea la búsqueda -> rechaza creado/en curso -> reserva
     $lock !== false && $blk !== false && $mark !== false && $disp !== false && $lock < $blk && $blk < $mark && $mark < $disp
     && str_contains($cre, 'DB::transaction('), [$lock, $blk, $mark, $disp]);
 $check('W3: create() reserva con token y lo pasa al job; ids sin repetir', str_contains($cre, "'token' => \$token")
-    && (bool) preg_match('/dispatch\(\$run->id, \$ids, \$data\[\'symbols\'\], \$request->user\(\)->id, \$token\)/', $cre)
+    && str_contains($cre, 'dispatch($run->id, $ids, $request->user()->id, $token)')
     && str_contains($cre, 'array_unique($data[\'rows\'])'));
 $job = (string) @file_get_contents("{$root}/app/Jobs/CreateBacktestsFromSearchJob.php");
 $check('W4: el job salta filas creadas o ajenas antes de crear y marca su token al empezar',
