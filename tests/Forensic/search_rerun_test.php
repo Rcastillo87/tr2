@@ -117,7 +117,7 @@ $check('V2: botón ↻ Rebuscar (deshabilitado antes de 1 mes con los días que 
 $check('V3: confirmación explica qué pasa (se mantiene / ya no cumple / nueva; si falla queda igual; no toca Paper ni Real)',
     str_contains($view, "URL_RERUN = @json(route('strategies.search.rerun', '__RUN__'))") && str_contains($view, 'Si falla o la cancelas, la búsqueda anterior queda igual.')
     && str_contains($view, 'Backtests, Paper y Real no se tocan.'));
-$check('V4: barra de arriba: «↻ Rebúsqueda de #N»', str_contains($view, '↻ Rebúsqueda de #${s.replaces_run_id}'));
+$check('V4: barra de arriba: «↻ Rebúsqueda de #N»', str_contains($view, '(↻ rebúsqueda de #${s.replaces_run_id})'));
 
 echo "\nRESULTADO: " . ($fails === 0 ? 'TODO OK' : "{$fails} FALLO(S)") . "\n";
 exit($fails ? 1 : 0);

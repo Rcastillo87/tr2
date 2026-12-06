@@ -42,7 +42,7 @@ $b = (string) @file_get_contents("{$root}/app/Services/SearchResultsBoard.php");
 $check('C1: el controlador entrega period_labels desde el período guardado',
     str_contains($c, "'period_labels'  => \\App\\Support\\SearchPeriodLabels::build(\$r['period'] ?? null),"));
 $check('C2: cada fila de «Resultados de búsqueda» lleva el total de su búsqueda con el último día que cuenta',
-    str_contains($b, "'period' => SearchPeriodLabels::build(\$run->results['period'] ?? null),")
+    str_contains($b, "'period' => SearchPeriodLabels::build(\$res['period'] ?? null),")
     && str_contains($v, '${SB.esc(r.period.total)}'));
 $check('C3: las fechas de cada tramo van en el rótulo, escapadas',
     str_contains($v, "(r.period.segments || []).map((s, i) => ['Elegir', 'Validación', 'Prueba final'][i] + ': ' + s).join(' · ')")

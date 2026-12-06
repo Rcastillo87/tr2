@@ -48,12 +48,27 @@ class ParamSearchController extends Controller
     {
         $this->service->reapStale();
         $data = $board->rows($this->boardFilters($request));
-        $active = ParamSearchRun::with('strategy:id,name,code')->whereIn('status', ParamSearchRun::ACTIVE)->orderBy('id')->get()
-            ->map(fn (ParamSearchRun $r) => $this->state($r))->all();
 
-        return response()->json($data + ['active' => $active,
+        return response()->json($data + ['active' => $this->activeStates(),
             'history_url' => route('backtesting.history'), 'fresh_days' => SearchResultsBoard::FRESH_DAYS,
             'stale_days' => SearchResultsBoard::STALE_DAYS]);
+    }
+
+    /** p148: avance de las búsquedas en cola o en curso (liviano, sin las filas de resultados): el panel lo consulta cada 4 s. */
+    public function boardActive(): JsonResponse
+    {
+        $this->service->reapStale();
+
+        return response()->json(['active' => $this->activeStates()]);
+    }
+
+    /** En cola o en curso, en orden de turno; las que esperan llevan su turno (1 = la siguiente). */
+    private function activeStates(): array
+    {
+        $turn = 0;
+
+        return ParamSearchRun::with('strategy:id,name,code')->whereIn('status', ParamSearchRun::ACTIVE)->orderBy('id')->get()
+            ->map(fn (ParamSearchRun $r) => $this->state($r) + ['turn' => $r->status === 'queued' ? ++$turn : 0])->all();
     }
 
     /** @return array{strategy: ?int, symbol: ?string, interval: ?string} */

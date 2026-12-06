@@ -99,8 +99,26 @@ del dueño, D-69 a D-72 (p120, p123–p125). Resumen: «Cierre del ciclo 6» aba
 | p143 | `a9381d7` | Pausar / encender Paper desde su pantalla (solo Paper); al encender, opción de borrar todo su historial con respaldo | D-84 |
 | p144 | `872acbe` | Estrategia preferida por moneda para Real (★ en el Historial): decide cuál abre si dos de la misma moneda dan señal a la vez | D-85 |
 | p145 | `399c613` | «Resultados de búsqueda»: todas las búsquedas juntas con filtros por estrategia, moneda y temporalidad; reemplaza la página de cada búsqueda | D-86 |
-| p146 | (pendiente) | Borrar resultados seleccionados (o todos los del filtro), aviso al ejecutar con resultados anteriores y auditoría de borrados | D-86 |
-| p147 | (este) | ↻ Rebuscar (desde 1 mes): relanza la búsqueda completa y al terminar la reemplaza (se mantiene / ya no cumple / nueva, con registro) | D-86 |
+| p146 | `b6865dc` | Borrar resultados seleccionados (o todos los del filtro), aviso al ejecutar con resultados anteriores y auditoría de borrados | D-86 |
+| p147 | `7088e97` | ↻ Rebuscar (desde 1 mes): relanza la búsqueda completa y al terminar la reemplaza (se mantiene / ya no cumple / nueva, con registro) | D-86 |
+| p148 | (este) | «Resultados de búsqueda» de ~60 s a menos de 1 s (el JSON se leía varias veces por fila); aviso al ejecutar con prefiltro; panel de avance de las búsquedas en curso | D-86 |
+
+### Rapidez y panel de avance (p148) — 05-dic · D-86
+- **Medido en el servidor (dueño):** la pantalla tardaba 58,7 s (1.439 filas) y el aviso «Ya hay resultados» con «Buscar
+  en todas» 73,2 s; la ventana quedaba quieta sin decir nada.
+- **Causa:** el cast `array` de Eloquent decodifica el JSON de resultados ENTERO en cada `$run->results`, y
+  `displayRows` lo leía unas 6 veces por fila (versión, monedas, «se puede crear», mínimo de retorno), además de
+  resumir cada fila 3 veces. Con 100 búsquedas de ~120 KB: miles de decodificaciones por carga.
+- **Arreglo:** `displayRows` lee el JSON una vez por búsqueda y resume cada fila una vez (`rowSymbols`,
+  `creatableRule`, `versionOf`); la pantalla lee el JSON una vez por búsqueda; el aviso (`previous`) mira primero solo
+  temporalidades y monedas de cada búsqueda (`mayMatch`) y lee el JSON solo de las que coinciden. Mismo resultado
+  (comparado fila por fila con el código anterior): 50 búsquedas × 60 filas de 11,8 s a 0,11 s en local.
+- **Panel de avance** (como la página vieja): por búsqueda en curso, barra, backtests hechos de cuántos, nota de etapa,
+  tiempo, faltante estimado, etapas ✓ ● ○ y Cancelar; las de la cola con su turno. Consulta liviana cada 4 s
+  (`/strategies/resultados/activas`, sin filas); cuando una termina, aviso (rentables, o falló / cancelada) y la tabla
+  se recarga una vez. La ventana de buscar dice «⏳ Revisando resultados anteriores…» / «⏳ Lanzando…».
+- **Pruebas:** `search_speed_test.php` (modelo simulado que cuenta lecturas del JSON); fallan con el código anterior;
+  mutaciones 13/13; se ajustan 5 pruebas estáticas al código nuevo; regresión completa.
 
 ### ↻ Rebuscar (p147) — 05-dic · D-86 (3 de 3)
 - **Pedido del dueño:** «volver a lanzar la configuración global de la búsqueda y actualizar los estatus: borrar las que

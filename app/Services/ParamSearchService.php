@@ -340,19 +340,29 @@ class ParamSearchService
     /** D-58: la fila llega al retorno mínimo en los 24 meses (con las monedas con que se muestra por defecto). */
     public function meetsMinReturn(ParamSearchRun $run, array $row): bool
     {
-        return self::passesMinReturn($this->summarize($row, $this->symbolsFor($run, $row, 'survivors')));
+        return self::passesMinReturn($this->summarize($row, self::rowSymbols(self::versionOf($run->results), $row, 'survivors')));
     }
 
     public function creatable(ParamSearchRun $run, array $row): bool
     {
-        if (! $this->meetsMinReturn($run, $row)) {   // D-58: lo que no se muestra no se crea
-            return false;
-        }
-        if (($run->results['version'] ?? 1) >= 2) {
+        return $this->meetsMinReturn($run, $row)   // D-58: lo que no se muestra no se crea
+            && self::creatableRule(self::versionOf($run->results), $row, (array) $run->validation_symbols);
+    }
+
+    /** Regla de «se puede crear» sin el mínimo de retorno (ya comprobado). */
+    private static function creatableRule(int $version, array $row, array $validationSymbols): bool
+    {
+        if ($version >= 2) {
             return ! empty($row['survivors']);
         }
 
-        return ! empty($row['robusta']) && ($row['validada'] === true || $run->validation_symbols === []);
+        return ! empty($row['robusta']) && ($row['validada'] === true || $validationSymbols === []);
+    }
+
+    /** p148: versión del JSON de resultados. */
+    private static function versionOf(mixed $results): int
+    {
+        return (int) ((is_array($results) ? $results['version'] ?? 1 : 1));
     }
 
     /**
@@ -366,13 +376,21 @@ class ParamSearchService
      */
     public function displayRows(ParamSearchRun $run, string $mode = 'survivors'): array
     {
-        $created = $this->createdStates($run);   // conciliado con los backtests que existen (RQ-01.2)
+        // p148: el JSON de resultados se decodifica UNA vez (cada $run->results lo decodifica entero otra vez: con
+        // cientos de filas eran ~60 s por pantalla) y cada fila se resume una sola vez por juego de monedas.
+        $results = $run->results;
+        $version = self::versionOf($results);
+        $validation = (array) $run->validation_symbols;
+        $created = $this->createdStates($run, $results);   // conciliado con los backtests que existen (RQ-01.2)
         $rows = [];
-        foreach ($run->results['rows'] ?? [] as $row) {
-            if (! $this->meetsMinReturn($run, $row)) {   // D-58: menos de +5 % en 24 meses: no se muestra
+        foreach ((is_array($results) ? $results['rows'] ?? [] : []) as $row) {
+            $symS = self::rowSymbols($version, $row, 'survivors');
+            $sumS = $this->summarize($row, $symS);
+            if (! self::passesMinReturn($sumS)) {   // D-58: menos de +5 % en 24 meses: no se muestra
                 continue;
             }
-            $summary = $this->summarize($row, $this->symbolsFor($run, $row, $mode));
+            $sym = $mode === 'survivors' ? $symS : self::rowSymbols($version, $row, $mode);
+            $summary = $sym === $symS ? $sumS : $this->summarize($row, $sym);
             $rows[] = [
                 'id'         => $row['id'],
                 'symbol'     => $row['symbol'] ?? null,
@@ -384,7 +402,7 @@ class ParamSearchService
                 // v2: toda fila guardada sobrevivió (compatibilidad con la pantalla actual)
                 'robusta'    => $row['robusta'] ?? ! empty($row['survivors']),
                 'validada'   => $row['validada'] ?? ! empty($row['survivors']),
-                'creatable'  => $this->creatable($run, $row),
+                'creatable'  => self::creatableRule($version, $row, $validation),
                 'is'         => $row['is'],
                 'oos'        => $row['oos'],
                 'val'        => $row['val'] ?? null,
@@ -393,7 +411,7 @@ class ParamSearchService
                 // p132: etapa en que se probó, zona de SL/TP (vecinos que ganan) y filtro probado
                 'meta'       => $row['meta'] ?? null,
                 // symbols: lista para la columna "Monedas que ganan" (sobrevivientes + descartadas); las métricas son de las sobrevivientes
-                'summary'    => ['symbols' => array_values(array_unique(array_merge($this->symbolsFor($run, $row, $mode), $row['discarded'] ?? [])))]
+                'summary'    => ['symbols' => array_values(array_unique(array_merge($sym, $row['discarded'] ?? [])))]
                                 + $summary,
                 // p139 (D-80): etiquetas (varias a la vez) y alerta de pérdidas prolongadas, calculadas con lo guardado
                 'labels'     => SearchLabels::for($summary, $row),
@@ -410,15 +428,20 @@ class ParamSearchService
 
     public function symbolsFor(ParamSearchRun $run, array $row, string $mode): array
     {
+        return self::rowSymbols(self::versionOf($run->results), $row, $mode);
+    }
+
+    private static function rowSymbols(int $version, array $row, string $mode): array
+    {
         $all = array_keys($row['symbols'] ?? []);
-        if (($run->results['version'] ?? 1) >= 3) {
+        if ($version >= 3) {
             return isset($row['symbol']) ? [(string) $row['symbol']] : $all;
         }
         if ($mode === 'all') {
             return $all;
         }
 
-        return $row['survivors'] ?? $this->summarize($row)['winners'];
+        return $row['survivors'] ?? array_values(array_filter($all, fn ($s) => (float) ($row['symbols'][$s]['ret'] ?? 0) > 0));
     }
 
     /**
@@ -429,9 +452,10 @@ class ParamSearchService
      *
      * @return array<string, array>
      */
-    public function createdStates(ParamSearchRun $run): array
+    public function createdStates(ParamSearchRun $run, ?array $results = null): array
     {
-        $created = is_array($run->results['created'] ?? null) ? $run->results['created'] : [];
+        $results ??= $run->results;
+        $created = is_array($results['created'] ?? null) ? $results['created'] : [];
         $ids = [];
         foreach ($created as $c) {
             $id = self::backtestIdOf($c);

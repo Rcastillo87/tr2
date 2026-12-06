@@ -70,7 +70,7 @@ $svcSrc = (string) @file_get_contents("{$root}/app/Services/ParamSearchService.p
 preg_match('/public function displayRows\(.*?\n    }\n/s', $svcSrc, $m);
 $dr = $m[0] ?? '';
 $check('W1: las filas que se muestran usan createdStates() y no exponen el token',
-    str_contains($res, '$this->service->displayRows($run, $mode)') && str_contains($dr, '$this->createdStates($run)')
+    str_contains($res, '$this->service->displayRows($run, $mode)') && str_contains($dr, '$this->createdStates($run, $results)')
     && str_contains($dr, "array_diff_key(\$created[\$row['id']], ['token' => true])") && ! str_contains($dr, "\$run->results['created']"));
 $lock = strpos($cre, 'lockForUpdate()');
 $blk = strpos($cre, 'ParamSearchService::creationBlock(');

@@ -146,7 +146,7 @@
         target = t; opt = null; mode = 'interval'; iv = '240'; coins = new Set(); sltp = 'both';
         $('sbTitle').textContent = t.all ? '🔍 Buscar en todas las estrategias' : '🔍 Buscar configuración';
         $('sbSub').textContent = 'Cargando opciones…';
-        $('sbStart').textContent = t.all ? `Buscar en las ${t.all} estrategias` : 'Iniciar búsqueda';
+        $('sbStart').textContent = $('sbStart').dataset.label = t.all ? `Buscar en las ${t.all} estrategias` : 'Iniciar búsqueda';
         $('sbStart').disabled = true;
         $('sbModal').classList.add('on');
         try { opt = await SB.api(URL_OPTIONS.replace('__ID__', optionsId)); }
@@ -192,11 +192,15 @@
         return r.isConfirmed ? true : (r.isDenied ? false : null);
     }
 
+    // p148: el botón dice qué está haciendo (antes la ventana quedaba quieta mientras revisaba)
+    function busy(txt) { $('sbStart').disabled = !!txt; $('sbStart').textContent = txt || $('sbStart').dataset.label || 'Iniciar búsqueda'; }
+
     window.sbStart = async function () {
-        $('sbStart').disabled = true;
+        busy('⏳ Revisando resultados anteriores…');
         const base = { mode, sltp, intervals: mode === 'interval' ? [iv] : [], symbols: [...coins] };
         const del = await askPrevious(base);
-        if (del === null) { $('sbStart').disabled = false; return; }   // Cancelar: no se ejecuta nada
+        if (del === null) { busy(null); return; }   // Cancelar: no se ejecuta nada
+        busy(del ? '⏳ Borrando anteriores y lanzando…' : '⏳ Lanzando…');
         const body = JSON.stringify({ ...base, delete_previous: del });
         try {
             if (target.all) {
@@ -213,7 +217,7 @@
             }
         } catch (e) {
             Swal.fire({ ...SB.SWAL, icon: 'error', title: 'No se pudo iniciar', text: e.message });
-            $('sbStart').disabled = false;
+            busy(null);
         }
     };
 })();

@@ -134,7 +134,7 @@ $mod = $read('resources/views/param-search/_modal.blade.php');
 $check('V4: al ejecutar con resultados anteriores: «Sí, borrar y ejecutar» / «No, solo ejecutar» / «Cancelar» (no ejecuta)',
     str_contains($mod, "confirmButtonText: 'Sí, borrar y ejecutar', denyButtonText: 'No, solo ejecutar',") && str_contains($mod, "cancelButtonText: 'Cancelar'")
     && str_contains($mod, 'return r.isConfirmed ? true : (r.isDenied ? false : null);')
-    && str_contains($mod, "if (del === null) { \$('sbStart').disabled = false; return; }") && str_contains($mod, '...base, delete_previous: del'));
+    && str_contains($mod, "if (del === null) { busy(null); return; }") && str_contains($mod, '...base, delete_previous: del'));
 $check('V5: sin resultados anteriores (o si no se puede consultar): ejecuta directo, sin borrar', str_contains($mod, 'if (!prev.total) return false;')
     && str_contains($mod, 'catch (e) { return false; }'));
 

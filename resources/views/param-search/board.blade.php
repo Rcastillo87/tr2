@@ -30,6 +30,7 @@
 </div>
 
 {{-- Búsquedas en cola o en curso: se siguen aquí (antes, en la página de cada búsqueda) --}}
+<div id="sbDone" class="mb-2"></div>
 <div id="sbActive" class="mb-3"></div>
 
 <div id="sbBoardLabels" class="sb-card mb-3" style="padding:10px 12px;display:none"></div>
@@ -69,6 +70,7 @@
     const URL_DATA = @json(route('strategies.search.board.data'));
     const URL_BOARD = @json(route('strategies.search.board'));
     const URL_STATUS = @json(route('strategies.search.status', '__RUN__'));
+    const URL_ACTIVE = @json(route('strategies.search.board.active'));   // p148: avance liviano
     const URL_CANCEL = @json(route('strategies.search.cancel', '__RUN__'));
     const URL_CREATE = @json(route('strategies.search.create', '__RUN__'));
     const URL_DELETE = @json(route('strategies.search.board.delete'));   // p146 (D-86)
@@ -80,6 +82,7 @@
     const PER_PAGE = 50;
     const $ = id => document.getElementById(id);
     let data = null, rows = [], page = 1, labOn = new Set(), onlyLoss = false, selected = new Map(), pending = new Set(), timer = null, open = new Set();
+    let active = [], activeTimer = null;
 
     const short = a => (a || []).map(x => SB.esc(String(x).replace('USDT', ''))).join(', ');
     const fmtDay = iso => iso ? new Date(iso).toLocaleDateString('es-CO', { day: '2-digit', month: 'short', year: '2-digit' }) : '—';
@@ -103,24 +106,68 @@
         $('fInterval').onchange = e => go({ interval: e.target.value });
     }
 
+    // p148: panel de avance como el de la página vieja: barra, backtests hechos, tiempo, etapas, turno y cancelar
+    const STEPS = [['datos', 'Cargando velas'], ['busqueda', 'Probando combinaciones'], ['fin', 'Quedándose con las rentables']];
+    const mmss = sec => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`;
     function activeBar() {
-        const list = data.active || [];
-        $('sbActive').innerHTML = list.map(s => {
-            const p = s.progress_total ? Math.round(s.progress_done / s.progress_total * 100) : 0;
-            return `<div class="sb-alert info" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px">
-                <span style="flex:1">⏳ ${s.replaces_run_id ? `↻ Rebúsqueda de #${s.replaces_run_id} ${s.status === 'queued' ? 'en cola' : 'en curso'}` : (s.status === 'queued' ? 'En cola' : 'Búsqueda en curso')}: <b>${SB.esc(s.strategy || '')}</b> · ${short(s.search_symbols)}
-                · ${(s.intervals || []).map(i => SB.LABEL[i] || i).join(', ')}${s.status === 'running' ? ` · ${p} %` : ''}
-                ${s.progress_note ? `<span class="sb-sub">${SB.esc(s.progress_note)}</span>` : ''}</span>
-                <button type="button" class="sb-btn red sm" data-cancel="${s.id}">Cancelar</button></div>`;
+        $('sbActive').innerHTML = active.map(s => {
+            const title = `<b>${SB.esc(s.strategy || '')}</b> · ${(s.intervals || []).map(i => SB.LABEL[i] || i).join(', ')}`;
+            const sub = `${short(s.search_symbols)} · Búsqueda #${s.id}${s.replaces_run_id ? ` (↻ rebúsqueda de #${s.replaces_run_id})` : ''}`;
+            const cancel = `<button type="button" class="sb-btn red sm" data-cancel="${s.id}" style="margin-left:auto">Cancelar</button>`;
+            if (s.status === 'queued') {
+                return `<div class="sb-card" style="padding:10px 14px;margin-bottom:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px">
+                    <span>🕒 ${title}</span><span class="sb-badge run">En cola · ${s.turn === 1 ? 'la siguiente' : s.turn + '.º en turno'}</span>
+                    <span class="sb-muted" style="font-size:12px">${sub} · corre una búsqueda a la vez</span>${cancel}</div>`;
+            }
+            const el = s.started_at ? Math.max(0, (Date.now() - new Date(s.started_at).getTime()) / 1000) : 0;
+            const frac = s.progress_total ? Math.min(1, s.progress_done / s.progress_total) : 0;
+            const eta = frac > 0.05 && el > 30 ? ` · faltan ~${Math.max(1, Math.round(el * (1 - frac) / frac / 60))} min` : '';
+            const at = STEPS.findIndex(([k]) => k === s.phase);
+            const steps = STEPS.map(([k, t], n) => {
+                const st = n < at ? 'ok' : (n === at || (at < 0 && n === 0) ? 'now' : 'wait');
+                return `<div><span class="sb-${st}">${st === 'ok' ? '✓' : (st === 'now' ? '●' : '○')}</span> ${t}</div>`;
+            }).join('');
+            return `<div class="sb-card" style="padding:12px 14px;margin-bottom:8px;border-color:#6D28D9">
+                <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px">⏳ ${title}
+                  <span class="sb-badge run">En curso · ${mmss(el)}</span>${cancel}</div>
+                <div class="sb-muted" style="font-size:12px;margin-top:2px">${sub}</div>
+                <div class="sb-bar"><i style="width:${Math.max(2, Math.round(frac * 100))}%"></i></div>
+                <div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--color-text-secondary)">
+                  <span>${s.progress_total ? `${s.progress_done.toLocaleString('es-CO')} de ${s.progress_total.toLocaleString('es-CO')} backtests` : 'Preparando…'}${s.progress_note ? ' · ' + SB.esc(s.progress_note) : ''}</span>
+                  <span>${Math.round(frac * 100)} %${eta}</span></div>
+                <div class="sb-steps" style="grid-template-columns:repeat(3,minmax(0,1fr))">${steps}</div></div>`;
         }).join('');
         document.querySelectorAll('[data-cancel]').forEach(b => b.onclick = () => cancelRun(+b.dataset.cancel));
+    }
+    // p148: cada 4 s solo el avance (liviano); cuando una termina, aviso y se recarga la tabla
+    async function pollActive() {
+        clearTimeout(activeTimer);
+        let next;
+        try { next = (await SB.api(URL_ACTIVE)).active || []; } catch (e) { activeTimer = setTimeout(pollActive, 8000); return; }
+        const gone = active.filter(a => !next.some(n => n.id === a.id));
+        active = next; activeBar();
+        if (gone.length) {
+            for (const g of gone) {
+                try { finished(await SB.api(URL_STATUS.replace('__RUN__', g.id))); } catch (e) { /* ya no existe */ }
+            }
+            load();
+            return;
+        }
+        if (active.length) activeTimer = setTimeout(pollActive, 4000);
+    }
+    function finished(s) {
+        const what = `${SB.esc(s.strategy || '')} · ${(s.intervals || []).map(i => SB.LABEL[i] || i).join(', ')}`;
+        const html = s.status === 'done'
+            ? `<div class="sb-alert" style="margin-bottom:6px;background:#16331F;border:1px solid #1F5130;color:var(--color-profit)">✓ Terminó: ${what} · ${s.survivors ?? 0} configuración(es) rentable(s)${s.replaces_run_id ? ` · reemplazó a la #${s.replaces_run_id}` : ''}. La tabla ya las incluye.</div>`
+            : `<div class="sb-alert err" style="margin-bottom:6px">${s.status === 'cancelled' ? '⏹ Cancelada' : '✗ Falló'}: ${what}${s.error ? ' · ' + SB.esc(s.error) : ''}</div>`;
+        $('sbDone').insertAdjacentHTML('afterbegin', html);
     }
     async function cancelRun(id) {
         const ok = await Swal.fire({ ...SB.SWAL, icon: 'warning', title: '¿Cancelar la búsqueda?', text: 'Se detiene en unos segundos y no guarda resultados.',
             showCancelButton: true, confirmButtonText: 'Sí, cancelar', cancelButtonText: 'Seguir', confirmButtonColor: '#ef4444' });
         if (!ok.isConfirmed) return;
         try { await SB.api(URL_CANCEL.replace('__RUN__', id), { method: 'POST' }); } catch (e) { Swal.fire({ ...SB.SWAL, icon: 'error', title: 'Error', text: e.message }); }
-        load();
+        pollActive();
     }
 
     const passes = r => [...labOn].every(k => (r.labels || []).includes(k)) && (!onlyLoss || r.loss_alert);
@@ -239,9 +286,10 @@
         const q = new URLSearchParams(Object.entries(FILTERS).filter(([, v]) => v));
         try { data = await SB.api(URL_DATA + (q.toString() ? '?' + q : '')); }
         catch (e) { $('sbBoardEmpty').style.display = 'block'; $('sbBoardEmpty').textContent = 'No se pudieron cargar los resultados: ' + e.message; return; }
-        rows = data.rows; selects(); activeBar(); render();
-        const busy = (data.active || []).length || rows.some(r => r.created && r.created.status === 'running') || pending.size;
-        if (busy) timer = setTimeout(load, 6000); else pending.clear();
+        rows = data.rows; active = data.active || []; selects(); activeBar(); render();
+        if (active.length) { clearTimeout(activeTimer); activeTimer = setTimeout(pollActive, 4000); }
+        // creando backtests: la tabla se recarga para ver su estado (las búsquedas en curso van por pollActive)
+        if (rows.some(r => r.created && r.created.status === 'running') || pending.size) timer = setTimeout(load, 6000); else pending.clear();
     }
 
     window.sbBoardCreate = async function () {

@@ -42,15 +42,16 @@ class SearchResultsBoard
         $plain = [];
         foreach ($runs as $run) {
             $at = $run->finished_at ?? $run->created_at;
+            $res = (array) $run->results;   // p148: una sola decodificación del JSON por búsqueda
             $wanted = ! ($filters['strategy'] ?? null) || (int) $filters['strategy'] === (int) $run->strategy_id;
             $plain[] = [
                 'id' => $run->id, 'strategy_id' => $run->strategy_id, 'strategy' => $run->strategy->name,
                 'intervals' => (array) $run->intervals, 'search_symbols' => (array) $run->search_symbols,
                 'at' => $at?->toIso8601String(), 'mode' => $run->mode, 'outdated' => $run->isOutdated(),
                 'rerun_by' => $rerunning[$run->id] ?? null,
-                'months' => count($run->results['months'] ?? []) ?: 24, 'version' => (int) ($run->results['version'] ?? 1),
+                'months' => count($res['months'] ?? []) ?: 24, 'version' => (int) ($res['version'] ?? 1),
                 // C6-04: fechas reales de los 24 meses y de cada tramo; p130: parámetros de la estrategia cambiados después
-                'period' => SearchPeriodLabels::build($run->results['period'] ?? null),
+                'period' => SearchPeriodLabels::build($res['period'] ?? null),
                 'changed' => $run->strategy_config !== null
                     ? SearchResultSummary::changedParams((array) $run->strategy_config, (array) ($run->strategy->config ?? []))
                     : ($run->strategy->updated_at && $run->created_at && $run->strategy->updated_at->gt($run->created_at)

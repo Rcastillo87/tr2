@@ -136,8 +136,16 @@ class SearchResultsCleaner
         if ($strategyIds !== null) {
             $q->whereIn('strategy_id', $strategyIds);
         }
+        // p148: primero solo las columnas livianas; el JSON de resultados se lee únicamente de las búsquedas que probaron
+        // alguna de esas temporalidades y monedas (antes se resumían todas: ~70 s con «Buscar en todas»)
+        $ivs = array_map('strval', $intervals);
+        $syms = array_map('strval', $symbols);
+        $ids = $q->orderByDesc('id')->get(['id', 'strategy_id', 'intervals', 'search_symbols'])
+            ->filter(fn (ParamSearchRun $r) => self::mayMatch((array) $r->intervals, (array) $r->search_symbols, $ivs, $syms))
+            ->pluck('id')->all();
         $out = [];
-        foreach ($q->orderByDesc('id')->get() as $run) {
+        $runs = $ids === [] ? [] : ParamSearchRun::with('strategy:id,name,active')->whereIn('id', $ids)->orderByDesc('id')->get();
+        foreach ($runs as $run) {
             foreach ($this->service->displayRows($run, 'survivors') as $r) {
                 if (! empty($r['creatable']) && self::matches($r, $symbols, $intervals)) {
                     $out[] = ['run' => $run->id, 'row' => (string) $r['id'], 'strategy_id' => $run->strategy_id,
@@ -156,6 +164,13 @@ class SearchResultsCleaner
     public static function coins(array $row): array
     {
         return ($row['symbol'] ?? null) !== null ? [(string) $row['symbol']] : array_values(array_map('strval', (array) ($row['survivors'] ?? [])));
+    }
+
+    /** p148: ¿esa búsqueda probó alguna de esas temporalidades y alguna de esas monedas? (sin leer sus resultados) */
+    public static function mayMatch(array $runIntervals, array $runSymbols, array $intervals, array $symbols): bool
+    {
+        return array_intersect(array_map('strval', $runIntervals), $intervals) !== []
+            && array_intersect(array_map('strval', $runSymbols), $symbols) !== [];
     }
 
     /** ¿La búsqueda nueva vuelve a probar esta fila? Misma temporalidad y al menos una de sus monedas. */
