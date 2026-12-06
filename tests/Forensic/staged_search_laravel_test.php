@@ -25,8 +25,8 @@ preg_match("/'redis-research' => \[.*?'retry_after' => (\d+),/s", $read('config/
 $check('T1: tope 420 min (≈ 2,5× por etapas)', $max === 420, $max);
 $check('T2: tope < job = Horizon < retry_after', $max * 60 < $job && $job === $hz && $job < $retry, [$max * 60, $job, $hz, $retry]);
 $check('T3: «crear» colgado solo después de la búsqueda más larga + el job de crear (3900 s)', $stale > $max * 60 + 3900, $stale);
-$check('T4: estimación por moneda y temporalidad (p140: rango amplio, ~600 pruebas; p141: 15m con 1m)', str_contains($svc, "MINUTES_PER_COIN = ['15' => 5.0, '60' => 1.2, '120' => 0.8, '240' => 0.6, 'D' => 0.3]")
-    && str_contains($svc, 'public const TESTS_PER_UNIT = 600;'));
+$check('T4: estimación por moneda y temporalidad (p150: ~1.000 pruebas, ×1,75; p141: 15m con 1m)', str_contains($svc, "MINUTES_PER_COIN = ['15' => 9.0, '60' => 2.1, '120' => 1.4, '240' => 1.05, 'D' => 0.55]")
+    && str_contains($svc, 'public const TESTS_PER_UNIT = 1000;'));
 
 $ctl = $read('app/Http/Controllers/ParamSearchController.php');
 $modal = $read('resources/views/param-search/_modal.blade.php');

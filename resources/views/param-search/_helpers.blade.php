@@ -45,8 +45,13 @@ window.SB = window.SB || (function () {
         const m = r && r.meta; if (!m) return '';
         const t = [];
         if (m.zona) t.push('Zona SL/TP: ' + m.zona.ganan + ' de ' + m.zona.vecinos + ' vecinos ganan');
-        if (m.filtro) t.push('Filtro probado: ' + String(m.filtro).replaceAll('_filter', '').replaceAll('+', ' + '));
-        if (m.stage) t.push('Etapa ' + m.stage);
+        // p150: de dónde salió (historial, sorteo o refinamiento) en vez de «filtro» / «etapa»
+        const ORIGEN = { historial: 'Del historial', sorteo: 'Sorteo (configuración completa al azar)', refinamiento: 'Refinamiento (vecina de una de las mejores)' };
+        if (ORIGEN[m.stage]) t.push(m.stage === 'historial' && m.filtro ? 'Del ' + String(m.filtro) : ORIGEN[m.stage]);
+        else {
+            if (m.filtro) t.push('Filtro probado: ' + String(m.filtro).replaceAll('_filter', '').replaceAll('+', ' + '));
+            if (m.stage) t.push('Etapa ' + m.stage);
+        }
         return t.length ? '<div class="sb-cfg">' + t.map(s => '<span class="sb-tag b">' + esc(s) + '</span>').join('') + '</div>' : '';
     }
     function ago(iso) {

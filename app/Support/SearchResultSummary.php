@@ -19,18 +19,19 @@ final class SearchResultSummary
     private const NOT_PARAMS = ['strategy_code', 'symbol', 'interval', 'start_date', 'end_date'];
 
     /**
-     * p145 (D-86, dueño 05-dic): un solo orden para los resultados de búsqueda: retorno total ↓, consistencia ↓,
-     * profit factor ↓, caída máxima ↑ (la flotante; la de cierres en búsquedas anteriores a p141) y estrellas ↓.
-     * Para usort con filas que traen 'summary'.
+     * Un solo orden para los resultados de búsqueda. p150 (dueño 06-dic: «prioriza ganancia»): primero las que ganan
+     * también en la prueba final (los meses que no eligieron ni validaron), y entre ellas retorno total ↓, estrellas ↓,
+     * consistencia ↓, caída máxima ↑ (flotante). Antes (p145): retorno, consistencia, PF, caída, estrellas.
+     * Para usort con filas que traen 'summary' (y 'test' de la búsqueda).
      */
     public static function compareRows(array $a, array $b): int
     {
         $k = fn (array $r) => [
+            (float) ($r['test']['ret'] ?? 0) > 0 ? 1 : 0,
             (float) ($r['summary']['total_return_pct'] ?? -INF),
-            (float) ($r['summary']['consist_pct'] ?? -INF),
-            (float) ($r['summary']['profit_factor'] ?? -INF),
-            -(float) ($r['summary']['max_drawdown_floating_pct'] ?? $r['summary']['max_drawdown_pct'] ?? INF),
             (float) ($r['summary']['rating'] ?? -INF),
+            (float) ($r['summary']['consist_pct'] ?? -INF),
+            -(float) ($r['summary']['max_drawdown_floating_pct'] ?? $r['summary']['max_drawdown_pct'] ?? INF),
         ];
 
         return $k($b) <=> $k($a);

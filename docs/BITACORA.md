@@ -102,7 +102,31 @@ del dueño, D-69 a D-72 (p120, p123–p125). Resumen: «Cierre del ciclo 6» aba
 | p146 | `b6865dc` | Borrar resultados seleccionados (o todos los del filtro), aviso al ejecutar con resultados anteriores y auditoría de borrados | D-86 |
 | p147 | `7088e97` | ↻ Rebuscar (desde 1 mes): relanza la búsqueda completa y al terminar la reemplaza (se mantiene / ya no cumple / nueva, con registro) | D-86 |
 | p148 | `106c92b` | «Resultados de búsqueda» de ~60 s a menos de 1 s (el JSON se leía varias veces por fila); aviso al ejecutar con prefiltro; panel de avance de las búsquedas en curso | D-86 |
-| p149 | (este) | Limpieza de búsquedas: código, columnas y datos en desuso fuera (tapadas, de estrategias pausadas, fallidas viejas; con respaldo y registro); el aviso al ejecutar ya no falla en silencio; indicador de carga | D-86 |
+| p149 | `572e828` | Limpieza de búsquedas: código, columnas y datos en desuso fuera (tapadas, de estrategias pausadas, fallidas viejas; con respaldo y registro); el aviso al ejecutar ya no falla en silencio; indicador de carga | D-86 |
+| p150 | (este) | La búsqueda abarca lo que hacía bien la vieja y más: etapa 1 con y sin trailing, historial, sorteo de configuraciones completas y refinamiento; orden «gana la prueba final → retorno → estrellas» | D-87 |
+
+### La búsqueda abarca más (p150) — 06-dic · D-87
+- **Caso del dueño:** el backtest #162 (Reversión a la Media · PEPE 4h, de una búsqueda vieja con enfoque «wr»:
+  SL 3 % · TP 9 % · trailing ATR ×3 · volumen) da +61,2 %, 79 % de meses positivos, PF 2,41, caída 6,2 %, 4,8★; lo mejor
+  de la búsqueda nueva #360: +33,8 %, 54 %, 3,9★. El dueño lo corrió también con los parámetros originales de la
+  estrategia y sigue ganando. Mismo periodo (dic-24 a nov-26). Por tramos (sus meses): elegir ~+30, validación ~+7,
+  prueba final ~+12: gana en los tres, también en el que elige la búsqueda nueva.
+- **Causa:** todas sus piezas están en la cuadrícula, pero la etapa 1 elige SL/TP SIN gestión: sin trailing ganan los TP
+  lejanos (las 5 mejores de #360 tienen TP 15–18 %); SL 3 / TP 9 no entra en las 5 mejores de ningún objetivo y nunca
+  llega a la etapa del trailing, donde sería la mejor. La búsqueda vieja sorteaba configuraciones COMPLETAS (40–60) y la
+  encontró por suerte. Espacio total ≈ 10–15 millones de configuraciones por moneda y temporalidad; se prueban ≈ 600.
+- **Cambio** (`cli/staged_search.py`, `cli/param_search.py::staged_plan`): (1) etapa 1 también con trailing ATR ×3
+  (270 en vez de 135; familias «…+tr» para las zonas); (2) **historial**: las configuraciones de los backtests guardados
+  de esa estrategia, temporalidad y moneda (hasta 30) compiten como una más; (3) **sorteo**: 200 configuraciones
+  completas al azar con las opciones de las etapas (reproducible por búsqueda); (4) **refinamiento**: 2 rondas con
+  los vecinos (SL y TP un paso, trailing vecino, los cuatro break-even) de las mejores de TODO lo probado. Unas 1.000
+  pruebas por moneda y temporalidad (antes ≈ 600): estimación ×1,75 (`MINUTES_PER_COIN`, `TESTS_PER_UNIT = 1000`).
+  Cada fila dice de dónde salió («Del historial #162», «Sorteo», «Refinamiento»).
+- **Orden de la tabla** (dueño: «como lo veas más pertinente, eso sí prioriza ganancia»): primero las que ganan también
+  en la prueba final, y entre ellas retorno ↓, estrellas ↓, consistencia ↓, menor caída (`compareRows`).
+- **Siguiente:** p151, auditoría de cobertura (casos reales contra una búsqueda completa de ≈ 10.000 configuraciones).
+- **Pruebas:** `staged_search_test` (A1b, P1–P4, C7–C9: la configuración #162 del historial aparece tal cual, etapa 1 con
+  trailing, sorteo completo), `search_coverage_test.php`; se ajustan el orden (`search_board_test` O1) y la estimación.
 
 ### Limpieza de búsquedas (p149) — 05-dic · D-86
 - **Pedido del dueño:** «no quiero código obsoleto ni tablas o campos; si cambiamos a este esquema y lo viejo no sirve,

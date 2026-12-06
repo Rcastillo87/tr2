@@ -36,12 +36,12 @@ class ParamSearchService
     /** «Crear en historial» en curso más viejo que esto = interrumpido (espera en cola tras una búsqueda de hasta
      *  MAX_MINUTES + timeout del job de 3900 s, con margen). RQ-01.2 */
     public const CREATE_STALE_AFTER_S = 9 * 3600;
-    /** p140: minutos estimados POR MONEDA en cada temporalidad (rango amplio, ~600 pruebas por moneda y temporalidad;
-     *  medido p132 ×6 con margen). Es una estimación: se corrige con lo que tarden las primeras búsquedas. */
-    // p141 (S-3): 15m ahora se simula con velas de 1m (≈ 4 veces lo que cuesta 1h por prueba, medido 05-dic)
-    public const MINUTES_PER_COIN = ['15' => 5.0, '60' => 1.2, '120' => 0.8, '240' => 0.6, 'D' => 0.3];
-    /** p140: pruebas aproximadas por moneda y temporalidad (etapas 1 a 3c de cli/staged_search.py). */
-    public const TESTS_PER_UNIT = 600;
+    /** Minutos estimados POR MONEDA en cada temporalidad. p150: ×1,75 (≈ 1.000 pruebas por moneda y temporalidad en vez
+     *  de ≈ 600: etapa 1 con trailing, historial, sorteo y refinamiento). Es una estimación: se corrige con lo medido. */
+    // p141 (S-3): 15m se simula con velas de 1m (≈ 4 veces lo que cuesta 1h por prueba, medido 05-dic)
+    public const MINUTES_PER_COIN = ['15' => 9.0, '60' => 2.1, '120' => 1.4, '240' => 1.05, 'D' => 0.55];
+    /** Pruebas aproximadas por moneda y temporalidad (cli/staged_search.py: etapas 1 a 3c, historial, sorteo, refinamiento). */
+    public const TESTS_PER_UNIT = 1000;
 
     /** Monedas de Bybit activas en el collector para TODOS los intervalos pedidos. */
     public function availableSymbols(array $intervals): array

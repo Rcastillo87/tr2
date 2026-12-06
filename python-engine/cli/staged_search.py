@@ -17,10 +17,20 @@ herramientas del formulario de backtest actual (backtesting/run.blade.php), nada
   3b  juntos los filtros que mejoraron a cada base (una sola duración: la mejor).
   3c  ajustes: régimen (ADX 20 / 30 en vez de 25, ambiguo como tendencia, quitando un régimen permitido) y volumen
       (periodo 50, multiplicador 1,5), solo en las que ya usan ese filtro.
+p150 (dueño 06-dic: «que abarque al menos lo que hacía bien la búsqueda vieja, y más»; backtest #162):
+  1   además de sin gestión, cada SL/TP se prueba con un trailing típico (ATR ×3): un SL/TP que solo sirve con
+      trailing ya no se descarta antes de llegar a la etapa de gestión (familias «…+tr» para las zonas).
+  historial  las configuraciones ya guardadas en el historial de backtests para esa estrategia, temporalidad y moneda
+      compiten como una más (no se aplica nada: solo se ve si siguen ganando).
+  sorteo  SORTEO configuraciones COMPLETAS al azar (SL/TP, break-even, trailing, cierre parcial y filtros a la vez),
+      como la búsqueda vieja pero con las opciones de esta: encuentran combinaciones que las etapas no arman.
+  refinamiento  REFINE rondas: a las mejores de TODO lo probado (etapas, historial y sorteo) se les prueban los
+      vecinos de SL / TP (un paso), los trailing vecinos y los cuatro break-even, sin perder el resto.
 Puro (sin base ni motor): tests/Forensic/staged_search_test.py.
 """
 from __future__ import annotations
 import json
+import random
 
 TOP = 5                        # p140: las 5 mejores de cada objetivo (antes 3 del enfoque)
 OBJECTIVES = ('gain', 'wr', 'cons')
@@ -39,7 +49,11 @@ ACTIVATION = 0.5                             # activación del trailing de la et
 ACTIVATIONS = (0.0, 1.0)                     # 2b: además de 0,5
 PARTIALS = (70.0, 50.0, 30.0)
 DURATIONS = (24, 48, 96)
-STAGES = ('1', '2a', '2b', '2c', '3a', '3b', '3c')
+TRAIL_PROBE = ('atr', 3.0)                   # p150: trailing de la etapa 1 (además de sin gestión)
+SORTEO = 200                                 # p150: configuraciones completas al azar por unidad
+REFINE = 2                                   # p150: rondas de refinamiento
+SEEDS_MAX = 30                               # p150: configuraciones del historial por unidad (las más recientes)
+STAGES = ('1', '2a', '2b', '2c', '3a', '3b', '3c', 'historial', 'sorteo', 'refinamiento')
 BASE = dict(be_pct=NO_BE_PCT, trailing_mode=None, trailing_atr_mult=2.0, trailing_distance_pct=1.0,
             trailing_activation_buffer_pct=0.0, regime_filter=False, macro_trend_filter=False, volume_filter=False,
             volume_filter_period=20, volume_filter_mult=1.2, max_duration=0, max_duration_profit=False,
@@ -60,7 +74,13 @@ def clean(cfg: dict) -> dict:
 
 def stage1() -> list[dict]:
     """Cuadrícula de SL/TP sin gestión ni filtros. _grid = (familia, i, j) para las zonas:
-    'fixed' SL % × TP veces el SL · 'auto' SL ATR × TP veces el SL · 'auto_atr' SL ATR × TP veces el ATR."""
+    'fixed' SL % × TP veces el SL · 'auto' SL ATR × TP veces el SL · 'auto_atr' SL ATR × TP veces el ATR.
+    p150: cada una también con el trailing TRAIL_PROBE (familias 'fixed+tr', 'auto+tr', 'auto_atr+tr')."""
+    grid = _grid1()
+    return grid + [dict(_with_trailing(c, TRAIL_PROBE), _grid=(c['_grid'][0] + '+tr',) + c['_grid'][1:]) for c in grid]
+
+
+def _grid1() -> list[dict]:
     out = []
     for i, sl in enumerate(SL_GRID):
         for j, r in enumerate(R_GRID):
@@ -193,6 +213,121 @@ def stage3c(bases: list[dict], regimes: list[str] | None) -> list[dict]:
         if c0.get('volume_filter'):
             for per, mult in ((50, 1.2), (20, 1.5), (50, 1.5)):
                 add(dict(c0, volume_filter_period=per, volume_filter_mult=mult), f'volumen {per} ×{mult:g}')
+    return out
+
+
+# ─────────────────────── p150: historial, sorteo y refinamiento ───────────────────────
+
+CFG_KEYS = tuple(BASE) + ('sl_pct', 'tp_pct', 'sl_level_mode', 'tp_level_mode', 'sl_atr_mult', 'sl_min_pct', 'sl_max_pct',
+                          'be_r_mult', 'tp_r_mult', 'tp_atr_mult', 'allowed_regimes')
+
+
+def seed(cfg: dict, label: str) -> dict | None:
+    """Configuración del historial (config_params de un backtest) como candidata: solo las claves de la búsqueda (lo que
+    falta, como BASE). None si no tiene SL/TP."""
+    if not isinstance(cfg, dict) or cfg.get('sl_pct') in (None, '') or cfg.get('tp_pct') in (None, ''):
+        return None
+    c = dict(BASE)
+    for k in CFG_KEYS:
+        if k in cfg and cfg[k] is not None:
+            c[k] = cfg[k]
+    for k in ('sl_pct', 'tp_pct', 'be_pct', 'trailing_atr_mult', 'trailing_distance_pct', 'trailing_activation_buffer_pct',
+              'volume_filter_mult', 'regime_adx_trending', 'regime_adx_ranging', 'tp1_close_pct'):
+        c[k] = float(c[k])
+    for k in ('volume_filter_period', 'max_duration'):
+        c[k] = int(c[k])
+    c['_filter'] = label
+    return c
+
+
+def sorteo(n: int, seed_: int, regime: bool, regimes: list | None = None) -> list[dict]:
+    """n configuraciones COMPLETAS al azar, con las mismas opciones que las etapas (SL/TP de la cuadrícula, break-even,
+    trailing con su activación, cierre parcial, filtros con sus ajustes y duración). Reproducible por semilla."""
+    rng = random.Random(seed_)
+    grid = _grid1()
+    out, seen = [], set()
+    tries = 0
+    while len(out) < n and tries < n * 20:
+        tries += 1
+        c = clean(rng.choice(grid))
+        c = _with_be(c, rng.choice(BES))
+        tr = rng.choice(TRAILINGS)
+        c = _with_trailing(c, tr, rng.choice((ACTIVATION,) + ACTIVATIONS))
+        if tr and rng.random() < 0.4:
+            c.update(tp1_close_pct=rng.choice(PARTIALS), trailing_after_tp1=rng.random() < 0.5)
+        if regime and rng.random() < 0.3:
+            c['regime_filter'] = True
+            if rng.random() < 0.3:
+                adx = rng.choice((20.0, 30.0))
+                c.update(regime_adx_trending=adx, regime_adx_ranging=adx - 5)
+            if regimes and len(regimes) > 1 and rng.random() < 0.2:
+                drop = rng.choice(regimes)
+                c['allowed_regimes'] = [x for x in regimes if x != drop]
+        c['macro_trend_filter'] = rng.random() < 0.3
+        if rng.random() < 0.3:
+            per, mult = rng.choice(((20, 1.2), (50, 1.2), (20, 1.5), (50, 1.5)))
+            c.update(volume_filter=True, volume_filter_period=per, volume_filter_mult=mult)
+        c['btc_trend_filter'] = rng.random() < 0.2
+        c['close_on_opposite'] = rng.random() < 0.25
+        if rng.random() < 0.35:
+            c.update(max_duration=rng.choice(DURATIONS), max_duration_profit=rng.random() < 0.5)
+        k = key(c)
+        if k not in seen:
+            seen.add(k)
+            c['_filter'] = 'sorteo'
+            out.append(c)
+    return out
+
+
+def _step(grid: tuple, v: float, d: int):
+    """El valor de la cuadrícula a d pasos del más cercano a v (None si se sale)."""
+    i = min(range(len(grid)), key=lambda x: abs(grid[x] - v)) + d
+    return grid[i] if 0 <= i < len(grid) else None
+
+
+def refine(bases: list[dict]) -> list[dict]:
+    """Vecinos de cada base, sin perder el resto de su configuración: SL y TP un paso arriba / abajo (TP en veces el SL,
+    o en veces el ATR), el trailing vecino (o ninguno) y los cuatro break-even."""
+    out, seen = [], {key(b) for b in bases}
+
+    def add(c):
+        c = dict(c, _filter='refinamiento')
+        if key(c) not in seen:
+            seen.add(key(c))
+            out.append(c)
+
+    for b in bases:
+        c0 = clean(b)
+        if c0.get('sl_level_mode') == 'atr':
+            for d in (-1, 1):
+                k = _step(ATR_SL_GRID, float(c0.get('sl_atr_mult', 2.0)), d)
+                if k is not None:
+                    add(dict(c0, sl_atr_mult=k))
+                if c0.get('tp_level_mode') == 'atr':
+                    t = _step(ATR_TP_GRID, float(c0.get('tp_atr_mult', 2.0)), d)
+                    if t is not None:
+                        add(dict(c0, tp_atr_mult=t))
+                else:
+                    r = _step(ATR_R_GRID, float(c0.get('tp_r_mult', 2.0)), d)
+                    if r is not None:
+                        add(dict(c0, tp_r_mult=r, tp_pct=round(c0['sl_pct'] * r, 2)))
+        else:
+            sl, r0 = float(c0['sl_pct']), float(c0['tp_pct']) / max(float(c0['sl_pct']), 1e-9)
+            for d in (-1, 1):
+                s2 = _step(SL_GRID, sl, d)
+                if s2 is not None:   # mismo TP en veces el SL
+                    add(dict(c0, sl_pct=s2, tp_pct=round(s2 * r0, 2)))
+                r2 = _step(R_GRID, r0, d)
+                if r2 is not None:
+                    add(dict(c0, tp_pct=round(sl * r2, 2)))
+        tr = (c0['trailing_mode'], c0['trailing_atr_mult'] if c0['trailing_mode'] == 'atr' else c0['trailing_distance_pct']) \
+            if c0.get('trailing_mode') else None
+        idx = TRAILINGS.index(tr) if tr in TRAILINGS else None
+        for j in ((idx - 1, idx + 1) if idx is not None else range(len(TRAILINGS))):
+            if 0 <= j < len(TRAILINGS):
+                add(_with_trailing(c0, TRAILINGS[j], c0.get('trailing_activation_buffer_pct') or ACTIVATION))
+        for be in BES:
+            add(_with_be(c0, be))
     return out
 
 

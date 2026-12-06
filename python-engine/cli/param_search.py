@@ -467,30 +467,58 @@ def sltp_id(cfg: dict) -> tuple:
     return (cfg.get('sl_level_mode'), cfg['sl_pct'], cfg['tp_pct'], cfg.get('sl_atr_mult'), cfg.get('tp_r_mult'))
 
 
-def staged_plan(units: list, evaluate_stage, stats_fn, regime: bool, regimes: list | None = None) -> dict:
+def seeds_for(units: list, history: list) -> dict:
+    """p150: por unidad (temporalidad, monedas), las configuraciones del historial de esa temporalidad con alguna de
+    esas monedas, sin repetir. history: [(id del backtest, temporalidad, monedas, config_params)], más recientes primero."""
+    from cli import staged_search as ss
+    out = {}
+    for u in units:
+        iv, syms = u
+        seen, lst = set(), []
+        for bid, hiv, hsyms, cfg in history:
+            if str(hiv) != str(iv) or not (hsyms & set(syms)):
+                continue
+            c = ss.seed(cfg, f'historial #{bid}')
+            if c is not None and ss.key(c) not in seen:
+                seen.add(ss.key(c))
+                lst.append(c)
+        out[u] = lst
+    return out
+
+
+def staged_plan(units: list, evaluate_stage, stats_fn, regime: bool, regimes: list | None = None,
+                seeds: dict | None = None, salt: int = 0) -> dict:
     """
     Búsqueda por etapas (p132; ampliada y unificada en p140, cli/staged_search.py) sobre varias unidades a la vez.
     unidad = (intervalo, monedas): por moneda, una por moneda; por temporalidad, una con todas las monedas (se ordena
     con la suma de todas). evaluate_stage(etapa, {unidad: configs}) corre los backtests; stats_fn(unidad, configs) ->
     {clave: «elegir»}. p140: en cada etapa pasan las mejores por ganancia, win rate y consistencia (best_union).
     regimes: los regímenes
-    que permite la estrategia (para «quitando uno» en 3c). Devuelve las zonas de la etapa 1 por (unidad, SL/TP).
+    que permite la estrategia (para «quitando uno» en 3c). p150: después, el historial (seeds: {unidad: [config]}), el
+    sorteo de configuraciones completas (reproducible: salt) y el refinamiento de las mejores de TODO lo probado.
+    Devuelve las zonas de la etapa 1 por (unidad, SL/TP).
     """
     from cli import staged_search as ss
     zone_by, bases, cands = {}, {}, {u: ss.stage1() for u in units}
+    tried = {u: list(cands[u]) for u in units}   # p150: todo lo probado por unidad (para el refinamiento)
     evaluate_stage('1', cands)
     for u in units:
         st = stats_fn(u, cands[u])
         z = ss.zones(cands[u], st, 'gain')   # la de ganancia: «vecinos que ganan» no depende del objetivo
         for c in cands[u]:
-            if ss.key(c) in z:
+            if ss.key(c) in z and not c['_grid'][0].endswith('+tr'):   # la zona: la del SL/TP sin gestión
                 zone_by[(u, sltp_id(c))] = z[ss.key(c)]
         bases[u] = ss.best_union(cands[u], st, with_zones=True)
+
+    def run(stage, cs):
+        evaluate_stage(stage, cs)
+        for u in units:
+            tried[u] += cs.get(u, [])
 
     def step(stage, make, keep_bases=False):
         nonlocal bases
         cs = {u: make(bases[u]) for u in units}
-        evaluate_stage(stage, cs)
+        run(stage, cs)
         pool = {u: (bases[u] + cs[u]) if keep_bases else cs[u] for u in units}
         bases = {u: ss.best_union(pool[u], stats_fn(u, pool[u])) for u in units}
         return cs
@@ -499,14 +527,27 @@ def staged_plan(units: list, evaluate_stage, stats_fn, regime: bool, regimes: li
     step('2b', ss.stage2b, keep_bases=True)
     step('2c', ss.stage2c, keep_bases=True)
     cands = {u: ss.stage3a(bases[u], regime) for u in units}
-    evaluate_stage('3a', cands)
+    run('3a', cands)
     improved = {u: ss.improved_filters(bases[u], cands[u], stats_fn(u, bases[u] + cands[u])) for u in units}
     pool = {u: bases[u] + cands[u] for u in units}
     cands3b = {u: ss.stage3b(bases[u], improved[u]) for u in units}
-    evaluate_stage('3b', cands3b)
+    run('3b', cands3b)
     pool = {u: pool[u] + cands3b[u] for u in units}
     bases = {u: ss.best_union(pool[u], stats_fn(u, pool[u])) for u in units}
-    evaluate_stage('3c', {u: ss.stage3c(bases[u], regimes) for u in units})
+    run('3c', {u: ss.stage3c(bases[u], regimes) for u in units})
+    # p150: historial y sorteo de configuraciones completas (compiten como cualquier otra)
+    hist = {u: list((seeds or {}).get(u, []))[:ss.SEEDS_MAX] for u in units}
+    if any(hist.values()):
+        run('historial', hist)
+    run('sorteo', {u: ss.sorteo(ss.SORTEO, int(hashlib.md5(f"{salt}|{u}".encode()).hexdigest()[:8], 16), regime, regimes)
+                   for u in units})
+    # p150: refinamiento de las mejores de TODO lo probado (etapas, historial y sorteo)
+    for _ in range(ss.REFINE):
+        finals = {u: ss.best_union(tried[u], stats_fn(u, tried[u])) for u in units}
+        cs = {u: [c for c in ss.refine(finals[u]) if ss.key(c) not in {ss.key(x) for x in tried[u]}] for u in units}
+        if not any(cs.values()):
+            break
+        run('refinamiento', cs)
     return zone_by
 
 
@@ -556,12 +597,19 @@ def run_mode(run_id: int, max_minutes: float) -> int:
         regimes = strategy_regimes(code)   # p140: para «quitando uno» (3c)
         # p132: búsqueda por etapas (cli/staged_search.py). Elige solo con «elegir»; la validación no cambia.
         from cli import staged_search as ss
+        # p150: configuraciones del historial de backtests de esta estrategia y temporalidades (las más recientes primero)
+        hist_rows = rep.loop.run_until_complete(conn.fetch(
+            """SELECT id, "interval" AS iv, symbols::text AS symbols, config_params::text AS cfg FROM backtests
+               WHERE strategy_id = $1 AND "interval" = ANY($2::text[]) ORDER BY id DESC LIMIT 500""",
+            row['strategy_id'], intervals))
+        history = [(r['id'], str(r['iv']), set(json.loads(r['symbols'] or '[]')), json.loads(r['cfg'] or '{}'))
+                   for r in hist_rows]
         mk = month_keys(start, end_n)
         split_idx = sum(1 for k in mk if datetime.strptime(k, '%Y-%m') < naive_utc(split))
         store: dict = {}            # (iv, clave) -> {símbolo: (elegir, validar, completo, prueba final)}
         cfg_of: dict = {}           # (iv, clave) -> configuración
         meta: dict = {}             # (iv, clave, símbolo o None) -> {etapa, filtro}
-        per_unit = 100              # pruebas aproximadas por moneda y temporalidad (para el progreso)
+        per_unit = 1000             # p150: pruebas aproximadas por moneda y temporalidad (para el progreso; = TESTS_PER_UNIT)
         rep.set(force=True, phase='busqueda', done=0, total=len(intervals) * len(search) * per_unit,
                 note='Etapa 1: SL y TP')
 
@@ -606,7 +654,7 @@ def run_mode(run_id: int, max_minutes: float) -> int:
                 units = [(iv, (sym,)) for iv in intervals if DATA.get((sym, iv)) is not None]
                 zone_by.update(staged_plan(
                     units, lambda st, cands: [eval_unit(st, u[0], sym, cs) for u, cs in cands.items()],
-                    stats_fn, use_regime, regimes))
+                    stats_fn, use_regime, regimes, seeds=seeds_for(units, history), salt=run_id))
                 drop_data([sym])
         else:
             # Por temporalidad: cada etapa ordena con la suma de TODAS las monedas -> una pasada por moneda y etapa
@@ -621,7 +669,8 @@ def run_mode(run_id: int, max_minutes: float) -> int:
                             eval_unit(st, u[0], sym, cs)
                     drop_data([sym])
 
-            zone_by = staged_plan(units, eval_stage, stats_fn, use_regime, regimes)
+            zone_by = staged_plan(units, eval_stage, stats_fn, use_regime, regimes, seeds=seeds_for(units, history),
+                                  salt=run_id)
 
         configs: dict = {}
         per_cfg: dict = {}

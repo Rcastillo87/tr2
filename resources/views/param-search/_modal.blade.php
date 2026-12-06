@@ -17,6 +17,9 @@
                     que ganan y no picos sueltos; <b>2)</b> break-even, trailing (fijo y ATR) y su activación, y cierre en el TP
                     (70/50/30 %, con o sin trailing para el resto); <b>3)</b> filtros de a uno (régimen, macro H4, volumen, BTC,
                     señal opuesta, duración máxima), juntos los que mejoran, y sus ajustes (ADX, regímenes, volumen).
+                    Además: el SL/TP también se prueba con trailing desde el principio; tus configuraciones del
+                    <b>historial</b> compiten como una más; un <b>sorteo</b> de 200 configuraciones completas (como la búsqueda
+                    vieja) y un <b>refinamiento</b> de las mejores (SL, TP, trailing y break-even vecinos).
                     En cada etapa pasan las mejores por <b>ganancia</b>, por <b>win rate</b> y por <b>consistencia</b>, sin repetir;
                     en los resultados, las etiquetas (💰 🎯 📅 🛡️ ⚖️ 🧱) muestran en qué destaca cada una.</div>
             </div>
@@ -119,10 +122,10 @@
         const nIv = mode === 'interval' ? (iv ? 1 : 0) : ivsFor([...coins]).length;
         // p140: estimación por moneda y temporalidad (rango amplio); es aproximada
         const ivList = mode === 'interval' ? (iv ? [iv] : []) : ivsFor([...coins]);
-        const bt = coins.size * nIv * (opt.tests_per_unit || 600);
+        const bt = coins.size * nIv * (opt.tests_per_unit || 1000);
         const mins = Math.max(1, Math.ceil(coins.size * ivList.reduce((a, i) => a + ((opt.minutes_per_coin || {})[i] ?? 1), 0)));
         $('sbEst').style.display = bt ? '' : 'none';
-        $('sbEst').innerHTML = `<span>${coins.size} moneda(s) × ${nIv} temporalidad(es) × ≈ ${(opt.tests_per_unit || 600).toLocaleString('es-CO')} pruebas = ≈ ${bt.toLocaleString('es-CO')} backtests</span>
+        $('sbEst').innerHTML = `<span>${coins.size} moneda(s) × ${nIv} temporalidad(es) × ≈ ${(opt.tests_per_unit || 1000).toLocaleString('es-CO')} pruebas = ≈ ${bt.toLocaleString('es-CO')} backtests</span>
             <b>≈ ${mins < 60 ? mins + ' min' : Math.floor(mins / 60) + ' h ' + (mins % 60) + ' min'}</b>`;
         $('sbStart').disabled = !!(opt.active && !target.all) || !ok;
 
@@ -152,7 +155,7 @@
         try { opt = await SB.api(URL_OPTIONS.replace('__ID__', optionsId)); }
         catch (e) { $('sbSub').textContent = 'No se pudieron cargar las opciones: ' + e.message; return; }
 
-        const what = `una sola búsqueda por etapas (≈ ${(opt.tests_per_unit || 600).toLocaleString('es-CO')} pruebas por moneda y temporalidad) que te muestra solo las que ganan, con sus etiquetas. No crea nada hasta que tú elijas.`;
+        const what = `una sola búsqueda por etapas (≈ ${(opt.tests_per_unit || 1000).toLocaleString('es-CO')} pruebas por moneda y temporalidad) que te muestra solo las que ganan, con sus etiquetas. No crea nada hasta que tú elijas.`;
         $('sbSub').textContent = t.all ? `Una búsqueda por estrategia activa (${t.all}); quedan en cola y corren una tras otra · ${what}` : `${t.name} · ${what}`;
         $('sbFixed').innerHTML = `<div><span>Periodo</span>${opt.limits.months} meses</div><div><span>Comisión</span>${opt.fixed.commission_pct}% por lado</div>
             <div><span>Slippage</span>${opt.fixed.slippage_pct}% por lado</div><div><span>Riesgo</span>${opt.fixed.risk_pct}% por operación</div>`;

@@ -26,11 +26,13 @@ $S = \App\Support\SearchResultSummary::class;
 if (method_exists($S, 'compareRows')) {
     $r = fn ($id, $ret, $cons, $pf, $dd, $rt = 3.0) => ['id' => $id, 'summary' => ['total_return_pct' => $ret, 'consist_pct' => $cons,
         'profit_factor' => $pf, 'max_drawdown_floating_pct' => $dd, 'rating' => $rt]];
-    $list = [$r('a', 20, 70, 1.3, 10), $r('b', 30, 60, 1.1, 20), $r('c', 30, 80, 1.1, 20), $r('d', 30, 80, 1.5, 20),
-             $r('e', 30, 80, 1.5, 12), $r('f', 30, 80, 1.5, 12, 4.0)];
+    $t = fn (array $row, float $test) => $row + ['test' => ['ret' => $test]];
+    // p150 (dueño 06-dic: «prioriza ganancia»): gana la prueba final → retorno ↓ → estrellas ↓ → consistencia ↓ → menor caída
+    $list = [$t($r('a', 20, 70, 1.3, 10), 2), $t($r('b', 30, 95, 1.1, 20, 3.0), 1), $t($r('c', 30, 80, 1.1, 20, 4.0), 1),
+             $t($r('d', 30, 90, 1.5, 20, 4.0), 1), $t($r('e', 30, 90, 1.5, 12, 4.0), 1), $t($r('g', 90, 90, 3.0, 5, 5.0), -4)];
     usort($list, [$S, 'compareRows']);
-    $check('O1: retorno ↓, luego consistencia ↓, PF ↓, menor caída ↑ y estrellas ↓', array_column($list, 'id') === ['f', 'e', 'd', 'c', 'b', 'a'],
-        array_column($list, 'id'));
+    $check('O1: gana la prueba final primero; luego retorno ↓, estrellas ↓, consistencia ↓ y menor caída ↑',
+        array_column($list, 'id') === ['e', 'd', 'c', 'b', 'a', 'g'], array_column($list, 'id'));
     $old = [['id' => 'x', 'summary' => ['total_return_pct' => 10, 'consist_pct' => 50, 'profit_factor' => 1.2, 'max_drawdown_pct' => 5, 'rating' => 3]],
             ['id' => 'y', 'summary' => ['total_return_pct' => 10, 'consist_pct' => 50, 'profit_factor' => 1.2, 'max_drawdown_pct' => 9, 'rating' => 3]]];
     usort($old, [$S, 'compareRows']);

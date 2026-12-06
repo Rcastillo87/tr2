@@ -32,10 +32,17 @@ from cli import staged_search as ss  # noqa: E402
 # ── A. etapas ──
 s1 = ss.stage1()
 fam = Counter(c['_grid'][0] for c in s1)
+s1tr = [c for c in s1 if c['_grid'][0].endswith('+tr')]
+s1 = [c for c in s1 if not c['_grid'][0].endswith('+tr')]
+fam = Counter(c['_grid'][0] for c in s1)
 check('A1: etapa 1 = 90 fijas + 25 ATR (TP veces el SL) + 20 ATR (TP veces el ATR), todas distintas, sin gestión ni filtros',
       fam == {'fixed': 90, 'auto': 25, 'auto_atr': 20} and len({ss.key(c) for c in s1}) == 135
       and all(c['be_pct'] == 99.0 and c['trailing_mode'] is None and not c['macro_trend_filter'] and c['tp1_close_pct'] == 100
               and c['trailing_after_tp1'] is False and c['max_duration'] == 0 for c in s1), fam)
+check('A1b: p150: y las mismas 135 con trailing ATR ×3 (activación 0,5 %), en familias aparte para las zonas',
+      len(s1tr) == 135 and len({ss.key(c) for c in s1tr} | {ss.key(c) for c in s1}) == 270
+      and all(c['trailing_mode'] == 'atr' and c['trailing_atr_mult'] == 3.0 and c['trailing_activation_buffer_pct'] == 0.5 for c in s1tr)
+      and Counter(c['_grid'][0] for c in s1tr) == {'fixed+tr': 90, 'auto+tr': 25, 'auto_atr+tr': 20})
 fx = [c for c in s1 if c['_grid'][0] == 'fixed']
 check('A2: SL fijo 0,5 a 5 %; TP fijo = R × SL con R de 1 a 6 (objetivos cercanos y amplios)',
       sorted({c['sl_pct'] for c in fx}) == [0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0]
@@ -144,6 +151,34 @@ check('B8: «elegir» de varias monedas sumado (PF global, retorno promedio, mes
       mix['n'] == 30 and mix['wins'] == 16 and abs(mix['pf'] - 350 / 250) < 1e-9 and abs(mix['ret'] - 0.5) < 1e-9
       and mix['pos'] == 50.0, mix)
 
+# ── P. p150: historial, sorteo y refinamiento ──
+sd = ss.seed(dict(sl_pct=3, tp_pct=9, be_pct=99, trailing_mode='atr', trailing_atr_mult=3, trailing_activation_buffer_pct=0.5,
+                  volume_filter=True, volume_filter_period=21, strategy_code='x', initial_balance=10000), 'historial #162')
+check('P1: historial: solo las claves de la búsqueda (sin código ni capital), lo que falta como BASE, tipos numéricos',
+      sd['sl_pct'] == 3.0 and sd['tp_pct'] == 9.0 and sd['volume_filter_period'] == 21 and 'strategy_code' not in sd
+      and 'initial_balance' not in sd and sd['macro_trend_filter'] is False and sd['_filter'] == 'historial #162'
+      and ss.seed({'tp_pct': 2}, 'x') is None and ss.seed('no', 'x') is None, sd)
+r1, r2 = ss.sorteo(200, 11, True, ['TRENDING', 'RANGING']), ss.sorteo(200, 11, True, ['TRENDING', 'RANGING'])
+from api.v1.backtest import BacktestRequest  # noqa: E402
+okreq = all(BacktestRequest(strategy='x', strategy_code='c', symbol='BTCUSDT', interval='60', **ss.clean(c)) for c in r1)
+check('P2: sorteo: 200 completas, distintas, reproducibles, válidas para el motor; con gestión y filtros a la vez',
+      len(r1) == 200 and [ss.key(c) for c in r1] == [ss.key(c) for c in r2] and len({ss.key(c) for c in r1}) == 200
+      and [ss.key(c) for c in ss.sorteo(200, 12, True)] != [ss.key(c) for c in r1] and bool(okreq)
+      and sum(1 for c in r1 if c['trailing_mode'] and (c['volume_filter'] or c['macro_trend_filter'])) >= 20
+      and not any(c['regime_filter'] for c in ss.sorteo(100, 3, False)))
+b162 = ss.clean(sd)
+nb = ss.refine([b162])
+tp = sorted({(c['sl_pct'], c['tp_pct']) for c in nb})
+check('P3: refinamiento de SL 3 / TP 9 con trailing ATR ×3: SL un paso (2,5 / 4 con el mismo 3R), TP un paso (2,5R / 4R), '
+      'trailing vecino y los break-even; sin perder volumen 21',
+      {(2.5, 7.5), (4.0, 12.0), (3.0, 7.5), (3.0, 12.0)} <= set(tp)
+      and {('atr', 2.0), ('fixed', 1.0)} <= {(c['trailing_mode'], c['trailing_atr_mult'] if c['trailing_mode'] == 'atr' else c['trailing_distance_pct']) for c in nb}
+      and {c['be_pct'] for c in nb} >= {3.0, 4.5, 3.0} and all(c['volume_filter_period'] == 21 for c in nb)
+      and ss.key(b162) not in {ss.key(c) for c in nb}, tp)
+auto = ss.clean(ss.stage1()[100])
+check('P4: refinamiento con SL automático: veces el ATR y TP un paso, sin salirse de la cuadrícula',
+      all(c.get('sl_atr_mult') in ss.ATR_SL_GRID for c in ss.refine([auto]) if c.get('sl_level_mode') == 'atr'))
+
 # ── C. de punta a punta ──
 import cli.param_search as ps  # noqa: E402
 
@@ -183,6 +218,13 @@ def run(mode):
                 store['cfg'] = a[5]
             return {'id': 1, 'cancel_requested': False}
 
+        async def fetch(self, sql, *a):   # p150: historial de backtests (una configuración guardada, como la #162)
+            assert 'FROM backtests' in sql and a[0] == 1 and a[1] == ['240'], (sql, a)
+            return [dict(id=162, iv='240', symbols='["XAUSDT"]',
+                         cfg=json.dumps(dict(interval='240', sl_pct=3, tp_pct=9, be_pct=99, trailing_mode='atr', trailing_atr_mult=3,
+                                             trailing_activation_buffer_pct=0.5, volume_filter=True, volume_filter_period=21,
+                                             strategy_code='no debe pasar')))]
+
         async def close(self):
             pass
 
@@ -211,13 +253,24 @@ for mode in ('symbol', 'interval'):
           rc == 0 and out.get('status') == 'done' and res.get('version') == 5 and res.get('staged') is True
           and json.loads(out.get('cfg') or 'null') == {'fast': 9}, (rc, out.get('status'), (out.get('error') or '')[:300]))
     per_unit = res.get('tested', 0) / (2 if mode == 'symbol' else 1)
-    check(f'C2 {mode}: rango amplio: cientos de configuraciones por moneda y temporalidad (antes ~100)', 300 <= per_unit <= 900, res.get('tested'))
+    check(f'C2 {mode}: rango amplio: ~1000 configuraciones por moneda y temporalidad (p150; antes ~600)', 800 <= per_unit <= 1500, res.get('tested'))
     check(f'C3 {mode}: cada fila dice en qué etapa se probó; las de la etapa 1 traen su zona', allr
           and all((r.get('meta') or {}).get('stage') in ss.STAGES for r in allr)
           and all('zona' in r['meta'] for r in allr if r['meta']['stage'] == '1'), dict(stages))
     check(f'C4 {mode}: con todo aceptado, cada configuración probada es una fila (nada se pierde), de todas las etapas',
           (len(rows) >= res.get('tested', 0) if mode == 'symbol' else len(rows) == res.get('tested'))
-          and {'1', '2a', '2b', '2c', '3a'} <= set(stages), (len(rows), res.get('tested'), dict(stages)))   # 3b/3c: si aplican
+          and {'1', '2a', '2b', '2c', '3a', 'historial', 'sorteo', 'refinamiento'} <= set(stages), (len(rows), res.get('tested'), dict(stages)))   # 3b/3c: si aplican
+    seed162 = [r for r in rows if (r.get('meta') or {}).get('filtro') == 'historial #162']
+    check(f'C7 {mode}: p150: la configuración del historial (#162) compite tal cual (SL 3 / TP 9, trailing ATR 3, volumen 21)',
+          bool(seed162) and seed162[0]['cfg']['sl_pct'] == 3.0 and seed162[0]['cfg']['tp_pct'] == 9.0
+          and seed162[0]['cfg']['trailing_atr_mult'] == 3.0 and seed162[0]['cfg']['volume_filter_period'] == 21
+          and 'strategy_code' not in seed162[0]['cfg'], [r['cfg'] for r in seed162][:1])
+    tr1 = [r for r in rows if (r.get('meta') or {}).get('stage') == '1' and r['cfg'].get('trailing_mode') == 'atr']
+    check(f'C8 {mode}: p150: la etapa 1 también prueba cada SL/TP con trailing ATR ×3', len(tr1) >= 100, len(tr1))
+    full = [r for r in rows if (r.get('meta') or {}).get('stage') == 'sorteo']
+    check(f'C9 {mode}: p150: sorteo de configuraciones COMPLETAS (gestión y filtros a la vez)', len(full) >= 150
+          and any(r['cfg'].get('trailing_mode') and (r['cfg'].get('volume_filter') or r['cfg'].get('macro_trend_filter')) for r in full),
+          len(full))
     check(f'C6 {mode}: hay filas con cierre parcial en el TP y con filtros', any('tp1_close_pct' in r['cfg'] for r in rows)
           and any(r['cfg'].get('macro_trend_filter') or r['cfg'].get('volume_filter') for r in rows))
     check(f'C5 {mode}: cierre en el TP en la fila solo si es menos de 100', all(float(r['cfg'].get('tp1_close_pct', 50)) < 100
