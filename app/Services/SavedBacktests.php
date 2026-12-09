@@ -4,7 +4,9 @@ namespace App\Services;
 
 use App\Helpers\RatingHelper;
 use App\Models\Backtest;
+use App\Support\BacktestBoard;
 use App\Support\BacktestOrigin;
+use App\Support\SearchLabels;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Pagination\LengthAwarePaginator as Paginator;
 use Illuminate\Support\Collection;
@@ -13,9 +15,10 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Historial de backtests (una sola vista, RQ-01.4 unificado en p55): backtests de todas las estrategias o de una,
- * con su estado en Paper. Filtros en SQL. Orden reciente en SQL; por calificación o Trades/mes (dependen de métricas
- * JSON) se ordena en PHP sobre TODO el conjunto filtrado (tope MAX_SORTED) y luego se pagina.
- * Cada página se enriquece con DOS consultas agregadas (configs y trades Paper), sin N+1.
+ * con su estado en Paper. Filtros de estrategia, moneda, temporalidad, Paper y origen en SQL. p155 (dueño 09-dic):
+ * diseño, orden y etiquetas de «Resultados de búsqueda» (App\Support\BacktestBoard): el orden y el filtro de etiquetas
+ * dependen de métricas JSON, así que se resuelven en PHP sobre TODO el conjunto filtrado (tope MAX_SORTED) y luego se
+ * pagina. El enriquecimiento usa DOS consultas agregadas (configs y trades Paper) y una de búsquedas, sin N+1.
  *
  * Estado en Paper de un backtest: «active» si alguna de sus configs está activa, «stopped» si tiene configs y
  * ninguna activa, «none» si no tiene configs.
@@ -25,21 +28,24 @@ class SavedBacktests
     public const PER_PAGE = 50;
     public const PAPER = ['active' => 'Operando', 'stopped' => 'Detenido', 'none' => 'Sin implementar'];
     public const ORIGINS = ['search' => 'Búsqueda', 'manual' => 'Manual', 'unknown' => 'No registrado'];
-    public const SORTS = ['recent', 'rating', 'tpm'];
-    /** Tope de filas para ordenar en PHP (hoy hay ~30 backtests; el tope evita cargar sin límite). */
+    /** Tope de filas para ordenar en PHP (hoy hay decenas de backtests; el tope evita cargar sin límite). */
     public const MAX_SORTED = 2000;
 
     /** Filtros saneados desde la petición (valores fuera de lista = sin filtro). */
     public static function filters(array $in): array
     {
         $symbol = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string) ($in['symbol'] ?? '')));
+        $interval = preg_replace('/[^A-Za-z0-9]/', '', (string) ($in['interval'] ?? ''));
+        $labels = array_values(array_intersect(array_keys(SearchLabels::LABELS), array_map('strval', (array) ($in['labels'] ?? []))));
 
         return [
             'strategy' => ctype_digit((string) ($in['strategy'] ?? '')) ? (int) $in['strategy'] : null,
             'paper'    => array_key_exists($in['paper'] ?? '', self::PAPER) ? $in['paper'] : null,
             'origin'   => array_key_exists($in['origin'] ?? '', self::ORIGINS) ? $in['origin'] : null,
             'symbol'   => $symbol !== '' ? substr($symbol, 0, 20) : null,
-            'sort'     => in_array($in['sort'] ?? '', self::SORTS, true) ? $in['sort'] : 'recent',
+            'interval' => $interval !== '' ? substr($interval, 0, 4) : null,
+            'labels'   => $labels,   // p155: etiquetas que debe cumplir (todas)
+            'loss'     => ($in['loss'] ?? '') === '1',   // p155: solo con pérdidas prolongadas
         ];
     }
 
@@ -69,6 +75,9 @@ class SavedBacktests
             'unknown'          => $q->whereNull('origin'),
             default            => null,
         };
+        if ($f['interval'] !== null) {
+            $q->where('interval', $f['interval']);
+        }
         if ($f['symbol'] !== null) {
             // symbols es un arreglo JSON de textos; la moneda llega de la lista de la pantalla (valor exacto)
             $q->whereRaw('EXISTS (SELECT 1 FROM json_array_elements_text(backtests.symbols::json) s WHERE s = ?)', [$f['symbol']]);
@@ -84,16 +93,19 @@ class SavedBacktests
             'SELECT DISTINCT s FROM backtests, json_array_elements_text(backtests.symbols::json) s ORDER BY s'));
     }
 
+    /** Temporalidades de los backtests guardados, para la lista del filtro. */
+    public function intervals(): array
+    {
+        return Backtest::query()->distinct()->orderBy('interval')->pluck('interval')->map(fn ($v) => (string) $v)->all();
+    }
+
+    /** p155: orden y etiquetas de «Resultados de búsqueda» sobre todo el conjunto filtrado; después se pagina. */
     public function page(array $f, int $page = 1): LengthAwarePaginator
     {
         $page = max(1, $page);
-        if ($f['sort'] === 'recent') {
-            $p = $this->query($f)->paginate(self::PER_PAGE, ['*'], 'page', $page)->withQueryString();
-
-            return $p->setCollection($this->enrich($p->getCollection()));
-        }
-        $key = $f['sort'] === 'rating' ? 'rating' : 'tpm_sort';
-        $all = $this->enrich($this->query($f)->limit(self::MAX_SORTED)->get())->sortByDesc($key)->values();
+        $all = $this->enrich($this->query($f)->limit(self::MAX_SORTED)->get())
+            ->filter(fn (array $r) => BacktestBoard::passes($r, $f['labels'], $f['loss']))
+            ->sort(fn (array $a, array $b) => BacktestBoard::compare($a, $b))->values();
 
         return (new Paginator($all->forPage($page, self::PER_PAGE)->values(), $all->count(), self::PER_PAGE, $page,
             ['path' => Paginator::resolveCurrentPath(), 'pageName' => 'page']))->withQueryString();
@@ -120,7 +132,9 @@ class SavedBacktests
         $gone = $runIds->isEmpty() ? [] : DB::table('param_search_deletions')->whereIn('run_id', $runIds)->get(['run_id', 'row_id'])
             ->mapWithKeys(fn ($d) => [$d->run_id . '|' . $d->row_id => true])->all();
 
-        return $backtests->map(function (Backtest $b) use ($byBacktest, $trades, $runs, $gone) {
+        $now = new \DateTimeImmutable();
+
+        return $backtests->map(function (Backtest $b) use ($byBacktest, $trades, $runs, $gone, $now) {
             $cfgs = $byBacktest->get($b->id, collect());
             $active = $cfgs->where('active', true);
             $m = $b->metrics ?? [];
@@ -129,6 +143,14 @@ class SavedBacktests
             $symbols = $b->symbols ?? [];
             $tpm = collect($symbols)->mapWithKeys(fn ($s) => [$s => StrategyConfigSync::tradesPerMonth($m, $cp,
                 (int) $b->months, (string) $s, count($symbols))]);
+            // p155: lo que muestra «Resultados de búsqueda», desde lo guardado (BacktestBoard)
+            $months = BacktestBoard::months($m);
+            $tramos = BacktestBoard::tramos($months);
+            $rating = self::rating($m);
+            $summary = BacktestBoard::summary($m, $n, $rating, $months, (int) $b->months);
+            $meta = is_array($b->origin_meta) ? $b->origin_meta : null;
+            $age = BacktestBoard::age($b->origin === BacktestOrigin::SEARCH && ! empty($meta['search_at'])
+                ? (string) $meta['search_at'] : $b->updated_at?->toIso8601String(), $now);
 
             return [
                 'id'          => $b->id,
@@ -144,27 +166,32 @@ class SavedBacktests
                 'run_exists'  => isset($runs[(int) ($b->origin_meta['run_id'] ?? 0)]),
                 'row_deleted' => $b->origin === BacktestOrigin::SEARCH && (! isset($runs[(int) ($b->origin_meta['run_id'] ?? 0)])
                     || isset($gone[(int) ($b->origin_meta['run_id'] ?? 0) . '|' . ($b->origin_meta['row_id'] ?? '')])),
-                'rating'      => self::rating($m),
+                'rating'      => $rating,
                 'wr'          => $n['wr'],
                 'sharpe'      => (float) ($m['sharpe_ratio'] ?? 0),
                 'ret_month'   => $n['ret'],
                 'consist'     => $n['consist'],
                 'pf'          => (float) ($m['profit_factor'] ?? 0),
                 'trades'      => (int) ($m['total_trades'] ?? 0),
-                'ret_total'   => (float) ($m['total_return_pct'] ?? 0),
-                'params'      => ['sl' => $cp['sl_pct'] ?? null, 'tp' => $cp['tp_pct'] ?? null, 'be' => $cp['be_pct'] ?? null,
-                                  // D-45: cómo se calcula cada nivel (fijo «1.5%» o automático «ATR ×2 (0.8–5%)»)
-                                  'sl_label' => \App\Support\LevelsLabel::sl($cp), 'tp_label' => \App\Support\LevelsLabel::tp($cp),
-                                  'be_label' => \App\Support\LevelsLabel::be($cp), 'auto' => \App\Support\LevelsLabel::isAuto($cp),
-                                  'dur' => $cp['max_duration'] ?? null, 'risk' => $cp['risk_per_trade_pct'] ?? null],
+                'ret_total'   => $summary['total_return_pct'],
+                // p155: SL/TP/BE/trailing/filtros/duración van en 'cfg' (etiquetas de color de la búsqueda); aquí el riesgo
+                'params'      => ['risk' => $cp['risk_per_trade_pct'] ?? null],
                 'tpm'         => $tpm->all(),
-                'tpm_sort'    => $tpm->filter(fn ($v) => $v !== null)->sum(),
                 'paper'       => $active->isNotEmpty() ? 'active' : ($cfgs->isNotEmpty() ? 'stopped' : 'none'),
                 'config_ids'  => ($active->isNotEmpty() ? $active : $cfgs)->pluck('id')->all(),
                 // p144 (D-85): monedas operando en Paper => ¿es la preferida de su moneda para Real?
                 'preferred'   => $active->mapWithKeys(fn ($c) => [$c->symbol => (bool) $c->preferred])->all(),
                 'paper_n'     => (int) $cfgs->sum(fn ($c) => $trades[$c->id]->n ?? 0),
                 'paper_pnl'   => round((float) $cfgs->sum(fn ($c) => $trades[$c->id]->pnl_pct ?? 0), 2),
+                // p155 (diseño de «Resultados de búsqueda»)
+                'summary'     => $summary,
+                'tramos'      => $tramos,
+                'labels'      => BacktestBoard::labels($summary, $tramos, $meta),
+                'loss_alert'  => SearchLabels::lossAlert($summary),
+                'detail'      => BacktestBoard::bySymbol($m, array_map('strval', $symbols)),
+                'cfg'         => $cp,
+                'age'         => $age['age'],
+                'age_days'    => $age['days'],
             ];
         });
     }

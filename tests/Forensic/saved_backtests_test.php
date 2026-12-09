@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace App\Helpers {
     // D-70: la calificación real (fórmula única; su prueba es rating_unified_test.php)
     require_once getcwd() . '/app/Helpers/RatingHelper.php';
+    require_once getcwd() . '/app/Support/SearchLabels.php';   // p155: etiquetas del filtro
 }
 
 namespace {
@@ -27,13 +28,15 @@ namespace {
         require $file;
         $S = 'App\Services\SavedBacktests';
 
-        $f = $S::filters(['strategy' => '7', 'paper' => 'active', 'origin' => 'unknown', 'symbol' => " ena'; drop", 'sort' => 'rating']);
-        $check('L1: filtros válidos se conservan; la moneda queda en letras y números en mayúsculas',
-            $f === ['strategy' => 7, 'paper' => 'active', 'origin' => 'unknown', 'symbol' => 'ENADROP', 'sort' => 'rating'], $f);
-        $g = $S::filters(['strategy' => '7x', 'paper' => 'x', 'origin' => 'search ', 'symbol' => '', 'sort' => 'id; --']);
-        $check('L2: valores desconocidos = sin filtro; orden por defecto reciente',
-            $g === ['strategy' => null, 'paper' => null, 'origin' => null, 'symbol' => null, 'sort' => 'recent'], $g);
-        $check('L3: filtros vacíos', $S::filters([]) === ['strategy' => null, 'paper' => null, 'origin' => null, 'symbol' => null, 'sort' => 'recent']);
+        $f = $S::filters(['strategy' => '7', 'paper' => 'active', 'origin' => 'unknown', 'symbol' => " ena'; drop", 'interval' => '24 0',
+                          'labels' => ['pf', 'gain'], 'loss' => '1']);
+        $check('L1: filtros válidos se conservan; la moneda queda en letras y números en mayúsculas; p155: temporalidad, etiquetas y pérdidas',
+            $f === ['strategy' => 7, 'paper' => 'active', 'origin' => 'unknown', 'symbol' => 'ENADROP', 'interval' => '240',
+                    'labels' => ['gain', 'pf'], 'loss' => true], $f);
+        $g = $S::filters(['strategy' => '7x', 'paper' => 'x', 'origin' => 'search ', 'symbol' => '', 'interval' => '', 'labels' => 'gain', 'loss' => 'si']);
+        $empty = ['strategy' => null, 'paper' => null, 'origin' => null, 'symbol' => null, 'interval' => null, 'labels' => [], 'loss' => false];
+        $check('L2: valores desconocidos = sin filtro (p155: sin selector de orden: el de «Resultados de búsqueda»)', $g === array_merge($empty, ['labels' => ['gain']]), $g);
+        $check('L3: filtros vacíos', $S::filters([]) === $empty);
 
         $n = $S::normalized(['win_rate' => 0.55, 'avg_monthly_pnl' => -0.012, 'consist_pct' => 0.8]);
         $m = $S::normalized(['win_rate' => 55.0, 'avg_monthly_pnl' => 1.6, 'consist_pct' => 80.0]);
@@ -68,8 +71,9 @@ namespace {
         && (bool) preg_match('/function history\(Request \$request, \\\\App\\\\Services\\\\SavedBacktests \$saved, \?Strategy \$strategy = null\)\s*\{\s*Gate::authorize\(\'viewAnalysisTools\'\)/', $ctl)
         && ! str_contains($ctl, 'public function saved(') && ! str_contains($web, "'/guardados'")
         && ! str_contains($idx, "route('backtesting.saved')") && str_contains($idx, "<a href=\"{{ route('backtesting.history') }}\"") && ! is_file("{$root}/resources/views/backtesting/saved.blade.php"));
-    $check('W6: orden por calificación o Trades/mes sobre TODO el conjunto filtrado (con tope), no solo la página',
-        str_contains($svc, '->limit(self::MAX_SORTED)->get())->sortByDesc($key)') && str_contains($svc, '->forPage($page, self::PER_PAGE)'));
+    $check('W6: p155: orden de «Resultados de búsqueda» y filtro de etiquetas sobre TODO el conjunto filtrado (con tope), no solo la página',
+        str_contains($svc, '->limit(self::MAX_SORTED)->get())') && str_contains($svc, '->sort(fn (array $a, array $b) => BacktestBoard::compare($a, $b))')
+        && str_contains($svc, '->forPage($page, self::PER_PAGE)'));
 
     echo "\nRESULTADO: " . ($fails === 0 ? 'TODO OK' : "{$fails} FALLO(S)") . "\n";
     exit($fails === 0 ? 0 : 1);

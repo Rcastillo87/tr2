@@ -78,7 +78,7 @@ $acc = $read('resources/views/trading/accounts.blade.php');
 $hist = $read('resources/views/backtesting/history.blade.php');
 $res = $read('resources/views/backtesting/partials/results.blade.php');
 $check('V3: Real (cuentas), historial y resultados muestran cómo se calcula el SL/TP automático',
-    substr_count($acc, 'LevelsLabel::isAuto((array) $params)') === 3 && str_contains($hist, "\$p['sl_label']")
+    substr_count($acc, 'LevelsLabel::isAuto((array) $params)') === 3 && str_contains($hist, "SB.cfgTags(JSON.parse(el.dataset.cfg || '{}'))")   // p155: etiquetas de «Resultados de búsqueda»
     && str_contains($res, 'LevelsLabel::isAuto($cfg)'));
 
 $svc = $read('app/Services/ParamSearchService.php');

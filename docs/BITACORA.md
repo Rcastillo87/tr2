@@ -112,7 +112,26 @@ sin errores en 2 h. Decisiones vigentes: `docs/DECISIONES_DUENO.md` (hasta D-90)
 | p151 | 3df4bac | Auditoría de cobertura de la búsqueda: compara la búsqueda con una completa de ≈ 9.300 configuraciones en un caso real (solo lectura) | D-87 |
 | p152 | 2aeff73 | Limpieza general: código, rutas, vistas, comandos y endpoints del motor sin uso; exportación a Excel y documentos viejos | D-88 |
 | p153 | d9b7335 | Mínimos de la búsqueda +16 % y 45 operaciones (no se guarda lo que no llega; lo guardado antes, borrado con respaldo); operaciones que cruzan un corte en cada fila; «código anterior» en Paper | D-89 |
-| p154 | (este) | Documentación al día tras la revisión de p140–p153: README y PROMPT_MAESTRO con la búsqueda actual (etapas, historial, sorteo, mínimos +16 % / 45); lista de la regresión de CERTIFICACION (101 + 60) | — |
+| p154 | 09f0051 | Documentación al día tras la revisión de p140–p153: README y PROMPT_MAESTRO con la búsqueda actual (etapas, historial, sorteo, mínimos +16 % / 45); lista de la regresión de CERTIFICACION (101 + 60) | — |
+| p155 | (este) | Historial de backtests con el diseño de «Resultados de búsqueda»: orden, banderas, etiquetas y su filtro, tramos, configuración de color; dos líneas por backtest; «Prioridad en Real» | D-91 |
+
+### Historial de backtests con el diseño de «Resultados de búsqueda» (p155) — 09-dic · D-91
+- **Pedido del dueño:** la lista del Historial con la estructura de «Estrategias y Backtesting › Resultados de búsqueda»
+  (columnas, orden, banderas y etiquetas con su filtro), sin quitar funciones; trades con promedio mensual y ganancia
+  promedio al mes; boceto de dos líneas aprobado («está más organizado, procede»).
+- **Hallazgo al revisar:** cada backtest ya guarda sus meses por moneda (`metrics.individual_results`, D-70) y su retorno
+  total; no hizo falta guardar nada nuevo. Los guardados antes de D-70 no los tienen: tramos, alerta y detalle por moneda
+  en «—» y retorno «≈» (promedio × meses) hasta volver a guardarlos (opción (a) del dueño).
+- **Código:** `App\Support\BacktestBoard` (puro): meses consolidados, detalle por moneda, tramos 60/20/20 de los meses
+  (24 meses: 1–14 / 15–19 / 20–24), resumen con las claves de la búsqueda, etiquetas (`SearchLabels::for`; «Robustez»
+  solo si la foto de su búsqueda la tenía, p146), bandera (fecha de la búsqueda de origen; manual: la del backtest),
+  orden (`SearchResultSummary::compareRows`) y filtro. `SavedBacktests`: filtros de temporalidad, etiquetas y pérdidas
+  prolongadas; sin selector de orden; orden y filtro sobre todo el conjunto filtrado y después la página. Vista nueva
+  (`backtesting/history.blade.php`) con los estilos y ayudas de la búsqueda (`param-search._styles`/`_helpers`).
+  «Preferida en Real» se muestra como «Prioridad en Real» (misma función, D-85).
+- **Pruebas:** `backtest_history_board_test.php` (nueva; código anterior 10 FALLOS; mutaciones 22/22); se ajustan
+  `saved_backtests_test` (filtros y orden), `preferred_config_test` V1, `rq01_screens_static_test` H1/H3,
+  `levels_laravel_test` V3 y la de integración `saved_backtests_screen_test` F6; regresión completa.
 
 ### Revisión tras los cortes de conexión y documentación al día (p154) — 06-dic
 - **Revisión (solo lectura, `revisar_p140_153.sh`, 06-dic 18:30 UTC):** p140 `3fde6e5` · p141 `ff15ed5` · p142 `a0bb9f6`

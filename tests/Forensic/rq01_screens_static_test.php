@@ -27,12 +27,12 @@ $bc = $read('app/Http/Controllers/BacktestingController.php');
 $hv = $read('resources/views/backtesting/history.blade.php');
 $sv = $read('app/Services/SavedBacktests.php');
 $check('H1: Historial: ancla bt-<id> y resaltado con :target', str_contains($hv, 'id="bt-{{ $r[\'id\'] }}"')
-    && str_contains($hv, '.bt-card:target'));
+    && str_contains($hv, '.hb-row:target'));   // p155: la fila del diseño de «Resultados de búsqueda»
 $check('H2: Historial: origen con BacktestOrigin::describe y enlace a la búsqueda solo si el usuario la puede ver',
     str_contains($sv, 'BacktestOrigin::describe($b->origin, $b->origin_meta)') && str_contains($hv, "@if(\$r['run_exists'] && ! (\$r['row_deleted'] ?? false) && \$canSearch)") && str_contains($sv, "DB::table('param_search_runs')->whereIn('id', \$runIds)")
     && str_contains($bc, "\$canSearch = Gate::allows('manageUsers')"));
 $check('H3: Historial: Trades/mes con la misma regla que las configs (StrategyConfigSync::tradesPerMonth)',
-    str_contains($sv, 'StrategyConfigSync::tradesPerMonth($m, $cp,') && str_contains($hv, "['Trades/mes', \$fmtTpm(\$r['tpm']), null]"));
+    str_contains($sv, 'StrategyConfigSync::tradesPerMonth($m, $cp,') && str_contains($hv, "{{ \$fmtTpm(\$r['tpm']) }}/mes"));   // p155
 
 $ps = $read('resources/views/param-search/board.blade.php');   // p145 (D-86): «Resultados de búsqueda»
 $check('B1: Búsqueda: una sola función de insignia (createdBadge) para tabla y tarjetas',

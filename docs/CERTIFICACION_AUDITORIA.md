@@ -138,7 +138,7 @@ contabilidad muestra NUEVO-04/05 como categoría propia: **35 + 14 + 2 + 1 + 2 =
 | N-15 | Backfill con fecha sin zona | Corregido (UTC; servidor ya en UTC: defensa) | p41 `b64b4ce`, p44 | `engine_hardening_test.py` |
 | N-16 | `exit_time` Real = hora de proceso | Corregido (hora del cierre en Bybit o de ejecución de la orden) | p37 `7abfa89` | `real_close_accounting_test.py` |
 
-## Pruebas de la regresión (todas en TODO OK en el servidor; lista al 06-dic, p153 `d9b7335`)
+## Pruebas de la regresión (todas en TODO OK en el servidor; lista al 09-dic, p155)
 
 101 Python: `search_min_reason_migration_test search_audit_test search_cleanup_migration_test search_engine_v5_test
 search_rerun_migration_test search_deletions_migration_test preferred_config_test paper_pause_test audit_p141_test
@@ -162,14 +162,14 @@ real_protection_test allow_short_test real_opposite_test paper_opposite_test pap
 real_recovery_test broker_events_test risk_limits_test strategy_parity_test engine_rules_test engine_speed_parity_test
 filters_v2_test bars_order_test`.
 
-60 PHP: `search_minimums_screens_test project_cleanup_test search_coverage_test search_cleanup_test search_speed_test
-search_rerun_test search_cleaner_test search_board_test preferred_config_test paper_pause_test return_link_test
-search_floating_dd_test search_unified_test search_labels_test search_history_paging_test strategy_pause_test
-staged_search_laravel_test backtest_partial_tp_form_test search_result_summary_test investor_accounts_labels_test
-investor_hides_strategies_test rating_unified_test search_period_labels_test real_subscriptions_flow_test
-ohlcv_overlap_command_test risk_limit_options_test strategy_delete_rules_test real_pnl_criteria_test
-search_min_return_test reconcile_health_test levels_laravel_test unused_uses_static_test role_access_static_test
-lookahead_audit_static_test exit_reason_help_static_test search_three_segments_static_test
+61 PHP: `backtest_history_board_test search_minimums_screens_test project_cleanup_test search_coverage_test search_cleanup_test
+search_speed_test search_rerun_test search_cleaner_test search_board_test preferred_config_test paper_pause_test
+return_link_test search_floating_dd_test search_unified_test search_labels_test search_history_paging_test
+strategy_pause_test staged_search_laravel_test backtest_partial_tp_form_test search_result_summary_test
+investor_accounts_labels_test investor_hides_strategies_test rating_unified_test search_period_labels_test
+real_subscriptions_flow_test ohlcv_overlap_command_test risk_limit_options_test strategy_delete_rules_test
+real_pnl_criteria_test search_min_return_test reconcile_health_test levels_laravel_test unused_uses_static_test
+role_access_static_test lookahead_audit_static_test exit_reason_help_static_test search_three_segments_static_test
 backtest_drawdown_columns_static_test queue_timeouts_static_test safe_log_body_test live_trades_delete_static_test
 dashboard_prices_static_test user_deactivation_static_test real_tick_results_test paper_diagnostics_test
 saved_backtests_test rq01_screens_static_test search_create_rules_test backtest_origin_test trades_per_month_test

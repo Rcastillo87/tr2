@@ -157,9 +157,9 @@ namespace {
         && str_contains($saved, "->get(['id', 'backtest_id', 'symbol', 'active', 'preferred'])"));
 
     $view = (string) file_get_contents("{$root}/resources/views/backtesting/history.blade.php");
-    $check('V1: fila «Preferida en Real» solo si hay monedas operando en Paper, con ★ (preferida) o ☆ por moneda',
-        str_contains($view, "@if(!empty(\$r['preferred']))") && str_contains($view, 'Preferida en Real:')
-        && str_contains($view, "{{ \$isPref ? '★' : '☆' }} {{ \$sym }}") && str_contains($view, "route('backtesting.toggle-preferred', \$r['id'])"));
+    $check('V1: «Prioridad en Real» (p155: antes «Preferida en Real») solo si hay monedas operando en Paper, con ★ (preferida) o ☆ por moneda',
+        str_contains($view, "@if(!empty(\$r['preferred']))") && str_contains($view, 'Prioridad en Real:')
+        && str_contains($view, "{{ \$isPref ? '★' : '☆' }} {{ str_replace('USDT', '', \$sym) }}") && str_contains($view, "route('backtesting.toggle-preferred', \$r['id'])"));
     $check('V2: confirmación SweetAlert que dice de quién a quién pasa la preferida, o que se quita',
         str_contains($view, "'La preferida de ' + sym + ' pasa de ' + holder + ' a ' + me + '.'")
         && str_contains($view, "sym + ' queda sin estrategia preferida: Real usa el orden de siempre.'")

@@ -95,12 +95,12 @@ try {
     $sym = $all(['symbol' => 'zzprobeusdt']);
     $check('F3: la lista de monedas trae la del backtest de prueba y su filtro (exacto) lo encuentra solo a él',
         in_array('ZZPROBEUSDT', $svc->symbols(), true) && array_keys($sym) === [$probe->id] && $all(['symbol' => 'ZZPROBE']) === [], array_keys($sym));
-    $sorted = array_values($all(['sort' => 'rating']));
+    $sorted = array_values($all([]));
     $okSort = true;
     for ($i = 1; $i < count($sorted); $i++) {
-        $okSort = $okSort && $sorted[$i - 1]['rating'] >= $sorted[$i]['rating'];
+        $okSort = $okSort && \App\Support\BacktestBoard::compare($sorted[$i - 1], $sorted[$i]) <= 0;
     }
-    $check('F6: orden por calificación sobre todo el conjunto (todas las páginas) y sin perder filas', $okSort && count($sorted) === $total);
+    $check('F6: p155: orden de «Resultados de búsqueda» sobre todo el conjunto (todas las páginas) y sin perder filas', $okSort && count($sorted) === $total);
     $byStrategy = $all(['strategy' => (string) $strategy->id]);
     $check('F4: filtro de estrategia', count($byStrategy) === (int) DB::scalar('SELECT count(*) FROM backtests WHERE strategy_id = ?', [$strategy->id])
         && collect($byStrategy)->every(fn ($r) => $r['strategy_id'] === $strategy->id));
