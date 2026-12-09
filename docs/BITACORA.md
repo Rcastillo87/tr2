@@ -7,14 +7,17 @@
 ---
 
 ## ▶ Próxima sesión (empezar aquí)
-**Estado al 06-dic (18:30 UTC):** `main` = `d9b7335` (p153). Revisión de solo lectura tras varios cortes de conexión
-(`revisar_p140_153.sh`): p140 a p153 con su commit en la historia y su instalación en TODO OK; HEAD = origin/main sin
-cambios a medias; estructura de la base idéntica al volcado del repo; motor, `/health`, Horizon y rutas OK; engine.log
-sin errores en 2 h. Decisiones vigentes: `docs/DECISIONES_DUENO.md` (hasta D-90).
+**Estado al 09-dic (22:45 UTC):** `main` = `44d985a` (p155), instalado con TODO OK. p140–p154 revisados el 06-dic
+(`revisar_p140_153.sh`: commits, logs, estructura de la base y servicios OK); p155 (Historial con el diseño de
+«Resultados de búsqueda», D-91) instalado el 09-dic: 101 Python + 61 PHP, 117 vistas. Decisiones vigentes:
+`docs/DECISIONES_DUENO.md` (hasta D-91). Pendiente del dueño: revisar en pantalla el Historial nuevo.
 0. **Búsqueda (D-87/D-89):** relanzar Reversión a la Media · PEPE · 4h (debe aparecer «Del historial #162») y anotar el
    tiempo; correr la auditoría de cobertura `bash ops/search_audit.sh "Reversión a la Media" 1000PEPEUSDT 240` (en tmux)
    y revisar el informe. Mínimos nuevos: +16 % y 45 operaciones (en diario y 4h habrá menos resultados).
-0. **Pantalla pendiente con boceto mostrado (06-dic):** notas de ayuda maestra / config / suscripción (CFG-06/07/09).
+0. **Pantalla pendiente con boceto mostrado (06-dic), sin aprobar:** notas de ayuda maestra / config / suscripción
+   (CFG-06/07/09): en el editor de estrategia, en Paper (plegable) y en Real › suscripciones; solo textos.
+0. **Historial (p155):** los backtests guardados antes de D-70 (25-nov) salen sin tramos ni alerta y con retorno «≈»;
+   se completan al volver a guardarlos (opción (a) del dueño). Si algo se ve mal en el servidor: `p155_revertir.sh`.
 0. **Datos desde cero (D-78, 02-dic):** sin operaciones ni búsquedas anteriores; las comparaciones Paper vs Real se
    reanudan con lo que se opere desde ahora. Respaldos en `/root/respaldos/limpieza_…json` e `historial_…json`.
 0. **Estrategias nuevas (D-77, p134):** cargar BinHV45 y Ichimoku desde `docs/estrategias/` (Nueva Estrategia), correr
@@ -113,7 +116,8 @@ sin errores en 2 h. Decisiones vigentes: `docs/DECISIONES_DUENO.md` (hasta D-90)
 | p152 | 2aeff73 | Limpieza general: código, rutas, vistas, comandos y endpoints del motor sin uso; exportación a Excel y documentos viejos | D-88 |
 | p153 | d9b7335 | Mínimos de la búsqueda +16 % y 45 operaciones (no se guarda lo que no llega; lo guardado antes, borrado con respaldo); operaciones que cruzan un corte en cada fila; «código anterior» en Paper | D-89 |
 | p154 | 09f0051 | Documentación al día tras la revisión de p140–p153: README y PROMPT_MAESTRO con la búsqueda actual (etapas, historial, sorteo, mínimos +16 % / 45); lista de la regresión de CERTIFICACION (101 + 60) | — |
-| p155 | (este) | Historial de backtests con el diseño de «Resultados de búsqueda»: orden, banderas, etiquetas y su filtro, tramos, configuración de color; dos líneas por backtest; «Prioridad en Real» | D-91 |
+| p155 | 44d985a | Historial de backtests con el diseño de «Resultados de búsqueda»: orden, banderas, etiquetas y su filtro, tramos, configuración de color; dos líneas por backtest; «Prioridad en Real» | D-91 |
+| p156 | (este) | Bitácora al día: estado al 09-dic tras p155 y pendientes | — |
 
 ### Historial de backtests con el diseño de «Resultados de búsqueda» (p155) — 09-dic · D-91
 - **Pedido del dueño:** la lista del Historial con la estructura de «Estrategias y Backtesting › Resultados de búsqueda»
