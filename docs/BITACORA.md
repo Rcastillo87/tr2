@@ -7,7 +7,7 @@
 ---
 
 ## ▶ Próxima sesión (empezar aquí)
-**Estado al 19-dic:** p157 (documentación, `64ca52d`) y p159 («Resultados de búsqueda» con tarjetas, D-92, `e27d832`) y p158 (Edge, etiquetas con su umbral, sin filtro de pérdidas, D-94) instalados; sigue el punto 5 del requerimiento del 19-dic (cierre manual en /trading, p160), con sus preguntas respondidas antes de construir. Antes: 09-dic (22:45 UTC), `main` = `44d985a` (p155), instalado con TODO OK. p140–p154 revisados el 06-dic
+**Estado al 19-dic:** p157 (documentación, `64ca52d`) y p159 («Resultados de búsqueda» con tarjetas, D-92, `e27d832`) y p158 (Edge, etiquetas con su umbral, sin filtro de pérdidas, D-94) instalados; y p160 (cierre manual en /trading, D-95) instalados: el requerimiento del 19-dic queda completo. Pendiente: probar el primer cierre manual en una operación de la cuenta Demo. Antes: 09-dic (22:45 UTC), `main` = `44d985a` (p155), instalado con TODO OK. p140–p154 revisados el 06-dic
 (`revisar_p140_153.sh`: commits, logs, estructura de la base y servicios OK); p155 (Historial con el diseño de
 «Resultados de búsqueda», D-91) instalado el 09-dic: 101 Python + 61 PHP, 117 vistas. Decisiones vigentes:
 `docs/DECISIONES_DUENO.md` (hasta D-91). Pendiente del dueño: revisar en pantalla el Historial nuevo.
@@ -47,6 +47,26 @@
 ## 2026-11-13 (Bogotá) — Validación del Informe Maestro de Auditoría (13-nov)
 
 ## Después del ciclo 6
+
+### Cierre manual de operaciones Real en /trading (p160) — 19-dic · D-95
+- **Pedido del dueño (requerimiento del 19-dic, punto 5):** botón «Cerrar» en cada operación abierta con confirmación; orden al
+  broker, cierre registrado (motivo, usuario, hora, resultado); error del broker en la ventana sin cerrar la operación; doble
+  clic sin cierre duplicado; no se borra. Respuestas (19-dic): cierre total; admin e inversionista, cada uno lo suyo; la
+  suscripción sigue activa; demo y real. Maqueta aprobada («sí está bien, procede»), con título «Acción» en la columna.
+- **Motor:** `POST /v1/real/close-trade` → `start_manual_close`: toma el turno exclusivo de la cuenta (espera 10 s; ocupada =
+  409), verifica que la operación sea de esa cuenta (404) y esté `open` (409), audita `manual_close_requested` con el usuario y
+  lanza en segundo plano `RealTrader.close_trade(trade, 'manual_close')` (la misma de siempre: reclamo open → pending_close,
+  orden reduceOnly, cancela la parcial del TP, liquida con el closed-pnl y audita); al terminar audita `manual_close_result` y
+  suelta el turno. Responde 202 enseguida.
+- **Laravel:** `TradingController::closeTrade` (solo cuentas del usuario y `open`; espera HTTP 20 s) y `closeStatus`
+  (`App\Support\ManualCloseStatus`: cerrada / rechazada / sin confirmar / en curso, solo con lo auditado después del último
+  pedido; neto con `RealPnl`). Vista: columna «Acción», botón solo en `open`, confirmación con «Cancelar» por defecto, sin nombre
+  de estrategia para el inversionista, consulta del estado cada 3 s hasta 90 s; «manual close» en la ayuda de razones de cierre.
+- **Pruebas:** `real_manual_close_test.py` (motor, 7 casos) y `real_manual_close_laravel_test.php` (estado, controlador, rutas,
+  pantalla); con el código anterior fallan; mutaciones 13/13. Regresión según D-93: PHP y Python (cambia el motor).
+- **Instalación:** reinicio del motor solo sin operaciones Real `pending_open` / `pending_close` (espera hasta 2 min) y con
+  `/health` OK; Horizon no se reinicia (no cambian trabajos en cola).
+- **Aceptación pendiente (dueño):** el primer cierre manual en una operación de la cuenta Demo.
 
 ### Edge por operación, etiquetas con su umbral y sin filtro de pérdidas (p158) — 19-dic · D-94
 - **Pedido del dueño (requerimiento del 19-dic, puntos 2–4, aclarado en el chat):** Edge = retorno total ÷ operaciones como un

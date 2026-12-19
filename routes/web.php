@@ -84,6 +84,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::middleware('can:viewRealTrading')->prefix('trading')->name('trading.')->group(function () {
         Route::get('/',            [TradingController::class, 'index'])->name('index');
         Route::get('/live-prices', [TradingController::class, 'livePrices'])->name('live-prices');
+        // p160 (D-95): cierre manual de una operación abierta (solo cuentas propias; la ruta ya exige viewRealTrading)
+        Route::post('/trades/{trade}/close',       [TradingController::class, 'closeTrade'])->name('trades.close');
+        Route::get('/trades/{trade}/close-status', [TradingController::class, 'closeStatus'])->name('trades.close-status');
 
         Route::get('/accounts',                                                 [TradingController::class, 'accounts'])->name('accounts');
         Route::post('/accounts',                                                [BrokerAccountController::class, 'store'])->name('accounts.store');

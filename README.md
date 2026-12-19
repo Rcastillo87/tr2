@@ -146,6 +146,7 @@ Tick cada minuto (`PaperTradingTickJob`, único). Misma estrategia, comisión, s
 - **Señal vencida** (D-76): no abre si pasaron más de 10 min desde el cierre de la vela de la señal o el precio ya recorrió más del 25 % del camino al TP (`señal vencida` en engine.log).
 - **Cierre parcial en el TP** (D-73): orden límite «solo reducir» al precio del TP; con «trailing solo para el resto», el trailing nativo se arma cuando la parte se llena (D-82).
 - **Suscripciones siguen a Paper** (D-69): implementar en Paper no agrega nada a Real; el dueño elige en «Agregar configuración». **Prioridad en Real** (D-85): si dos suscripciones de la misma moneda dan señal a la vez, abre la marcada con ★ en el Historial. El inversionista no ve nombres de estrategias (D-71, D-72).
+- **Cerrar a mano** (D-95): botón «Cerrar» en las operaciones `open` de `/trading`; cierra toda la posición en Bybit con la lógica de siempre (`POST /v1/real/close-trade`, turno exclusivo de la cuenta), motivo `manual_close`, auditado; la suscripción sigue activa.
 - **Límites de riesgo por cuenta** (pérdida máxima del mes y trades abiertos; pausa de 1–30 días al llegar a la pérdida máxima y opción «sin límite», D-66), editables por el dueño en `/trading/accounts`. **Avisos de broker** (`broker_events`) en la campana del dueño.
 
 ### Data Collector (`/collector`)
@@ -381,13 +382,14 @@ En `tests/Forensic/`. Las `.py` se corren desde `python-engine/` (`venv/bin/pyth
 | `opposite_rule_config_test.py` | Salida por señal opuesta pedida en el JSON de la estrategia: Paper/Real la leen igual que el backtest |
 | `new_strategies_test.py` | Estrategias BNF y Ruptura de triángulos (`docs/estrategias`): señales, sin mirar al futuro, Paper = backtest, SL por swing |
 | `paper_diagnostics_test.php`, `paper_diagnostics_screen_test.php`* | Diagnóstico de Paper en pantalla: motivo por config, filtro que anuló la señal, configs sin evaluar (RQ-01.5) |
+| `real_manual_close_test.py`, `real_manual_close_laravel_test.php` | Cierre manual en /trading: solo `open` y de cuentas propias, turno de la cuenta, sin doble orden, estado cerrada / rechazada / sin confirmar, auditoría (D-95) |
 | `search_edge_labels_test.php` | Edge por operación (cálculo, bordes, color, etiqueta y filtro «Edge alto»), etiquetas con su umbral y sin filtro de pérdidas prolongadas (D-94) |
 | `search_board_cards_test.php` | «Resultados de búsqueda» con las tarjetas del Historial, Win rate y Sharpe, sin perder funciones; un solo lugar para el diseño (D-92) |
 | `trades_per_month_test.php` | Trades/mes de cada config Paper: por moneda, sin el cierre forzado, sobre el rango real; conteos incoherentes se descartan (RQ-01.1) |
 
 \* Integración: Laravel + base real dentro de una transacción que se revierte; corren al instalar su parche.
 
-Regresión oficial (101 Python + 63 PHP, al 19-dic): lista en `docs/CERTIFICACION_AUDITORIA.md`.
+Regresión oficial (102 Python + 64 PHP, al 19-dic): lista en `docs/CERTIFICACION_AUDITORIA.md`.
 
 ---
 

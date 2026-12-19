@@ -154,6 +154,7 @@
                     <b class="font-medium" style="color:var(--color-text-primary);">volatility protection</b>: volatilidad excesiva ·
                     <b class="font-medium" style="color:var(--color-text-primary);">circuit breaker max loss</b>: pérdida máxima ·
                     <b class="font-medium" style="color:var(--color-text-primary);">liquidation risk</b>: riesgo de liquidación ·
+                    <b class="font-medium" style="color:var(--color-text-primary);">manual close</b>: la cerraste tú con «Cerrar» ·
                     <b class="font-medium" style="color:var(--color-text-primary);">closed other</b>: Bybit no dijo el motivo.</div>
                 <div><span class="font-medium" style="color:var(--color-text-primary);">Comisión</span> — Costo de la operación (taker fee Bybit ~0.055%).</div>
                 <div><span class="font-medium" style="color:var(--color-text-primary);">P&L neto</span> — Ganancia/pérdida real en USDT después de comisiones.</div>
@@ -189,6 +190,7 @@
                     <th class="py-2 px-3 text-left font-normal">Hora entrada</th>
                     <th class="py-2 px-3 text-left font-normal">Estado</th>
                     <th class="py-2 px-3 text-left font-normal">Cuenta</th>
+                    <th class="py-2 px-3 text-right font-normal">Acción</th>
                 </tr>
             </thead>
             <tbody>
@@ -246,6 +248,18 @@
                                 {{ strtoupper($acct?->account_type ?? 'real') }}
                             </span>
                             <span class="text-[10px] ml-1" style="color:var(--color-text-muted);">{{ ucfirst($trade->broker ?? 'bybit') }}</span>
+                        </td>
+                        {{-- p160 (D-95): cierre manual de TODA la posición; solo en 'open' (en los demás estados ya hay algo en curso) --}}
+                        <td class="py-2 px-3 text-right">
+                            @if ($trade->status === 'open')
+                                <button type="button" class="text-[11px] px-2.5 py-1 rounded border"
+                                        style="background:#3A1A1C; color:var(--color-loss); border-color:#5A2226; cursor:pointer;"
+                                        data-close-trade="{{ $trade->id }}"
+                                        data-symbol="{{ $trade->symbol }}" data-side="{{ $trade->side }}" data-size="{{ $trade->size }}"
+                                        data-entry="{{ $trade->entry_price }}" data-interval="{{ $lbs[$trade->interval] ?? $trade->interval }}"
+                                        data-account="{{ strtoupper($acct?->account_type ?? 'real') }}"
+                                        @unless ($hideStrategy ?? false) data-strategy="{{ trim(explode('—', $trade->strategy)[0]) }}" @endunless>Cerrar</button>
+                            @endif
                         </td>
                     </tr>
                 @endforeach
@@ -468,5 +482,60 @@ async function refreshLivePrices() {
 refreshLivePrices();
 setInterval(refreshLivePrices, 20000);
 @endif
+
+// p160 (D-95): cierre manual. Confirmación → el motor toma el turno de la cuenta y cierra → se consulta el estado.
+const CLOSE_URL  = @json(route('trading.trades.close', '__ID__'));
+const STATUS_URL = @json(route('trading.trades.close-status', '__ID__'));
+const SWAL_BASE  = { background: '#11161F', color: '#E5E9F0', confirmButtonColor: '#4D8FE8', cancelButtonColor: '#232B38' };
+const escHtml = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+async function closeTradeFlow(btn) {
+    const d = btn.dataset, id = d.closeTrade;
+    const priceTxt = (document.getElementById('price_' + id)?.textContent || '—').replace(/[▲▼]\s*/, '').trim();
+    const pnlEl = document.getElementById('pnl_' + id);
+    const ok = await Swal.fire({ ...SWAL_BASE, icon: 'warning', confirmButtonColor: '#F2545B', focusCancel: true,
+        title: `¿Cerrar ${escHtml(d.symbol)} ${escHtml(d.side.toUpperCase())}?`,
+        html: `<div style="text-align:left;font-size:13px;line-height:1.7">${d.strategy ? escHtml(d.strategy) + ' · ' : ''}${escHtml(d.interval)} · cuenta ${escHtml(d.account)}<br>`
+            + `Tamaño: <b>${escHtml(d.size)}</b> · Entrada ${escHtml(d.entry)}<br>Precio actual: <b>${escHtml(priceTxt)}</b>`
+            + (pnlEl ? ` · P&amp;L flotante <b style="color:${pnlEl.style.color}">${escHtml(pnlEl.textContent.trim())}</b>` : '')
+            + `<br><br>Se cierra <b>toda</b> la posición en Bybit a precio de mercado. El resultado final es el que liquide Bybit (puede variar un poco del precio actual).</div>`,
+        showCancelButton: true, confirmButtonText: 'Sí, cerrar', cancelButtonText: 'Cancelar' });
+    if (!ok.isConfirmed) return;
+    btn.disabled = true;
+    Swal.fire({ ...SWAL_BASE, title: 'Cerrando en Bybit…', html: 'Enviando la orden y esperando la confirmación (hasta 1 minuto). No cierres esta página.',
+        allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+    let res, body = {};
+    try {
+        res = await fetch(CLOSE_URL.replace('__ID__', id), { method: 'POST',
+            headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}', 'X-Requested-With': 'XMLHttpRequest' } });
+        try { body = await res.json(); } catch (e) { /* sin cuerpo JSON */ }
+    } catch (e) { res = null; }
+    if (!res || res.status !== 202) {
+        btn.disabled = false;
+        return Swal.fire({ ...SWAL_BASE, icon: 'error', title: 'No se envió el cierre',
+            html: escHtml(body.message || 'No hubo respuesta del servidor.') + '<br>La operación <b>sigue abierta</b>.' });
+    }
+    const t0 = Date.now();
+    while (Date.now() - t0 < 90000) {
+        await new Promise(r => setTimeout(r, 3000));
+        let st = {};
+        try { st = await (await fetch(STATUS_URL.replace('__ID__', id), { headers: { 'Accept': 'application/json' } })).json(); } catch (e) { continue; }
+        if (st.state === 'closed') {
+            const net = Number(st.net_pnl || 0);
+            await Swal.fire({ ...SWAL_BASE, icon: 'success', title: `${escHtml(d.symbol)} cerrada`,
+                html: `Salida <b>${st.exit_price ?? '—'}</b> · resultado neto <b style="color:${net >= 0 ? '#3DD68C' : '#F2545B'}">${net >= 0 ? '+' : ''}${net.toFixed(2)} USDT</b> (con comisiones de Bybit)<br>Motivo: ${escHtml(String(st.exit_reason || '').replace(/_/g, ' '))}.` });
+            return location.reload();
+        }
+        if (st.state === 'rejected') {
+            await Swal.fire({ ...SWAL_BASE, icon: 'error', title: 'Bybit no cerró la posición',
+                html: `Motivo: <code>${escHtml(st.message)}</code><br>La operación <b>sigue abierta</b> y el bot la sigue gestionando (SL, TP, trailing).` });
+            return location.reload();
+        }
+        if (st.state === 'unconfirmed' || st.state === 'other') break;
+    }
+    await Swal.fire({ ...SWAL_BASE, icon: 'info', title: 'Cierre enviado, sin confirmar',
+        html: 'Bybit no confirmó todavía. La operación queda en «pending close» y el bot lo resuelve solo en el próximo minuto: si la posición sigue viva, vuelve a «open»; si ya cerró, se liquida con los números de Bybit. <b>No hace falta volver a pulsar Cerrar.</b>' });
+    location.reload();
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-close-trade]'); if (b && !b.disabled) closeTradeFlow(b); });
 </script>
 @endpush

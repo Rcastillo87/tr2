@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\ManualCloseStatus;
 use App\Support\RealPnl;
+use App\Support\SafeLogBody;
 use App\Support\StrategyLabel;
 use App\Models\BrokerAccount;
 use App\Models\PaperStrategyConfig;
@@ -12,6 +14,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 class TradingController extends Controller
 {
@@ -345,6 +348,60 @@ class TradingController extends Controller
             'canCreateDemo' => $user->canCreateDemoAccounts(),
             'risk' => app(\App\Services\RiskLimits::class)->summary($accounts),
         ]);
+    }
+
+    /**
+     * p160 (D-95): cerrar a mano TODA la posición de una operación abierta. Solo operaciones de cuentas del usuario
+     * (admin e inversionista, cada uno lo suyo; D-46). El motor toma el turno de la cuenta, verifica que siga 'open',
+     * cierra con la lógica de siempre y responde enseguida (202); la ventana consulta closeStatus hasta que termina.
+     */
+    public function closeTrade(Request $request, RealTrade $trade)
+    {
+        Gate::authorize('viewRealTrading');
+        $account = BrokerAccount::where('id', $trade->broker_account_id)->where('user_id', $request->user()->id)->first();
+        if (! $account) {
+            return response()->json(['message' => 'Operación no encontrada.'], 404);
+        }
+        if ($trade->status !== 'open') {
+            return response()->json(['message' => 'La operación ya no está abierta (estado: ' . str_replace('_', ' ', (string) $trade->status) . ').'], 409);
+        }
+        $payload = [
+            'account'  => ['id' => $account->id, 'broker' => $account->broker, 'account_type' => $account->account_type,
+                           'api_key' => $account->api_key, 'api_secret' => $account->api_secret],
+            'trade_id' => $trade->id,
+            'user_id'  => $request->user()->id,
+        ];
+        try {
+            $res = Http::withHeaders(['X-Internal-API-Key' => config('trading.python_internal_api_key')])
+                ->timeout(20)->post(config('trading.python_engine_url') . '/v1/real/close-trade', $payload);
+        } catch (\Throwable $e) {
+            Log::error("Cierre manual #{$trade->id}: el motor no responde — " . $e->getMessage());
+            return response()->json(['message' => 'El motor no responde. La operación sigue abierta; intenta de nuevo en un momento.'], 503);
+        }
+        if ($res->status() === 202) {
+            Log::info("Cierre manual #{$trade->id} {$trade->symbol} pedido por el usuario {$request->user()->id}");
+            return response()->json(['status' => 'closing'], 202);
+        }
+        $detail = $res->json('detail');
+        if (! in_array($res->status(), [404, 409], true)) {
+            Log::warning('Cierre manual: respuesta inesperada del motor', ['trade' => $trade->id, 'status' => $res->status(),
+                'body' => SafeLogBody::of($res->body())]);
+        }
+
+        return response()->json(['message' => is_string($detail) ? $detail : 'No se pudo enviar el cierre. La operación sigue abierta.'],
+            in_array($res->status(), [404, 409], true) ? $res->status() : 502);
+    }
+
+    /** p160 (D-95): en qué quedó el cierre manual (lo consulta la ventana cada pocos segundos). */
+    public function closeStatus(Request $request, RealTrade $trade)
+    {
+        Gate::authorize('viewRealTrading');
+        $own = BrokerAccount::where('id', $trade->broker_account_id)->where('user_id', $request->user()->id)->exists();
+        if (! $own) {
+            return response()->json(['message' => 'Operación no encontrada.'], 404);
+        }
+
+        return response()->json(ManualCloseStatus::of($trade->only(['status', 'audit_log', 'exit_price', 'net_pnl', 'pnl', 'exit_reason'])));
     }
 
     public function livePrices(Request $request)

@@ -354,6 +354,98 @@ async def circuit_breaker_max_loss(
     return {'status': 'ok', 'results': results}
 
 
+# ── p160 (D-95): cierre manual de una operación Real desde /trading ──────────────────────────────────────────────
+# Cierra TODA la posición con RealTrader.close_trade (la misma de siempre: reclama open -> pending_close antes de enviar,
+# orden reduceOnly, cancela la parcial del TP, liquida con el closed-pnl de Bybit y audita), con el turno exclusivo de la
+# cuenta (no choca con el tick, el circuit breaker ni la conciliación). Responde enseguida (202) y el cierre sigue en
+# segundo plano con el turno tomado; la pantalla consulta el estado de la operación. No toca circuit breaker, límites,
+# señales ni la suscripción.
+MANUAL_CLOSE_LOCK_WAIT = 10.0   # menor que el timeout HTTP de Laravel (20 s)
+MANUAL_CLOSE_REASON = 'manual_close'
+_manual_close_tasks: set = set()   # referencia fuerte a las tareas en curso (si no, el recolector las puede cortar)
+
+
+class AccountRef(BaseModel):
+    id:           int
+    broker:       str
+    account_type: str
+    api_key:      str
+    api_secret:   str
+
+
+class ManualCloseRequest(BaseModel):
+    account:  AccountRef
+    trade_id: int
+    user_id:  int
+
+
+class ManualCloseRefused(Exception):
+    def __init__(self, status: int, message: str):
+        super().__init__(message)
+        self.status, self.message = status, message
+
+
+async def start_manual_close(trader, account_id: int, trade_id: int, user_id: int, client,
+                             wait: float = MANUAL_CLOSE_LOCK_WAIT) -> asyncio.Task:
+    """Toma el turno de la cuenta, verifica que la operación sea de esa cuenta y esté 'open', audita el pedido y lanza
+    el cierre en segundo plano (la tarea suelta el turno al terminar). Rechazos: ManualCloseRefused(404 | 409)."""
+    lock = _account_locks.setdefault(account_id, asyncio.Lock())
+    try:
+        await asyncio.wait_for(lock.acquire(), timeout=wait)
+    except asyncio.TimeoutError:
+        raise ManualCloseRefused(409, 'La cuenta está ocupada (tick o conciliación en curso). Intenta de nuevo en unos segundos.')
+    launched = False
+    try:
+        async with trader.pool.acquire() as conn:
+            row = await conn.fetchrow("SELECT * FROM real_trades WHERE id = $1 AND broker_account_id = $2", trade_id, account_id)
+        if row is None:
+            raise ManualCloseRefused(404, 'La operación no existe en esta cuenta.')
+        trade = dict(row)
+        if trade.get('status') != 'open':
+            raise ManualCloseRefused(409, f"La operación ya no está abierta (estado: {trade.get('status')}): no se envía otra orden.")
+        await trader.log_audit(trade_id, 'manual_close_requested', {'user_id': user_id})
+        logger.info(f"[REAL] CIERRE MANUAL #{trade_id} {trade.get('symbol')} pedido por el usuario {user_id} (cuenta {account_id})")
+
+        async def _run():
+            try:
+                done = await trader.close_trade(trade, MANUAL_CLOSE_REASON, client, account_id)
+                await trader.log_audit(trade_id, 'manual_close_result', {'user_id': user_id, 'closed': bool(done)})
+            except Exception as e:  # noqa: BLE001 - se registra; el monitor resuelve un pending_close que quede
+                logger.error(f"[REAL] CIERRE MANUAL #{trade_id}: error inesperado: {type(e).__name__}: {e}")
+                await trader.log_audit(trade_id, 'manual_close_result', {'user_id': user_id, 'closed': False,
+                                                                         'error': f'{type(e).__name__}: {e}'})
+            finally:
+                lock.release()
+
+        task = asyncio.create_task(_run())
+        _manual_close_tasks.add(task)
+        task.add_done_callback(_manual_close_tasks.discard)
+        launched = True
+        return task
+    finally:
+        if not launched:
+            lock.release()
+
+
+@router.post('/real/close-trade', status_code=202)
+async def manual_close_trade(
+    request: ManualCloseRequest,
+    x_internal_api_key: str = Header(None, alias='X-Internal-API-Key'),
+):
+    if x_internal_api_key != INTERNAL_API_KEY:
+        raise HTTPException(status_code=401, detail='Unauthorized')
+    pool   = await get_json_pool()
+    trader = RealTrader(pool)
+    try:
+        client = _build_broker_client(request.account)
+        await start_manual_close(trader, request.account.id, request.trade_id, request.user_id, client)
+    except ManualCloseRefused as e:
+        raise HTTPException(status_code=e.status, detail=e.message)
+    except ValueError as e:   # broker no soportado
+        raise HTTPException(status_code=422, detail=str(e))
+    return {'status': 'closing', 'trade_id': request.trade_id}
+
+
 # Aperturas interrumpidas: open_trade tarda < 1 min; una fila en 'pending_open' más vieja que esto quedó
 # a medias (reinicio o caída del motor entre el registro y la confirmación).
 PENDING_OPEN_STALE = '3 minutes'
