@@ -15,6 +15,8 @@
     .acc-mini { font-size: 11px; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--color-border-strong); background: transparent;
                 color: var(--color-text-primary); min-height: 28px; white-space: nowrap; }
     .acc-mini.del { border-color: #7F1D1D; color: #F87171; }
+    .acc-mini[disabled] { opacity: .4; cursor: not-allowed; }   /* p162: 🗑️ con operación abierta */
+    .acc-paused-note { margin-bottom: 10px; font-size: 11px; }
     .acc-note { font-size: 10px; padding: 4px 8px; border-radius: 6px; background: #2A2410; color: #F5C518; margin-bottom: 4px; }
     .sb-tag.acc-risk { border-color: #4A3D1A; color: #E8C77A; background: #2A2213; }
     .acc-add { width: 100%; font-size: 12px; font-weight: 500; padding: 8px 12px; border-radius: 8px; border: 0; background: var(--color-info); color: #fff; min-height: 36px; }

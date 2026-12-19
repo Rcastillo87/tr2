@@ -101,13 +101,12 @@ class BrokerAccountController extends Controller
             app(\App\Services\BrokerEvents::class)->accountReactivated($account->user_id, $account->id, $account->label);
         }
 
-        if ($account->status === 'paused') {
-            $account->subscriptions()->where('status', 'active')->update(['status' => 'paused']);
-        }
-
+        // p162 (D-97): la cuenta es el interruptor general y no toca el estado de cada suscripción. Pausada, el tick no
+        // abre nada (entries_allowed de la cuenta, igual que el circuit breaker) y las posiciones abiertas se siguen
+        // gestionando; reanudada, operan solo las suscripciones que estaban activas.
         return back()->with('status', $account->status === 'active'
-            ? "Cuenta {$account->label} activada."
-            : "Cuenta {$account->label} pausada. Sus suscripciones fueron pausadas; las posiciones abiertas se siguen gestionando hasta cerrarse.");
+            ? "Cuenta {$account->label} activada: operan sus suscripciones activas."
+            : "Cuenta {$account->label} pausada: no abre operaciones nuevas y las abiertas se siguen gestionando hasta cerrarse. Cada suscripción conserva su estado.");
     }
 
     /** Límites de riesgo de la cuenta: solo el usuario que la conectó. */

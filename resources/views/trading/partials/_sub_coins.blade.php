@@ -18,11 +18,17 @@
                     @csrf @method('PATCH')
                     <button type="submit" class="acc-mini">{{ $row['state'] === 'active' ? '⏸️ Pausar ' . $coin : '▶️ Reanudar ' . $coin }}</button>
                 </form>
-                <form method="POST" action="{{ route('trading.subscriptions.destroy', [$account, $sub]) }}" class="inline"
-                      onsubmit="return confirmSubDelete(event, @js($subName($sub)))">
-                    @csrf @method('DELETE')
-                    <button type="submit" aria-label="Eliminar {{ $sub->symbol }}" class="acc-mini del">🗑️</button>
-                </form>
+                @if (isset($liveSubs[(int) $sub->id]))
+                    {{-- p162 (D-97): con operación viva no se elimina (el servidor también lo bloquea, R-04) --}}
+                    <button type="button" disabled class="acc-mini del" aria-label="No se puede eliminar {{ $sub->symbol }}: tiene una operación abierta"
+                            title="Tiene una operación abierta: podrás eliminarla cuando cierre">🗑️</button>
+                @else
+                    <form method="POST" action="{{ route('trading.subscriptions.destroy', [$account, $sub]) }}" class="inline"
+                          onsubmit="return confirmSubDelete(event, @js($subName($sub)))">
+                        @csrf @method('DELETE')
+                        <button type="submit" aria-label="Eliminar {{ $sub->symbol }}" class="acc-mini del">🗑️</button>
+                    </form>
+                @endif
             </span>
         @endif
     </div>

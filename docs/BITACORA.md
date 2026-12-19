@@ -7,7 +7,7 @@
 ---
 
 ## ▶ Próxima sesión (empezar aquí)
-**Estado al 19-dic:** p157 (documentación, `64ca52d`) y p159 («Resultados de búsqueda» con tarjetas, D-92, `e27d832`) y p158 (Edge, etiquetas con su umbral, sin filtro de pérdidas, D-94) instalados; y p160 (cierre manual en /trading, D-95) instalados: el requerimiento del 19-dic queda completo. p161 (Trading › Cuentas con las tarjetas del Historial, D-96). Pendiente: probar el primer cierre manual en una operación de la cuenta Demo. Antes: 09-dic (22:45 UTC), `main` = `44d985a` (p155), instalado con TODO OK. p140–p154 revisados el 06-dic
+**Estado al 19-dic:** p157 (documentación, `64ca52d`) y p159 («Resultados de búsqueda» con tarjetas, D-92, `e27d832`) y p158 (Edge, etiquetas con su umbral, sin filtro de pérdidas, D-94) instalados; y p160 (cierre manual en /trading, D-95) instalados: el requerimiento del 19-dic queda completo. p161 (Trading › Cuentas con las tarjetas del Historial, D-96) y p162 (la cuenta no cambia el estado de sus suscripciones, D-97). p160 aceptado (cierre manual probado en la Demo). Antes: 09-dic (22:45 UTC), `main` = `44d985a` (p155), instalado con TODO OK. p140–p154 revisados el 06-dic
 (`revisar_p140_153.sh`: commits, logs, estructura de la base y servicios OK); p155 (Historial con el diseño de
 «Resultados de búsqueda», D-91) instalado el 09-dic: 101 Python + 61 PHP, 117 vistas. Decisiones vigentes:
 `docs/DECISIONES_DUENO.md` (hasta D-91). Pendiente del dueño: revisar en pantalla el Historial nuevo.
@@ -48,6 +48,23 @@
 
 ## Después del ciclo 6
 
+### La cuenta no cambia el estado de sus suscripciones; 🗑️ deshabilitado con operación abierta (p162) — 19-dic · D-97
+- **Reporte del dueño:** (1) pausar la cuenta cambiaba el estado de todas las suscripciones: debe haber un interruptor general
+  (la cuenta) y uno individual (cada suscripción), y los estados se mantienen; (2) suscripciones pausadas que «no se activaban»;
+  (3) no eliminar suscripciones con operaciones abiertas.
+- **Clasificación:** (1) **defecto**: `toggleStatus` pausaba todas las activas al pausar la cuenta y al reanudar no las
+  devolvía. La línea sobraba: la cuenta pausada ya bloquea entradas en el motor (`entries_allowed` de la cuenta). (2)
+  **mismo defecto**: las seis pausadas de la cuenta 11 (165, 166, 170, 172, 173, 174) no tenían nada que impidiera activarlas
+  (sin `retire_on_close`, Paper activa, usuario activo, sin operaciones vivas); quedaron así por una pausa de la cuenta. El
+  dueño las reactivó a mano. (3) **refutado como defecto** (el servidor ya lo bloquea en el botón, al eliminar la estrategia y
+  al eliminar la cuenta; el dueño confirmó que nunca se eliminó una con operación abierta) y **sugerencia** aplicada: el 🗑️
+  deshabilitado con la explicación.
+- **Cambios:** `BrokerAccountController::toggleStatus` sin tocar suscripciones y con mensajes nuevos; la lista consulta una
+  vez por cuenta las suscripciones con operación viva (mismos estados que `openTrades()`) y avisa si la cuenta está pausada.
+- **Pruebas:** `account_pause_subs_test.php` (P1–P5; con el código anterior falla; mutaciones 7/7). Regresión según D-93: solo
+  PHP. Sin reinicios.
+- **p160 aceptado (19-dic):** el dueño cerró a mano una operación de la cuenta Demo con «Cerrar» y quedó bien.
+
 ### Trading › Cuentas con las tarjetas del Historial (p161) — 19-dic · D-96
 - **Pedido del dueño:** mejorar «Configuraciones suscritas» y el modal «Agregar configuración» con los elementos de las listas
   de `strategies/resultados` y `backtesting/history`, sin cambiar su configuración ni su funcionamiento; ocultar al
@@ -87,7 +104,7 @@
   pantalla); con el código anterior fallan; mutaciones 13/13. Regresión según D-93: PHP y Python (cambia el motor).
 - **Instalación:** reinicio del motor solo sin operaciones Real `pending_open` / `pending_close` (espera hasta 2 min) y con
   `/health` OK; Horizon no se reinicia (no cambian trabajos en cola).
-- **Aceptación pendiente (dueño):** el primer cierre manual en una operación de la cuenta Demo.
+- **Aceptado (19-dic):** el dueño cerró a mano una operación de la cuenta Demo y quedó bien.
 
 ### Edge por operación, etiquetas con su umbral y sin filtro de pérdidas (p158) — 19-dic · D-94
 - **Pedido del dueño (requerimiento del 19-dic, puntos 2–4, aclarado en el chat):** Edge = retorno total ÷ operaciones como un

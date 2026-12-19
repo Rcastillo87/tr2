@@ -21,7 +21,16 @@
         $cards = $cards ?? app(\App\Services\SavedBacktests::class)->cardsByIds(
             $account->subscriptions->map(fn ($s) => $s->paperStrategyConfig?->backtest_id)->all());
         $ivl = \App\Support\StrategyLabel::INTERVAL_LABELS;
+        // p162 (D-97): suscripciones con operación viva (mismos estados que bloquean eliminar en el servidor): sin 🗑️ activo.
+        // Una sola consulta para toda la cuenta.
+        $liveSubs = \App\Models\RealTrade::query()->whereIn('subscription_id', $account->subscriptions->pluck('id'))
+            ->whereIn('status', \App\Models\RealTrade::RECONCILE_STATUSES)->distinct()->pluck('subscription_id')
+            ->map(fn ($id) => (int) $id)->flip()->all();
     @endphp
+    @if ($account->status !== 'active')
+        {{-- p162 (D-97): la cuenta pausada es el interruptor general; cada suscripción conserva su estado --}}
+        <div class="acc-note acc-paused-note">⏸️ Cuenta pausada: ninguna suscripción abre operaciones nuevas y las abiertas se siguen gestionando. Al reanudar la cuenta operan las que están «Activa».</div>
+    @endif
     <div class="hb-grid acc-grid hb-head"><span>Configuración</span><span>Retorno</span><span>Métricas</span><span>Tramos</span><span>Monedas en esta cuenta</span></div>
     <div class="flex flex-col">
         @foreach($groupedSubs as $groupKey => $subs)
@@ -43,7 +52,7 @@
             @include('trading.partials._config_card', [
                 'r' => $r, 'title' => $title, 'subtitle' => $subtitle, 'anon' => $anon,
                 'side' => 'trading.partials._sub_coins',
-                'sideData' => ['subs' => $subs, 'rows' => $rows, 'account' => $account, 'subName' => $subName],
+                'sideData' => ['subs' => $subs, 'rows' => $rows, 'account' => $account, 'subName' => $subName, 'liveSubs' => $liveSubs],
             ])
         @endforeach
     </div>
