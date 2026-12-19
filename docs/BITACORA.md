@@ -48,6 +48,13 @@
 
 ## Después del ciclo 6
 
+### Resultado del backtest guardado visible al abrir la edición (p171) — 19-dic · D-102
+- **Pedido del dueño:** al guardar un backtest y luego editarlo, ver los resultados del guardado sin tener que volver a correrlo.
+- **Cambio:** en `BacktestingController@run`, si viene `?backtest_id=N`, se arma un `$savedResult` (misma forma que el AJAX: `strategy`, `interval`, `symbols_list`, `aggregate_metrics`, `individual_results`, `save_payload`) a partir de `Backtest::metrics/config_params/symbols/strategy_snapshot` y se pasa a `run.blade.php`. La vista renderiza el parcial `backtesting.partials.results` dentro de `#results-container` **en carga**, con `'preloaded' => true`; el `DOMContentLoaded` estiliza las etiquetas del resultado guardado. En `results.blade.php`, el formulario «Guardar en Historial» se oculta cuando `$preloaded` (ya está guardado). Al pulsar «Ejecutar», el AJAX reemplaza el contenedor como antes y vuelve a mostrar «Guardar» + comparación guardado/ahora (D-101).
+- **No** se toca el flujo de guardado ni la firma: `$savedResult` no necesita `signature`.
+- **Pruebas:** `php -l` OK; vista probada en pantalla (backtest #224 abierto, tarjeta visible sin ejecutar). **No requiere reinicio de Horizon** (solo controlador y vistas; no toca clases de jobs).
+- **Archivos:** `app/Http/Controllers/BacktestingController.php`, `resources/views/backtesting/run.blade.php`, `resources/views/backtesting/partials/results.blade.php`.
+
 ### «Crear en historial» fallaba por Horizon con la clase vieja (p158) — 19-dic · sin cambios de código
 - **Síntoma:** en «Resultados de búsqueda» (#433, Cruce de Medias · HYPE · 4h, fila `HYPEUSDT-240-721`), al crear en historial el badge quedaba en «✗ No se creó · reintentar»; el motor sí corría (200 OK; 77 trades, WR 35.06 %, PF 2.47).
 - **Causa:** `results.created` guardó `Call to undefined method App\Support\SearchLabels::edge() (View: backtesting/partials/results.blade.php)`. `SearchLabels::edge()` existe desde p158 (05:42 UTC) y PHP-FPM lo veía (la pantalla mostraba Edge), pero `trading2-horizon` llevaba desde el 4-dic 21:47 UTC sin reiniciar: los workers tenían la clase vieja en memoria. El job `CreateBacktestsFromSearchJob` (cola `research`) llama a `SavedBacktests::cardFor()` → `SearchLabels::edge()` y fallaba.

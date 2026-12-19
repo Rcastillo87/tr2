@@ -502,7 +502,17 @@
 </div>
 
 {{-- RESULTADOS: fuera de la tarjeta del formulario --}}
-<div id="results-container" class="mt-4"></div>
+<div id="results-container" class="mt-4">
+    @if($savedResult ?? null)
+        @include('backtesting.partials.results', [
+            'result'          => $savedResult,
+            'implementParams' => ['strategy_code' => $savedResult['save_payload']['strategy_snapshot']['code'] ?? ''],
+            'prevBacktest'    => null,
+            'warnings'        => [],
+            'preloaded'       => true,
+        ])
+    @endif
+</div>
 {{-- p168 (D-101): SB.cfgTags para las etiquetas de configuración de la tarjeta del resultado --}}
 @include('param-search._helpers')
 
@@ -711,6 +721,11 @@ document.addEventListener('DOMContentLoaded', () => {
     toggleTrailingInputs();
     document.querySelectorAll('[data-filter] .bt-check').forEach(dimFilter);
     updateRegimeNotes();
+    // p171: estilizar las etiquetas del resultado guardado en carga
+    if (typeof renderResultCfg === 'function') {
+        const rc = document.getElementById('results-container');
+        if (rc && rc.innerHTML.trim()) renderResultCfg(rc);
+    }
 });
 
 // ═══════════════════════════════════════════════════════════

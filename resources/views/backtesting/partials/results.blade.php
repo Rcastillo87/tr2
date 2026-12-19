@@ -88,7 +88,7 @@
 
         {{-- Derecha: Botones --}}
         <div class="flex items-center gap-3">
-            @if(isset($result['save_payload']))
+            @if(isset($result['save_payload']) && empty($preloaded))
             <form id="saveBacktestForm" method="POST" action="{{ route('backtesting.save') }}" class="m-0">
                 @csrf
                 @php

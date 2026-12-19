@@ -361,6 +361,38 @@ class BacktestingController extends Controller
         // Inicializar los símbolos seleccionados por defecto (si venimos de editar, cargar los del backtest)
         $selectedSymbols = $backtestToLoad->symbols ?? ['BTCUSDT'];
 
+        // p171: resultado guardado para mostrar la tarjeta al abrir la edición (sin re-ejecutar)
+        $savedResult = null;
+        if ($backtestToLoad) {
+            $bt = $backtestToLoad;
+            $mRaw = $bt->metrics ?? [];
+            $mArr = is_array($mRaw) ? $mRaw : (json_decode((string) $mRaw, true) ?: []);
+            $sRaw = $bt->symbols ?? [];
+            $sArr = is_array($sRaw) ? $sRaw : (json_decode((string) $sRaw, true) ?: []);
+            $cRaw = $bt->config_params ?? [];
+            $cArr = is_array($cRaw) ? $cRaw : (json_decode((string) $cRaw, true) ?: []);
+            $snRaw = $bt->strategy_snapshot ?? [];
+            $snArr = is_array($snRaw) ? $snRaw : (json_decode((string) $snRaw, true) ?: []);
+            $savedResult = [
+                'strategy'           => $bt->strategy->name ?? '—',
+                'interval'           => (string) $bt->interval,
+                'symbols_list'       => $sArr,
+                'aggregate_metrics'  => $mArr,
+                'individual_results' => $mArr['individual_results'] ?? [],
+                'save_payload' => [
+                    'backtest_id'       => $bt->id,
+                    'strategy_id'       => $bt->strategy_id,
+                    'symbols'           => $sArr,
+                    'interval'          => (string) $bt->interval,
+                    'months'            => (int) $bt->months,
+                    'config_params'     => $cArr,
+                    'strategy_snapshot' => $snArr,
+                    'metrics'           => $mArr,
+                    'hash'              => $bt->hash,
+                ],
+            ];
+        }
+
 
 
         \Illuminate\Support\Facades\Log::info('[BACKTEST] Preparando vista. Filas de resultados: ' . count($resultsData ?? []));
@@ -376,6 +408,7 @@ class BacktestingController extends Controller
             'backtestToLoad' => $backtestToLoad,
             'selectedSymbols' => $selectedSymbols ?? [],
             'strategyToLoad' => $strategyToLoad,
+            'savedResult' => $savedResult,
         ]);
     }
 
