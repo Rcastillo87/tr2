@@ -6,7 +6,7 @@
  * R2 compare(): 11 filas en orden; más es mejor salvo la caída (menos es mejor) y operaciones/mes (sin «mejor»)
  * R3 compare(): igual = «same» sin «-0»; si falta un lado, «neutral» y sin cambio; redondeo a los decimales de la fila
  * R4 la pantalla usa la tarjeta con la columna de comparación; las métricas guardadas y las de la tarjeta son las mismas;
- *    la línea «Configuración» ya no existe (la reemplazan las etiquetas)
+ *    la línea «Configuración» y las filas CONSOLIDADO / GUARDADO / COMPARATIVO ya no existen (p168b)
  * R5 las etiquetas se dibujan tras insertar el HTML (SB.cfgTags) y un trailing fijo de 1 % o menos se resalta
  * Uso: php tests/Forensic/backtest_result_card_test.php (desde la raíz)
  */
@@ -83,7 +83,9 @@ namespace {
         && ! str_contains($res, '$cfgParts') && ! str_contains($res, 'Configuración:')
         && str_contains($cmp, '@foreach(\App\Services\SavedBacktests::compare($prev, $cur) as $row)')
         && str_contains($cmp, "\$stateCls = ['better' => 'sb-pos', 'worse' => 'sb-neg', 'same' => 'sb-muted', 'neutral' => 'sb-muted'];")
-        && str_contains($res, 'GUARDADO (PREVIO)'));
+        // p168b: el dueño pidió quitar las filas CONSOLIDADO / GUARDADO (PREVIO) / COMPARATIVO (las reemplaza la tarjeta)
+        && ! str_contains($res, 'GUARDADO (PREVIO)') && ! str_contains($res, '>COMPARATIVO<') && ! str_contains($res, '>CONSOLIDADO</td>')
+        && ! str_contains($res, '$prevM'));
 
     $run = $read('resources/views/backtesting/run.blade.php');
     $check('R5 etiquetas tras insertar el HTML (SB.cfgTags) y trailing fijo de 1 % o menos resaltado',

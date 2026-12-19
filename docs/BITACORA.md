@@ -7,7 +7,7 @@
 ---
 
 ## ▶ Próxima sesión (empezar aquí)
-**Estado al 19-dic (16:35 UTC): `main` = `fc55a6f` (p168).** p167 (bitácora, `2a6b1c8`) y p168 (D-101, `fc55a6f`) instalados con TODO OK. **Antes:** p157 (documentación, `64ca52d`) y p159 («Resultados de búsqueda» con tarjetas, D-92, `e27d832`) y p158 (Edge, etiquetas con su umbral, sin filtro de pérdidas, D-94) instalados; y p160 (cierre manual en /trading, D-95) instalados: el requerimiento del 19-dic queda completo. p161 (Trading › Cuentas con las tarjetas del Historial, D-96) p162 (la cuenta no cambia el estado de sus suscripciones, D-97) y p163 (filtros, orden por moneda y prioridad, acordeón; D-98). p164 (calidad de señal) instalado, medido y retirado con su commit borrado (p165, D-99: no se implementa). p166 (D-100): backtests con velas de 1m para monedas nuevas, aviso «NO CONFIABLE» sin bloqueos, #134 pausada. **Pendientes (al 19-dic 16:10 UTC):** (1) del dueño: guardar los backtests #218 (#134, −28 %, sigue pausada) y #196 (#128, +56 %), ya vueltos a correr con velas de 1m; volver a correr las búsquedas de HYPE H4 (FSupertrend 72h para reemplazar a la #134; Cruce de Medias opcional); no implementar resultados viejos de búsqueda de HYPE (inflados); (2) antes de Real: medir topes de riesgo abierto de la cartera (script suelto); decidir qué hacer con las frágiles #131, #133, #118, #93 y #137 (los filtros BTC/macro no las mejoran). p168 (D-101, `fc55a6f`): resultado del backtest con la tarjeta del Historial, comparación guardado / ahora y trailing en las etiquetas; falta que el dueño lo mire en pantalla. p160 aceptado (cierre manual probado en la Demo). Antes: 09-dic (22:45 UTC), `main` = `44d985a` (p155), instalado con TODO OK. p140–p154 revisados el 06-dic
+**Estado al 19-dic (16:45 UTC): `main` = `d69dc62` (p169).** p167 (bitácora, `2a6b1c8`), p168 (D-101, `fc55a6f`) y p169 (bitácora, `d69dc62`) instalados con TODO OK; p170 (quita las filas CONSOLIDADO / GUARDADO / COMPARATIVO, D-101) entregado. **Antes:** p157 (documentación, `64ca52d`) y p159 («Resultados de búsqueda» con tarjetas, D-92, `e27d832`) y p158 (Edge, etiquetas con su umbral, sin filtro de pérdidas, D-94) instalados; y p160 (cierre manual en /trading, D-95) instalados: el requerimiento del 19-dic queda completo. p161 (Trading › Cuentas con las tarjetas del Historial, D-96) p162 (la cuenta no cambia el estado de sus suscripciones, D-97) y p163 (filtros, orden por moneda y prioridad, acordeón; D-98). p164 (calidad de señal) instalado, medido y retirado con su commit borrado (p165, D-99: no se implementa). p166 (D-100): backtests con velas de 1m para monedas nuevas, aviso «NO CONFIABLE» sin bloqueos, #134 pausada. **Pendientes (al 19-dic 16:10 UTC):** (1) del dueño: guardar los backtests #218 (#134, −28 %, sigue pausada) y #196 (#128, +56 %), ya vueltos a correr con velas de 1m; volver a correr las búsquedas de HYPE H4 (FSupertrend 72h para reemplazar a la #134; Cruce de Medias opcional); no implementar resultados viejos de búsqueda de HYPE (inflados); (2) antes de Real: medir topes de riesgo abierto de la cartera (script suelto); decidir qué hacer con las frágiles #131, #133, #118, #93 y #137 (los filtros BTC/macro no las mejoran). p168 (D-101, `fc55a6f`): resultado del backtest con la tarjeta del Historial, comparación guardado / ahora y trailing en las etiquetas; p170 quita las tres filas viejas de comparación. p160 aceptado (cierre manual probado en la Demo). Antes: 09-dic (22:45 UTC), `main` = `44d985a` (p155), instalado con TODO OK. p140–p154 revisados el 06-dic
 (`revisar_p140_153.sh`: commits, logs, estructura de la base y servicios OK); p155 (Historial con el diseño de
 «Resultados de búsqueda», D-91) instalado el 09-dic: 101 Python + 61 PHP, 117 vistas. Decisiones vigentes:
 `docs/DECISIONES_DUENO.md` (hasta D-91). Pendiente del dueño: revisar en pantalla el Historial nuevo.
@@ -48,6 +48,18 @@
 
 ## Después del ciclo 6
 
+### Sin las filas CONSOLIDADO / GUARDADO / COMPARATIVO en el resultado del backtest (p170) — 19-dic · D-101
+- **Pedido del dueño (tras ver p168):** «tengo dos comparadores; me gustó el tuyo, es más completo: quita esas tres filas».
+  Preguntó por el rating en la comparación: ya estaba (fila «Estrellas»); no se cambió.
+- **Cambio:** la tabla «Resumen por moneda» deja solo la fila de cada moneda; se quitan CONSOLIDADO (el total ya está en
+  la tarjeta), GUARDADO (PREVIO) y COMPARATIVO (la columna «Contra lo guardado» las reemplaza) y su cálculo. La nota del
+  DD consolidado (C5-12, D-62) queda bajo la tabla con varias monedas: el DD de la tarjeta es el de la peor moneda.
+- **Pruebas:** `backtest_drawdown_columns_static_test` (una fila de plantilla, DD de la tarjeta = el del controlador,
+  nota C5-12), `rating_unified_test` D2/E3 y `backtest_result_card_test` R4 ajustadas; fallan con la vista de p168 y sin la
+  nota. Render local sin las filas; regresión PHP local 69 OK.
+- p169 (`d69dc62`) corrió 68 pruebas PHP en vez de 69 (lista copiada de p167, sin `backtest_result_card_test`); solo
+  cambiaba la bitácora. Corregido desde p170.
+
 ### Resultado del backtest con la tarjeta del Historial y comparación con lo guardado (p168) — 19-dic · D-101
 - **Pedido del dueño:** «Resultados» mostraba poca información frente al Historial y «Resultados de búsqueda»; maqueta
   aprobada; luego pidió ver la comparación guardado / actual de lo más relevante. Con su OK, también el trailing.
@@ -65,7 +77,7 @@
 - **Instalación (19-dic, 16:34 UTC):** sobre p167 (`2a6b1c8`); regresión 69 PHP TODO OK en 5 s (no cambia Python);
   prueba nueva R1–R5 PASS; commit `fc55a6f`, push OK; sin reinicios. Simulado antes: instalación, «YA APLICADO», sin
   p167 (se detiene sin escribir), prueba que falla (restaura los archivos sin commit), revertir y revertir dos veces.
-- **Pendiente:** que el dueño lo vea con un backtest nuevo y con uno guardado («Editar»).
+- **Visto por el dueño** con un backtest guardado: aprobado; pidió quitar las filas viejas (p170).
 
 ### Verificación de p166 en pantalla y pendientes — 19-dic (sin cambios de código)
 - **#134 (backtest #218)** vuelto a correr en la pantalla: −27,96 %, 964 operaciones, 41,49 % ganadas, PF 0,72, sin aviso

@@ -123,7 +123,9 @@ foreach (['app', 'resources'] as $dir) {
 $check('D1: no queda ninguna copia de la fórmula vieja (umbrales de win rate y Sharpe)', $copies === [], $copies);
 $check('D2: resultados del backtest: cada moneda con RatingHelper::forMetrics; el guardado anterior con fromMetrics',
     str_contains($read($files[1]), '\App\Helpers\RatingHelper::forMetrics($ia, $monthly)')
-    && str_contains($read($files[1]), '$prevRating = \App\Helpers\RatingHelper::fromMetrics((array) $prevM);'));
+    // p168b: el guardado anterior va en la tarjeta: SavedBacktests::cardFor → rating() = fromMetrics
+    && str_contains($read($files[1]), '$prevCard = $prevBacktest ? \App\Services\SavedBacktests::cardFor(')
+    && str_contains($read('app/Services/SavedBacktests.php'), 'return RatingHelper::fromMetrics($m);'));
 $check('D3: historial y Estrategias: siempre la fórmula vigente', str_contains($read($files[2]), 'return RatingHelper::fromMetrics($m);')
     && str_contains($read($files[3]), '\App\Helpers\RatingHelper::fromMetrics((array) $metrics)'));
 // p161 (D-96): Cuentas (modal y suscripciones) usa las filas del Historial (SavedBacktests::cardsByIds -> rating()), sin copias
@@ -143,7 +145,7 @@ $check('E1: «24 meses» son 24 (sin desborde desde el 31 del mes)', str_contain
 $check('E2: el consolidado es la suma de los retornos de las monedas (ya no la suma de los % de cada operación)',
     ! str_contains($ctl, '$totalPnl = array_sum($monthlyTotals)') && str_contains($ctl, '\App\Support\BacktestMonths::build('));
 $res = $read('resources/views/backtesting/partials/results.blade.php');
-$check('E3: con una moneda no hay fila CONSOLIDADO', (bool) preg_match('/FILA DEL CONSOLIDADO ACTUAL[^\n]*\n\s*@if\(\$isMulti\)/', $res));
+$check('E3: sin fila CONSOLIDADO (p168b: el total va en la tarjeta)', ! str_contains($res, '>CONSOLIDADO</td>'));
 $check('E4: al guardar se conservan las métricas del servidor y el DD', str_contains($res,
     "\$saveMetrics = array_merge((array) (\$result['save_payload']['metrics'] ?? []), [")   // p168: armadas una vez
     && str_contains($res, "\$payload['metrics'] = \$saveMetrics;")
