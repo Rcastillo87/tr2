@@ -48,6 +48,13 @@
 
 ## Después del ciclo 6
 
+### Orden por etiqueta en orden de clic en «Resultados de búsqueda» (p172) — 19-dic · D-103
+- **Pedido del dueño:** al filtrar por una etiqueta, que ordene por esa etiqueta; si se pulsan varias, la primera pulsada = criterio primario.
+- **Cambio (solo JS en `param-search/board.blade.php`):** `SORT_FIELD` (campo por etiqueta) + `SORT_DIR` (`dd` ascendente, resto descendente) + `cmpByLabels` que recorre `labOn` (Set, preserva orden de inserción) como criterio en cascada. `render()` aplica `shown.sort(cmpByLabels)` cuando hay etiquetas activas. Empate final → orden original del servidor (sort estable). En `labelBar` se muestra `ordenado: X → Y ·` antes de `Mostrando X de Y`.
+- **No cambia:** filtro, paginación, PHP, Historial de backtests (descartado por el dueño), ni el orden por defecto cuando no hay etiquetas.
+- **Pruebas:** `php -l` OK; `tests/Forensic/search_label_order_static_test.php` verifica que `SORT_FIELD` cubre todas las etiquetas de `SearchLabels::LABELS` y que `render()` aplica el sort.
+- **Archivos:** `resources/views/param-search/board.blade.php`, `tests/Forensic/search_label_order_static_test.php`.
+
 ### Resultado del backtest guardado visible al abrir la edición (p171) — 19-dic · D-102
 - **Pedido del dueño:** al guardar un backtest y luego editarlo, ver los resultados del guardado sin tener que volver a correrlo.
 - **Cambio:** en `BacktestingController@run`, si viene `?backtest_id=N`, se arma un `$savedResult` (misma forma que el AJAX: `strategy`, `interval`, `symbols_list`, `aggregate_metrics`, `individual_results`, `save_payload`) a partir de `Backtest::metrics/config_params/symbols/strategy_snapshot` y se pasa a `run.blade.php`. La vista renderiza el parcial `backtesting.partials.results` dentro de `#results-container` **en carga**, con `'preloaded' => true`; el `DOMContentLoaded` estiliza las etiquetas del resultado guardado. En `results.blade.php`, el formulario «Guardar en Historial» se oculta cuando `$preloaded` (ya está guardado). Al pulsar «Ejecutar», el AJAX reemplaza el contenedor como antes y vuelve a mostrar «Guardar» + comparación guardado/ahora (D-101).

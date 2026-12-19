@@ -178,7 +178,7 @@
         $('sbBoardLabels').innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:12px">
             <span class="sb-muted">Etiquetas (cumple todas):</span>
             ${Object.entries(LABELS).map(([k, [ic, nm, th]]) => btn(labOn.has(k), `data-lab="${k}"`, `${ic} ${SB.esc(nm)} (${SB.esc(th)})`)).join('')}
-            <span class="sb-muted" style="margin-left:auto">Mostrando ${shown.length} de ${rows.length}</span></div>`;
+            <span class="sb-muted" style="margin-left:auto">${labOn.size ? 'ordenado: ' + [...labOn].map(k => LABELS[k] ? LABELS[k][1] : k).join(' → ') + ' · ' : ''}Mostrando ${shown.length} de ${rows.length}</span></div>`;
         document.querySelectorAll('#sbBoardLabels [data-lab]').forEach(b => b.onclick = () => {
             labOn.has(b.dataset.lab) ? labOn.delete(b.dataset.lab) : labOn.add(b.dataset.lab); page = 1; render(); });
     }
@@ -229,8 +229,33 @@
     }
     const canPick = r => r.creatable && !r.outdated && !(r.created && ['done', 'running'].includes(r.created.status)) && !pending.has(key(r));
 
+    // p172: orden por etiqueta en orden de clic (Set preserva inserción)
+    const SORT_FIELD = {
+        gain:   r => r.summary?.total_return_pct ?? null,
+        wr:     r => r.summary?.win_rate ?? null,
+        cons:   r => r.summary?.consist_pct ?? null,
+        dd:     r => r.summary?.max_drawdown_floating_pct ?? r.summary?.max_drawdown_pct ?? null,
+        pf:     r => r.summary?.profit_factor ?? null,
+        robust: r => r.test?.ret ?? null,
+        edge:   r => r.edge?.pct ?? null,
+    };
+    const SORT_DIR = { gain:-1, wr:-1, cons:-1, dd:1, pf:-1, robust:-1, edge:-1 };
+    function cmpByLabels(a, b) {
+        for (const k of labOn) {
+            const f = SORT_FIELD[k];
+            if (!f) continue;
+            const d = SORT_DIR[k] || -1;
+            const va = f(a), vb = f(b);
+            if (va == null && vb == null) continue;
+            if (va == null) return 1;
+            if (vb == null) return -1;
+            if (va !== vb) return (va < vb ? -1 : 1) * d;
+        }
+        return 0;
+    }
     function render() {
         const shown = rows.filter(passes);
+        if (labOn.size) shown.sort(cmpByLabels);   // p172: orden por etiquetas activas (orden de clic)
         labelBar(shown);
         const pages = Math.max(1, Math.ceil(shown.length / PER_PAGE));
         page = Math.min(page, pages);
