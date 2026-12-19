@@ -10,6 +10,11 @@
 </div>
 
 <style>button, a[href] { cursor: pointer; }</style>
+{{-- p161 (D-96): tarjetas del Historial en «Configuraciones suscritas» y en el modal «Agregar configuración» --}}
+@include('param-search._styles')
+@include('param-search._helpers')
+@include('param-search._cards')
+@include('trading.partials._account_cards_css')
 
 @if (session('status'))
     <div class="rounded-lg border p-3 mb-4 text-sm" style="background:#16331F; border-color:#1E4A2E; color:var(--color-profit);">
@@ -114,7 +119,7 @@
             </div>
 
             <div id="account-subs-{{ $account->id }}">
-                    @include('trading.partials.subscriptions_list', ['account' => $account])
+                    @include('trading.partials.subscriptions_list', ['account' => $account, 'cards' => $cards])
                 </div>
         </div>
     </div>
@@ -140,103 +145,38 @@
                             ✓ Todas las configuraciones activas ya están suscritas a esta cuenta.
                         </p>
                     @else
-                        <div class="flex justify-end mb-3">
-                            <form method="POST" action="{{ route('trading.subscriptions.store-all', $account) }}" onsubmit="submitAddAllForm(event, this, {{ $account->id }})">
+                        @php $anonModal = (bool) auth()->user()?->isInversionista(); @endphp
+                        <div class="flex items-center justify-between flex-wrap gap-2 mb-3">
+                            <span class="text-[11px]" style="color:var(--color-text-muted);">
+                                Disponibles: <b id="availCount_{{ $account->id }}" style="color:var(--color-text-primary);">{{ $availableConfigsByAccount[$account->id]->count() }}</b>
+                                · en el orden del Historial (gana la prueba final → retorno → estrellas)
+                            </span>
+                            <form method="POST" action="{{ route('trading.subscriptions.store-all', $account) }}" id="addAllForm_{{ $account->id }}" onsubmit="submitAddAllForm(event, this, {{ $account->id }})">
                                 @csrf
                                 <button type="submit" class="text-[11px] px-3 py-1.5 rounded font-medium transition-colors" style="background:#16331F; color:var(--color-profit); border:1px solid #1E4A2E;">
-                                    + Añadir todas las disponibles ({{ $availableConfigsByAccount[$account->id]->count() }})
+                                    + Añadir todas las disponibles (<span id="addAllCount_{{ $account->id }}">{{ $availableConfigsByAccount[$account->id]->count() }}</span>)
                                 </button>
                             </form>
                         </div>
-                        
-                        <div class="space-y-4" id="configsList_{{ $account->id }}">
+                        {{-- p161 (D-96): tarjetas del Historial; D-72: el inversionista no ve el nombre ni la configuración (sí el riesgo) --}}
+                        <div class="hb-grid acc-grid hb-head"><span>Configuración</span><span>Retorno ↓</span><span>Métricas</span><span>Tramos</span><span style="text-align:right">Agregar</span></div>
+                        <div id="configsList_{{ $account->id }}">
                             @foreach ($availableConfigsByAccount[$account->id] as $group)
                                 @php
-                                    $bt = $group['backtest'];
-                                    $params = $group['params'];
-                                    $m = $group['metrics'];
-                                    
-                                    // D-70: estrellas con la fórmula única (App\Helpers\RatingHelper), las mismas del historial
-                                    $trades = $m['total_trades'];
-                                    $rd = \App\Helpers\RatingHelper::fromMetricsDetail((array) ($bt?->metrics ?? []));
-                                    $rating = $rd['rating'];
-                                    $starColor = \App\Helpers\RatingHelper::getColor($rating);
+                                    $r = $cards[$group['backtest']?->id ?? 0] ?? null;
+                                    $title = auth()->user()?->isInversionista() ? \App\Support\StrategyLabel::anon($group['config_ids'], $group['symbols'], (string) $group['interval']) : $group['display_name'];
                                 @endphp
-
-                                <div class="rounded-lg border" style="background:var(--color-surface); border-color:var(--color-border-soft);" id="group_{{ $account->id }}_{{ $group['id'] }}">
-                                    {{-- Header con Botón --}}
-                                    <div class="flex items-center justify-between px-4 py-2.5 border-b" style="border-color:var(--color-border-soft);">
-                                        <div class="flex items-center gap-3">
-                                            {{-- D-72: el inversionista no ve nombres de estrategias --}}
-                                            <span class="text-[12px] font-medium" style="color:var(--color-text-primary);">{{ auth()->user()?->isInversionista() ? \App\Support\StrategyLabel::anon($group['config_ids'], $group['symbols'], (string) $group['interval']) : $group['display_name'] }}</span>
-                                            <span class="text-[11px]" style="color:var(--color-text-muted);">{{ implode(', ', $group['symbols']) }} / {{ $group['interval'] }} / {{ $group['months'] }} meses</span>
-                                        </div>
-                                        <form method="POST" action="{{ route('trading.subscriptions.store', $account) }}" class="inline" onsubmit="submitAddForm(event, this, 'group_{{ $account->id }}_{{ $group['id'] }}', {{ $account->id }})">
-                                            @csrf
-                                            @foreach($group['config_ids'] as $configId)
-                                                <input type="hidden" name="paper_strategy_config_ids[]" value="{{ $configId }}">
-                                            @endforeach
-                                            <button type="submit" class="px-3 py-1.5 rounded text-[11px] font-medium text-white" style="background:var(--color-info);">
-                                                + Agregar a la Cuenta
-                                            </button>
-                                        </form>
-                                    </div>
-
-                                    {{-- Fila de Configuración (SL, TP, etc.) --}}
-                                    <div style="display: grid; grid-template-columns: repeat(5, 1fr); border-bottom: 1px solid var(--color-border-soft);">
-                                        <div style="text-align: center; padding: 8px 0; border-right: 1px solid var(--color-border-soft);">
-                                            <p class="text-[10px]" style="color:var(--color-text-muted);">Stop Loss</p>
-                                            <p class="text-sm font-mono">@if(\App\Support\LevelsLabel::isAuto((array) $params)){{ \App\Support\LevelsLabel::sl((array) $params) }}@else{{ $params['sl_pct'] ?? '-' }}%@endif</p>
-                                        </div>
-                                        <div style="text-align: center; padding: 8px 0; border-right: 1px solid var(--color-border-soft);">
-                                            <p class="text-[10px]" style="color:var(--color-text-muted);">Take Profit 1</p>
-                                            <p class="text-sm font-mono">@if(\App\Support\LevelsLabel::isAuto((array) $params)){{ \App\Support\LevelsLabel::tp((array) $params) }}@else{{ $params['tp_pct'] ?? '-' }}%@endif</p>
-                                        </div>
-                                        <div style="text-align: center; padding: 8px 0; border-right: 1px solid var(--color-border-soft);">
-                                            <p class="text-[10px]" style="color:var(--color-text-muted);">Break-even</p>
-                                            <p class="text-sm font-mono">@if(\App\Support\LevelsLabel::isAuto((array) $params)){{ \App\Support\LevelsLabel::be((array) $params) }}@else{{ $params['be_pct'] ?? '-' }}%@endif</p>
-                                        </div>
-                                        <div style="text-align: center; padding: 8px 0; border-right: 1px solid var(--color-border-soft);">
-                                            <p class="text-[10px]" style="color:var(--color-text-muted);">Duración</p>
-                                            <p class="text-sm font-mono">{{ $params['max_duration'] ?? '-' }} velas</p>
-                                        </div>
-                                        <div style="text-align: center; padding: 8px 0;">
-                                            <p class="text-[10px]" style="color:var(--color-text-muted);">Riesgo/trade</p>
-                                            <p class="text-sm font-mono">{{ $params['risk_per_trade_pct'] ?? '-' }}%</p>
-                                        </div>
-                                    </div>
-
-                                    {{-- Fila de Rating Global y Trades --}}
-                                    <div class="flex items-center justify-between px-4 py-2 border-b" style="border-color:var(--color-border-soft);">
-                                        <div class="flex items-center gap-2">
-                                            <span style="font-size:18px; line-height:1; color:{{ $starColor }};">{{ str_repeat('★', (int)round($rating)) . str_repeat('☆', 5 - (int)round($rating)) }}</span>
-                                            <span style="font-size:14px; font-weight:700; color:{{ $starColor }};">{{ number_format($rating, 1) }}</span>
-                                        </div>
-                                        <span class="text-[11px]" style="color:var(--color-text-muted);">{{ $trades }} trades</span>
-                                    </div>
-
-                                    {{-- Las cuatro notas de las estrellas (D-70); el % de ganadas y el Sharpe se muestran sin contar --}}
-                                    @php
-                                        $v = $rd['values'];
-                                        $cards = [
-                                            ['pf', $v['pf'] === null ? 'sin pérdidas' : number_format($v['pf'], 2)],
-                                            ['recovery', $v['recovery'] === null ? '—' : number_format($v['recovery'], 1) . '×'],
-                                            ['consist', number_format($v['consist'], 1) . '%'],
-                                            ['dd', $v['dd'] === null ? '—' : number_format($v['dd'], 2) . '%'],
-                                        ];
-                                    @endphp
-                                    <div style="display: grid; grid-template-columns: repeat(4, 1fr); padding: 8px; gap: 4px;">
-                                        @foreach ($cards as $card)
-                                            @php [$key, $val] = $card; $n = $rd['parts'][$key]; @endphp
-                                            <div style="text-align:center; border-radius:4px; padding:6px 4px; background:var(--color-surface-raised); border:1px solid var(--color-border-soft);">
-                                                <p style="font-size:10px; color:var(--color-text-muted); margin:0 0 3px;">{{ \App\Helpers\RatingHelper::LABELS[$key] }}</p>
-                                                <p style="font-size:14px; color:{{ $starColor }}; margin:0 0 3px; line-height:1;">{{ str_repeat('★', $n) }}{{ str_repeat('☆', 5 - $n) }}</p>
-                                                <p style="font-size:11px; font-family:monospace; margin:0;">{{ $val }}</p>
-                                            </div>
-                                        @endforeach
-                                    </div>
-                                    <p class="px-4 pb-2 text-[10px]" style="color:var(--color-text-muted);">Win rate {{ number_format((float) $m['win_rate'], 1) }}% · Sharpe {{ number_format((float) $m['sharpe_ratio'], 2) }} (se muestran, no cuentan en las estrellas)</p>
-                                </div>
+                                @include('trading.partials._config_card', [
+                                    'r' => $r, 'title' => $title, 'anon' => $anonModal,
+                                    'subtitle' => $anonModal
+                                        ? ($group['months'] ? $group['months'] . ' meses de backtest' : '')
+                                        : implode(', ', array_map(fn ($x) => str_replace('USDT', '', $x), $group['symbols'])) . ' · '
+                                          . (\App\Support\StrategyLabel::INTERVAL_LABELS[$group['interval']] ?? $group['interval'])
+                                          . ($group['months'] ? ' · ' . $group['months'] . ' m' : ''),
+                                    'rowId' => 'group_' . $account->id . '_' . $group['id'],
+                                    'side' => 'trading.partials._add_config_button',
+                                    'sideData' => ['account' => $account, 'group' => $group, 'anon' => $anonModal],
+                                ])
                             @endforeach
                         </div>
                     @endif
@@ -248,102 +188,111 @@
 
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script>
+// p161 (D-96): configuración como etiquetas de color del Historial (SB.cfgTags). Solo existen para el admin:
+// al inversionista el servidor no le escribe el JSON de parámetros (D-72).
+function renderCfgTags(root) {
+    (root || document).querySelectorAll('.hb-cfg[data-cfg]').forEach(el => {
+        try { el.outerHTML = SB.cfgTags(JSON.parse(el.dataset.cfg || '{}')); } catch (e) { el.remove(); /* sin configuración legible */ }
+    });
+}
+document.addEventListener('DOMContentLoaded', () => renderCfgTags());
+
+const ADD_SWAL = { confirmButtonColor: '#3b82f6', cancelButtonColor: '#374151', background: '#1f2937', color: '#f3f4f6' };
+
+// Refresca la tarjeta del broker (lista y contador) con la respuesta del servidor
+function refreshAccountSubs(accountId, data) {
+    const subsContainer = document.getElementById('account-subs-' + accountId);
+    if (subsContainer && data.html) { subsContainer.innerHTML = data.html; renderCfgTags(subsContainer); }
+    const countEl = document.getElementById('account-count-' + accountId);
+    if (countEl && data.count !== undefined) countEl.textContent = data.count;
+}
+
+// p161: una tarjeta agregada queda en gris con «✓ Agregada a la cuenta» hasta cerrar el modal
+function markAdded(row) {
+    if (!row) return;
+    row.classList.add('acc-added');
+    const btn = row.querySelector('.acc-add');
+    if (btn) { btn.disabled = true; btn.classList.add('done'); btn.textContent = '✓ Agregada a la cuenta'; }
+    const hint = row.querySelector('.acc-add-hint');
+    if (hint) hint.textContent = 'Ya opera en esta cuenta';
+}
+
+// Disponibles que quedan; sin ninguna, se oculta «Añadir todas»
+function refreshAvailable(accountId) {
+    const container = document.getElementById('configsList_' + accountId);
+    if (!container) return;
+    const left = container.querySelectorAll('.hb-row:not(.acc-added)').length;
+    ['availCount_', 'addAllCount_'].forEach(id => { const el = document.getElementById(id + accountId); if (el) el.textContent = left; });
+    const addAll = document.getElementById('addAllForm_' + accountId);
+    if (addAll) addAll.style.display = left === 0 ? 'none' : '';
+}
+
+function postAddForm(form) {
+    return fetch(form.action, {
+        method: 'POST',
+        body: new FormData(form),
+        headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}', 'Accept': 'application/json' }
+    }).then(res => res.json());
+}
+
 function submitAddForm(event, form, groupId, accountId) {
     event.preventDefault();
+    const btn = form.querySelector('.acc-add');
+    if (btn && btn.disabled) return;   // ya se está agregando o ya quedó agregada
     Swal.fire({
+        ...ADD_SWAL,
         title: '¿Agregar configuración?',
         text: "Se agregará esta configuración a la cuenta.",
         icon: 'question',
         showCancelButton: true,
-        confirmButtonColor: '#3b82f6',
-        cancelButtonColor: '#374151',
         confirmButtonText: 'Sí, agregar',
         cancelButtonText: 'Cancelar',
-        background: '#1f2937',
-        color: '#f3f4f6'
     }).then((result) => {
-        if (result.isConfirmed) {
-            const formData = new FormData(form);
-            fetch(form.action, {
-                method: 'POST',
-                body: formData,
-                headers: {
-                    'X-CSRF-TOKEN': '{{ csrf_token() }}',
-                    'Accept': 'application/json'
-                }
-            })
-            .then(res => res.json())
-            .then(data => {
-                if (data.success) {
-                    const row = document.getElementById(groupId);
-                    if (row) row.remove();
-                    
-                    const container = document.getElementById('configsList_' + accountId);
-                    if (container && container.children.length === 0) {
-                        container.innerHTML = '<p class="text-sm text-center py-4" style="color:var(--color-profit);">✓ Todas las configuraciones activas ya están suscritas a esta cuenta.</p>';
-                    }
-                    
-                    // Actualizar la tarjeta del broker
-                    const subsContainer = document.getElementById('account-subs-' + accountId);
-                    if (subsContainer && data.html) subsContainer.innerHTML = data.html;
-                    
-                    const countEl = document.getElementById('account-count-' + accountId);
-                    if (countEl && data.count !== undefined) countEl.textContent = data.count;
-                    
-                    Swal.fire({ title: '¡Agregado!', text: data.message, icon: 'success', timer: 1500, showConfirmButton: false, background: '#1f2937', color: '#f3f4f6' });
-                } else {
-                    Swal.fire('Error', data.message || 'Error al agregar', 'error');
-                }
-            }).catch(() => Swal.fire('Error', 'Error de conexión', 'error'));
-        }
+        if (!result.isConfirmed) return;
+        const label = btn ? btn.innerHTML : '';
+        if (btn) { btn.disabled = true; btn.innerHTML = '<span class="acc-spin"></span>Agregando…'; }
+        const restore = () => { if (btn) { btn.disabled = false; btn.innerHTML = label; } };
+        postAddForm(form).then(data => {
+            if (data.success) {
+                markAdded(document.getElementById(groupId));
+                refreshAvailable(accountId);
+                refreshAccountSubs(accountId, data);
+                Swal.fire({ title: '¡Agregado!', text: data.message, icon: 'success', timer: 1500, showConfirmButton: false, background: '#1f2937', color: '#f3f4f6' });
+            } else {
+                restore();
+                Swal.fire('Error', data.message || 'Error al agregar', 'error');
+            }
+        }).catch(() => { restore(); Swal.fire('Error', 'Error de conexión', 'error'); });
     });
 }
 
 function submitAddAllForm(event, form, accountId) {
     event.preventDefault();
     Swal.fire({
+        ...ADD_SWAL,
         title: '¿Agregar todas las configuraciones?',
         text: "Se agregarán todas las configuraciones disponibles.",
         icon: 'warning',
         showCancelButton: true,
-        confirmButtonColor: '#3b82f6',
-        cancelButtonColor: '#374151',
         confirmButtonText: 'Sí, agregar todas',
         cancelButtonText: 'Cancelar',
-        background: '#1f2937',
-        color: '#f3f4f6'
     }).then((result) => {
-        if (result.isConfirmed) {
-            const formData = new FormData(form);
-            fetch(form.action, {
-                method: 'POST',
-                body: formData,
-                headers: {
-                    'X-CSRF-TOKEN': '{{ csrf_token() }}',
-                    'Accept': 'application/json'
-                }
-            })
-            .then(res => res.json())
-            .then(data => {
-                if (data.success) {
-                    const container = document.getElementById('configsList_' + accountId);
-                    if (container) {
-                        container.innerHTML = '<p class="text-sm text-center py-4" style="color:var(--color-profit);">✓ Todas las configuraciones activas ya están suscritas a esta cuenta.</p>';
-                    }
-                    
-                    // Actualizar la tarjeta del broker
-                    const subsContainer = document.getElementById('account-subs-' + accountId);
-                    if (subsContainer && data.html) subsContainer.innerHTML = data.html;
-                    
-                    const countEl = document.getElementById('account-count-' + accountId);
-                    if (countEl && data.count !== undefined) countEl.textContent = data.count;
-                    
-                    Swal.fire({ title: '¡Agregado!', text: data.message, icon: 'success', timer: 1500, showConfirmButton: false, background: '#1f2937', color: '#f3f4f6' });
-                } else {
-                    Swal.fire('Error', data.message || 'Error al agregar', 'error');
-                }
-            }).catch(() => Swal.fire('Error', 'Error de conexión', 'error'));
-        }
+        if (!result.isConfirmed) return;
+        const container = document.getElementById('configsList_' + accountId);
+        const pending = container ? [...container.querySelectorAll('.hb-row:not(.acc-added) .acc-add')] : [];
+        pending.forEach(b => { b.disabled = true; b.innerHTML = '<span class="acc-spin"></span>Agregando…'; });
+        const restore = () => pending.forEach(b => { b.disabled = false; b.textContent = '+ Agregar a la cuenta'; });
+        postAddForm(form).then(data => {
+            if (data.success) {
+                if (container) container.querySelectorAll('.hb-row').forEach(markAdded);
+                refreshAvailable(accountId);
+                refreshAccountSubs(accountId, data);
+                Swal.fire({ title: '¡Agregado!', text: data.message, icon: 'success', timer: 1500, showConfirmButton: false, background: '#1f2937', color: '#f3f4f6' });
+            } else {
+                restore();
+                Swal.fire('Error', data.message || 'Error al agregar', 'error');
+            }
+        }).catch(() => { restore(); Swal.fire('Error', 'Error de conexión', 'error'); });
     });
 }
 </script>
@@ -369,6 +318,14 @@ function openSubscribeModal(accountId, accountLabel) {
 
 function closeSubscribeModal() {
     document.getElementById('subscribeModalOverlay').classList.add('hidden');
+    // p161: al cerrar, las agregadas salen del modal (como antes); sin disponibles queda el aviso de siempre
+    document.querySelectorAll('[id^="configsList_"]').forEach(container => {
+        container.querySelectorAll('.hb-row.acc-added').forEach(row => row.remove());
+        if (container.querySelector('.hb-row') === null) {
+            const box = container.closest('[id^="configsFor_"]');
+            if (box) box.innerHTML = '<p class="text-sm text-center py-4" style="color:var(--color-profit);">✓ Todas las configuraciones activas ya están suscritas a esta cuenta.</p>';
+        }
+    });
 }
 
 function showConfigModal(params, title) {

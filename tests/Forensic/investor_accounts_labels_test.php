@@ -26,7 +26,8 @@ if ($has) {
         && $L::anon([null, 0], ['BTCUSDT'], 'D') === 'Config · BTCUSDT · D1');
     $check('A4: nunca lleva el nombre de la estrategia', ! str_contains($L::anon([59], ['DOGEUSDT'], '240'), '—'));
 }
-$list = $read('resources/views/trading/partials/subscriptions_list.blade.php');
+// p161 (D-96): la lista arma los grupos; cada moneda con sus botones está en _sub_coins (se leen juntas)
+$list = $read('resources/views/trading/partials/subscriptions_list.blade.php') . $read('resources/views/trading/partials/_sub_coins.blade.php');
 $check('L1: la lista decide por el rol y arma «Config #N» para el inversionista', str_contains($list, '$anon = (bool) auth()->user()?->isInversionista();')
     && str_contains($list, '\App\Support\StrategyLabel::anon([(int) $s->paper_strategy_config_id], [(string) $s->symbol], (string) $s->interval)'));
 $check('L2: el aviso de misma moneda usa esa etiqueta (no el nombre)', str_contains($list, "'strategy' => \$subName(\$s),"));

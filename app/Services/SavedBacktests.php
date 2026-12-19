@@ -110,6 +110,26 @@ class SavedBacktests
             ['path' => Paginator::resolveCurrentPath(), 'pageName' => 'page']))->withQueryString();
     }
 
+    /**
+     * p161 (D-96): tarjetas de unos backtests concretos, con las mismas filas del Historial, para Trading › Cuentas
+     * (configuraciones suscritas y el modal «Agregar configuración»). Una sola pasada: las mismas consultas agregadas
+     * de enrich() para todos los ids (sin N+1). Devuelve [backtest_id => fila]; un id inexistente no aparece.
+     *
+     * @param  iterable<int|string|null>  $ids
+     * @return array<int, array>
+     */
+    public function cardsByIds(iterable $ids): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', is_array($ids) ? $ids : iterator_to_array($ids, false)),
+            fn (int $id) => $id > 0)));
+        if ($ids === []) {
+            return [];
+        }
+
+        return $this->enrich($this->query(self::filters([]))->whereIn('backtests.id', $ids)->limit(self::MAX_SORTED)->get())
+            ->keyBy('id')->all();
+    }
+
     /** Filas listas para la tarjeta: métricas, parámetros, origen, Trades/mes y estado/trades de Paper. */
     private function enrich(Collection $backtests): Collection
     {

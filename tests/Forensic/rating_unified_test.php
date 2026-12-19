@@ -126,9 +126,12 @@ $check('D2: resultados del backtest: cada moneda con RatingHelper::forMetrics; e
     && str_contains($read($files[1]), '$prevRating = \App\Helpers\RatingHelper::fromMetrics((array) $prevM);'));
 $check('D3: historial y Estrategias: siempre la fórmula vigente', str_contains($read($files[2]), 'return RatingHelper::fromMetrics($m);')
     && str_contains($read($files[3]), '\App\Helpers\RatingHelper::fromMetrics((array) $metrics)'));
-$check('D4: Real (agregar configuración y suscripciones) con la fórmula única y sus cuatro notas',
-    str_contains($read($files[4]), 'RatingHelper::fromMetricsDetail(') && str_contains($read($files[4]), 'RatingHelper::LABELS[$key]')
-    && str_contains($read($files[5]), '\App\Helpers\RatingHelper::fromMetrics((array) ($bt->metrics ?? []))'));
+// p161 (D-96): Cuentas (modal y suscripciones) usa las filas del Historial (SavedBacktests::cardsByIds -> rating()), sin copias
+$card = $read('resources/views/trading/partials/_config_card.blade.php');
+$check('D4: Real (agregar configuración y suscripciones) con la fórmula única del Historial',
+    str_contains($read($files[2]), 'public function cardsByIds(') && str_contains($read($files[5]), '->cardsByIds(')
+    && str_contains($read('app/Http/Controllers/TradingController.php'), "app(\\App\\Services\\SavedBacktests::class)->cardsByIds(")
+    && str_contains($card, "\$rating = (float) (\$r['rating'] ?? 0);") && ! str_contains($read($files[4]) . $read($files[5]) . $card, 'RatingHelper::from'));
 $check('D5: búsqueda (por moneda: PF, retorno, DD, meses, operaciones) y la config de Paper/Real (star_rating)',
     str_contains($read($files[6]), "RatingHelper::calculate(\$pfS, (float) (\$s['ret'] ?? 0),")
     && str_contains($read($files[7]), "'star_rating'         => RatingHelper::fromMetrics(\$m),"));

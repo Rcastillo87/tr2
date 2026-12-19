@@ -7,7 +7,7 @@
 ---
 
 ## ▶ Próxima sesión (empezar aquí)
-**Estado al 19-dic:** p157 (documentación, `64ca52d`) y p159 («Resultados de búsqueda» con tarjetas, D-92, `e27d832`) y p158 (Edge, etiquetas con su umbral, sin filtro de pérdidas, D-94) instalados; y p160 (cierre manual en /trading, D-95) instalados: el requerimiento del 19-dic queda completo. Pendiente: probar el primer cierre manual en una operación de la cuenta Demo. Antes: 09-dic (22:45 UTC), `main` = `44d985a` (p155), instalado con TODO OK. p140–p154 revisados el 06-dic
+**Estado al 19-dic:** p157 (documentación, `64ca52d`) y p159 («Resultados de búsqueda» con tarjetas, D-92, `e27d832`) y p158 (Edge, etiquetas con su umbral, sin filtro de pérdidas, D-94) instalados; y p160 (cierre manual en /trading, D-95) instalados: el requerimiento del 19-dic queda completo. p161 (Trading › Cuentas con las tarjetas del Historial, D-96). Pendiente: probar el primer cierre manual en una operación de la cuenta Demo. Antes: 09-dic (22:45 UTC), `main` = `44d985a` (p155), instalado con TODO OK. p140–p154 revisados el 06-dic
 (`revisar_p140_153.sh`: commits, logs, estructura de la base y servicios OK); p155 (Historial con el diseño de
 «Resultados de búsqueda», D-91) instalado el 09-dic: 101 Python + 61 PHP, 117 vistas. Decisiones vigentes:
 `docs/DECISIONES_DUENO.md` (hasta D-91). Pendiente del dueño: revisar en pantalla el Historial nuevo.
@@ -47,6 +47,27 @@
 ## 2026-11-13 (Bogotá) — Validación del Informe Maestro de Auditoría (13-nov)
 
 ## Después del ciclo 6
+
+### Trading › Cuentas con las tarjetas del Historial (p161) — 19-dic · D-96
+- **Pedido del dueño:** mejorar «Configuraciones suscritas» y el modal «Agregar configuración» con los elementos de las listas
+  de `strategies/resultados` y `backtesting/history`, sin cambiar su configuración ni su funcionamiento; ocultar al
+  inversionista los valores de configuración y el nombre de la estrategia; mejorar cómo se ve el estado de cada suscripción.
+  Respuestas: el riesgo por operación sí se le muestra al inversionista; sin funciones nuevas (nada de casillas). Maqueta
+  aprobada («me encantó, procede»), con la tarjeta agregada en gris hasta cerrar el modal.
+- **Datos:** `SavedBacktests::cardsByIds` arma las filas del Historial para unos backtests concretos con las mismas consultas
+  agregadas (sin N+1). `TradingController::accounts` lo llama una vez para la lista y el modal, y ordena el modal como el
+  Historial (`BacktestBoard::compare`; sin backtest guardado, al final). La lista refrescada por AJAX calcula sus tarjetas sola.
+- **Vistas:** `trading/partials/_config_card` (tarjeta de cinco columnas con los estilos de `param-search._cards`),
+  `_sub_coins` (cada moneda con borde y etiqueta de estado y los mismos formularios), `_add_config_button` (mismo formulario
+  de agregar) y `_account_cards_css` (todo bajo `.acc-*`). El modal pierde la grilla SL/TP/BE/duración/riesgo y las cuatro
+  notas de estrellas; la configuración del admin se ve con `SB.cfgTags`, y para el inversionista el JSON no se escribe.
+  JS: «Agregando…» con el botón bloqueado (sin doble envío), «✓ Agregada a la cuenta», restauración si falla, contadores de
+  disponibles y «Añadir todas» oculto sin disponibles; al cerrar el modal salen las agregadas, como antes.
+- **Pruebas:** `accounts_cards_test.php` (A1–A10; con el código anterior falla; mutaciones 14/14). Ajustadas a la nueva
+  estructura: `investor_accounts_labels_test` (L4), `real_subscriptions_flow_test` (D5–D8: lista + `_sub_coins`),
+  `levels_laravel_test` (V3: SL/TP con `SB.cfgTags`) y `rating_unified_test` (D4: estrellas desde `SavedBacktests`).
+  Render local con Blade real (admin e inversionista, 1280 y 390 px, flujo de agregar simulado). Regresión según D-93: solo
+  PHP (no cambia el motor). Sin reinicios.
 
 ### Cierre manual de operaciones Real en /trading (p160) — 19-dic · D-95
 - **Pedido del dueño (requerimiento del 19-dic, punto 5):** botón «Cerrar» en cada operación abierta con confirmación; orden al

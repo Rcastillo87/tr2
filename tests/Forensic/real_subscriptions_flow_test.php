@@ -107,7 +107,8 @@ $check('C3: el motor sigue impidiendo dos posiciones en la misma moneda de la cu
     str_contains($eng, "if await self.has_open_trade(sub['subscription_id'], symbol):") && str_contains($eng, 'posicion abierta en Bybit (no registrada en DB)'));
 
 // ── D: pantalla ──
-$blade = $read('resources/views/trading/partials/subscriptions_list.blade.php');
+// p161 (D-96): la lista arma los grupos; cada moneda con su estado y botones está en _sub_coins (se leen juntas)
+$blade = $read('resources/views/trading/partials/subscriptions_list.blade.php') . $read('resources/views/trading/partials/_sub_coins.blade.php');
 $check('D5: la lista usa SubscriptionRows y ya no el estado de la primera moneda del grupo',
     str_contains($blade, '\App\Support\SubscriptionRows::build(') && ! str_contains($blade, '$status = $first->status')
     && str_contains($blade, "\$row = \$rows[\$sub->id];") && str_contains($blade, "{{ \$row['label'] }}"));

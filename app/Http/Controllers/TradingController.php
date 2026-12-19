@@ -300,8 +300,8 @@ class TradingController extends Controller
                 : [$first->symbol];
             
             $interval = $backtest ? $backtest->interval : $first->interval;
-            $baseName = trim(explode(' — ', $first->display_name)[0]);
-            $displayName = $baseName . ' — ' . implode(', ', $symbols) . ' (' . $interval . ')';
+            // p161 (D-96): el nombre va solo; monedas y temporalidad en la segunda línea de la tarjeta
+            $displayName = trim(explode(' — ', $first->display_name)[0]);
             
             // Extraer métricas del backtest de forma segura
             $m = $backtest->metrics ?? [];
@@ -326,6 +326,20 @@ class TradingController extends Controller
             ];
         })->values();
 
+        // p161 (D-96): tarjetas del Historial (SavedBacktests) para la lista y el modal, en una sola pasada (sin N+1)
+        $cards = app(\App\Services\SavedBacktests::class)->cardsByIds(
+            $accounts->flatMap(fn ($a) => $a->subscriptions->map(fn ($s) => $s->paperStrategyConfig?->backtest_id))
+                ->merge($groupedConfigs->map(fn ($g) => $g['backtest']?->id))->filter()->unique()->all());
+        // Modal en el orden del Historial (gana la prueba final -> retorno -> estrellas); sin backtest guardado, al final
+        $groupedConfigs = $groupedConfigs->sort(function ($a, $b) use ($cards) {
+            $ca = $cards[$a['backtest']?->id ?? 0] ?? null;
+            $cb = $cards[$b['backtest']?->id ?? 0] ?? null;
+            if ($ca === null || $cb === null) {
+                return ($ca === null) <=> ($cb === null) ?: $a['id'] <=> $b['id'];
+            }
+            return \App\Support\BacktestBoard::compare($ca, $cb) ?: $a['id'] <=> $b['id'];
+        })->values();
+
         $availableConfigsByAccount = [];
         $subscribedByAccount = $accounts->mapWithKeys(fn ($a) => [
             $a->id => $a->subscriptions->pluck('paper_strategy_config_id')->filter()->toArray(),
@@ -344,6 +358,7 @@ class TradingController extends Controller
         return view('trading.accounts', [
             'accounts' => $accounts,
             'availableConfigsByAccount' => $availableConfigsByAccount,
+            'cards' => $cards,
             'accountInfos' => $accountInfos,
             'canCreateDemo' => $user->canCreateDemoAccounts(),
             'risk' => app(\App\Services\RiskLimits::class)->summary($accounts),
