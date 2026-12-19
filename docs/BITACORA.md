@@ -7,7 +7,7 @@
 ---
 
 ## ▶ Próxima sesión (empezar aquí)
-**Estado al 19-dic:** p157 (documentación, `64ca52d`) y p159 («Resultados de búsqueda» con tarjetas, D-92, `e27d832`) y p158 (Edge, etiquetas con su umbral, sin filtro de pérdidas, D-94) instalados; y p160 (cierre manual en /trading, D-95) instalados: el requerimiento del 19-dic queda completo. p161 (Trading › Cuentas con las tarjetas del Historial, D-96) p162 (la cuenta no cambia el estado de sus suscripciones, D-97) y p163 (filtros, orden por moneda y prioridad, acordeón; D-98). p164 (calidad de señal) instalado, medido y retirado con su commit borrado (p165, D-99: no se implementa). **Pendientes:** medir topes de riesgo abierto de la cartera (script suelto o repositorio, a decidir); revisar la config #134 (−29,7 % en backtest). p160 aceptado (cierre manual probado en la Demo). Antes: 09-dic (22:45 UTC), `main` = `44d985a` (p155), instalado con TODO OK. p140–p154 revisados el 06-dic
+**Estado al 19-dic:** p157 (documentación, `64ca52d`) y p159 («Resultados de búsqueda» con tarjetas, D-92, `e27d832`) y p158 (Edge, etiquetas con su umbral, sin filtro de pérdidas, D-94) instalados; y p160 (cierre manual en /trading, D-95) instalados: el requerimiento del 19-dic queda completo. p161 (Trading › Cuentas con las tarjetas del Historial, D-96) p162 (la cuenta no cambia el estado de sus suscripciones, D-97) y p163 (filtros, orden por moneda y prioridad, acordeón; D-98). p164 (calidad de señal) instalado, medido y retirado con su commit borrado (p165, D-99: no se implementa). p166 (D-100): backtests con velas de 1m para monedas nuevas, aviso «NO CONFIABLE» sin bloqueos, #134 pausada. **Pendientes:** volver a guardar el backtest #196 (#128); medir topes de riesgo abierto de la cartera (script suelto). p160 aceptado (cierre manual probado en la Demo). Antes: 09-dic (22:45 UTC), `main` = `44d985a` (p155), instalado con TODO OK. p140–p154 revisados el 06-dic
 (`revisar_p140_153.sh`: commits, logs, estructura de la base y servicios OK); p155 (Historial con el diseño de
 «Resultados de búsqueda», D-91) instalado el 09-dic: 101 Python + 61 PHP, 117 vistas. Decisiones vigentes:
 `docs/DECISIONES_DUENO.md` (hasta D-91). Pendiente del dueño: revisar en pantalla el Historial nuevo.
@@ -47,6 +47,34 @@
 ## 2026-11-13 (Bogotá) — Validación del Informe Maestro de Auditoría (13-nov)
 
 ## Después del ciclo 6
+
+### Backtests confiables con velas de 1 minuto; #134 pausada (p166) — 19-dic · D-100
+- **Revisión de filtros** (script suelto `/root/revision_filtros.py`, solo lectura; resultado en
+  `/root/revision_filtros_19dic.txt`): por cada config activa, la config tal cual contra +BTC, +Macro H4 y los dos, sobre
+  las mismas velas (24 meses hasta el 18-dic). Regla fija: mejora si sube el retorno, no empeora la caída y gana en las
+  dos mitades. **24 de 25 quedan igual**: los filtros empeoran casi todas (p. ej. #93 DOGE 15m +131 % → +20 % con BTC y
+  +3 % con macro; #113 ETH H2 +29 % → +11 % con macro). Reversión a la Media en H4 con Macro H4 da 0 operaciones (el
+  filtro mira las mismas velas H4 y siempre contradice la entrada en la banda). La única que «mejora» es la #134 con
+  +BTC (−26,1 → −22,4 %), pero sigue perdiendo: no se aplica. Ninguna config cambió.
+- **Hallazgo #134:** su backtest guardado (+100 %, 602 operaciones, 59,8 % ganadas) no se reproducía con velas de 1m
+  (−26 %, 918, 41,7 %). Los parámetros de Paper/Real son idénticos a los del backtest (sin problema de sincronización).
+  Causa (`/root/diag134_19dic.txt`): HYPE empezó a cotizar el 05-dic-2024 12:00 y sus velas de 1m empiezan a las 12:55;
+  por la Regla de oro 4 (1m en todo el rango o en nada) el backtest se simuló con vela grande los 24 meses, y ese modo
+  —tenido por «pesimista»— infló el resultado (break-even/trailing dentro de la vela).
+- **Diagnóstico de las 25 activas** (`/root/diag_1m.py`, `/root/diag_1m_19dic.txt`): repite cada backtest guardado; **23 OK**
+  (con 1m y se reproducen); **#134** vela grande +100 % → con 1m **−28 %**; **#128** vela grande +80,9 % → con 1m
+  **+56,1 %** (mismas 74 operaciones, PF 2,25 → 1,94, misma caída: se queda).
+- **p166 (D-100):** `listing_trade_from` (moneda nueva: se opera desde la primera vela con 1m, hasta 7 días de recorte),
+  `BacktestData.trade_from` (pantalla, búsqueda y herramientas), `coarse_exits` + aviso «NO CONFIABLE» en el Log de
+  Errores y problema de calidad; la búsqueda salta lo que no tiene 1m; el botón del Log dice «resultado NO CONFIABLE».
+  Sin bloqueos (decide el dueño). Al instalar se pausa la **#134** con el camino de «Detener» (auditado; si tuviera
+  operación abierta, sus suscripciones quedan «terminando su operación»).
+- **Pruebas:** `listing_minute_test.py` (L1–L4: recorte, tope de 7 días, final corto, huecos, historia completa igual que
+  antes, no opera antes de `trade_from`, calidad, búsqueda) y `untrusted_backtest_view_test.php` (U1–U3); mutaciones
+  12/12 (una decimotercera, «sin revisar si ya cubren», sobrevivía: se reforzó L1b). Regresión completa (cambia
+  Python) y reinicio del motor.
+- **Pendiente del dueño:** volver a guardar el backtest #196 de la **#128** (Historial → Editar → Ejecutar → Guardar) para
+  que su config muestre el resultado real (≈ +56 %); opera igual (mismos parámetros).
 
 ### p164 retirado y commit borrado; sesión del 19-dic anotada (p165) — 19-dic · D-99
 - **Pedido del dueño:** revertir la herramienta de calidad de señal (p164, `ca24fca`), **borrar el commit** del historial y

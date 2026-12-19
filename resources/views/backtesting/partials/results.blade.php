@@ -96,8 +96,10 @@
             @endif
 
             @if(isset($warnings) && count($warnings) > 0)
+                {{-- p166 (D-100): si el motor avisa «NO CONFIABLE» (salidas con vela grande), el botón lo dice; decide el dueño --}}
+                @php $untrusted = collect($warnings)->contains(fn ($w) => str_starts_with((string) $w, 'NO CONFIABLE')); @endphp
                 <button type="button" onclick="window.showBacktestLog()" class="text-[12px] font-medium px-4 py-1.5 rounded transition-colors flex items-center gap-2" style="background:#3A1A1C; color:#F2545B; border: 1px solid #5A2226;">
-                    ⚠️ Ver Log de Errores
+                    ⚠️ Ver Log de Errores{{ $untrusted ? ' · resultado NO CONFIABLE' : '' }}
                 </button>
             @endif
         </div>

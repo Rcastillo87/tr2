@@ -149,10 +149,15 @@ async def _load(pool, symbols, intervals, start, end, log):
         minute_cache: dict = {}   # velas de 1m de la moneda: una carga y un solo DataFrame para todas las temporalidades
         for iv in intervals:
             try:
-                DATA[(sym, iv)] = await load_backtest_data(pool, sym, iv, start, end, macro=True, minute_cache=minute_cache,
-                                                           btc_macro=True)
-                d = DATA[(sym, iv)]
-                parts.append(f"{iv}={len(d.df)}{'' if d.minute_df is not None or iv == '15' else ' (sin 1m)'}")
+                d = await load_backtest_data(pool, sym, iv, start, end, macro=True, minute_cache=minute_cache,
+                                             btc_macro=True)
+                if d.coarse_exits:   # p166 (D-100): sin velas de 1m completas el resultado no es confiable: no se prueba
+                    DATA[(sym, iv)] = None
+                    parts.append(f"{iv}=sin velas de 1m completas: no se prueba")
+                    continue
+                DATA[(sym, iv)] = d
+                note = f" (empieza el {d.trade_from:%Y-%m-%d %H:%M}: primera vela con 1m)" if d.trade_from else ''
+                parts.append(f"{iv}={len(d.df)}{note}")
             except ValueError:
                 DATA[(sym, iv)] = None
                 parts.append(f"{iv}=sin datos")
@@ -291,7 +296,8 @@ def evaluate_segments(name, code, scfg, sym, iv, configs, start, cuts, end, tick
         cached = SIGNAL_CACHE[key]
         s.compute_signals = lambda _df, c=cached: c.copy()   # mismas señales: solo cambian SL/TP/gestión
         res = BacktestEngine(strategy=s, df=data.df, initial_balance=INITIAL, risk_per_trade_pct=RISK_PCT,
-                             minute_df=data.minute_df, trade_from=start, funding=data.funding).run()
+                             minute_df=data.minute_df, trade_from=max(start, data.trade_from) if data.trade_from else start,
+                             funding=data.funding).run()
         trades, m = res['trades'], res['metrics']
         by_month = {x['month']: x['total_pnl_pct'] for x in build_monthly_breakdown(trades, INITIAL, start, end)}
         full = dict(n=int(m['total_trades']), wins=int(m['winning_trades']), wr=finite(m['win_rate'], 2),

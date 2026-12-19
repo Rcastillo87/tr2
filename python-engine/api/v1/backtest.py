@@ -200,6 +200,27 @@ def load_strategy(request: BacktestRequest):
 
 WARMUP_BARS = 500  # velas previas al inicio para calentar indicadores (paper usa 500)
 ONE_MINUTE_BAR = timedelta(minutes=1)   # p141 (S-3): toda vela mayor que 1m se simula por dentro con 1m
+MAX_LISTING_TRIM = timedelta(days=7)    # p166 (D-100): recorte máximo del inicio para operar con velas de 1m
+
+
+def listing_trade_from(main_times: pd.Series, data_start: datetime, data_end: datetime, minute_src) -> datetime | None:
+    """
+    p166 (D-100): moneda que empieza a cotizar dentro del periodo. Si las velas de 1m cubren hasta el final pero empiezan
+    DESPUÉS de la primera vela operable (HYPE: H4 a las 12:00, 1m desde las 12:55), devuelve la primera vela principal
+    que ya tiene 1m desde su apertura, para operar desde ahí con 1m en todo el rango (un solo método: Regla de oro 4).
+    None si no hace falta (ya cubren), si no alcanza (hueco en el medio, final corto, completitud baja) o si el recorte
+    pasaría de MAX_LISTING_TRIM.
+    """
+    if minute_src is None or minute_src.covers(data_start, data_end) or minute_src.first_bar <= data_start:
+        return None
+    times = pd.Series(pd.to_datetime(main_times, utc=True))
+    later = times[times >= pd.Timestamp(minute_src.first_bar)]
+    if later.empty:
+        return None
+    eff = later.iloc[0].to_pydatetime()
+    if eff - data_start > MAX_LISTING_TRIM or not minute_src.covers(eff, data_end):
+        return None
+    return eff
 
 
 def build_monthly_breakdown(trades: list[dict], initial_balance: float,
@@ -295,10 +316,11 @@ def gaps_warning(label: str, gaps: list[tuple]) -> str | None:
 
 
 def data_quality_issues(slippage_pct: float, commission_pct: float, funding_available: bool,
-                        data_problems: list) -> list[str]:
+                        data_problems: list, coarse_exits: bool = False) -> list[str]:
     """
     Condiciones que hacen OPTIMISTA el resultado (N-04): con alguna, las métricas no bastan para pasar a Paper.
-    Las pesimistas (vela completa con SL primero por falta de 1m, cierre al final del rango) no cuentan.
+    El cierre al final del rango no cuenta. p166 (D-100): la vela completa por falta de 1m SÍ cuenta (antes se
+    suponía pesimista; con break-even o trailing puede ser muy optimista).
     """
     issues = []
     if slippage_pct <= 0:
@@ -309,6 +331,8 @@ def data_quality_issues(slippage_pct: float, commission_pct: float, funding_avai
         issues.append("funding no disponible: los trades no lo descuentan")
     if data_problems:
         issues.append(f"velas principales incompletas ({len(data_problems)} aviso(s) de cobertura o huecos)")
+    if coarse_exits:
+        issues.append("salidas simuladas con vela grande (sin velas de 1 minuto): resultado no confiable")
     return issues
 
 
@@ -351,6 +375,8 @@ class BacktestData:
     funding: Optional[FundingData] = None  # funding de Bybit del rango operado (None = no disponible)
     btc_macro_df: Optional[pd.DataFrame] = None   # H4 de BTC para 'Tendencia de BTC' (None si no se pidió o no hay)
     data_problems: list = field(default_factory=list)   # avisos de cobertura/huecos de las velas principales (N-04)
+    trade_from: Optional[datetime] = None   # p166: se opera desde aquí (moneda nueva: primera vela con 1m); None = start
+    coarse_exits: bool = False              # p166: salidas con vela grande en todo el rango (sin 1m): NO confiable
 
 
 async def load_backtest_data(pool: asyncpg.Pool, symbol: str, interval: str, start: datetime | None,
@@ -399,9 +425,14 @@ async def load_backtest_data(pool: asyncpg.Pool, symbol: str, interval: str, sta
     # 2. Velas de 1m para simular la salida dentro de cada vela (toda temporalidad mayor que 1m; p141, S-3: antes solo
     #    desde H1, y en 15m/30m el break-even y el trailing se evaluaban con la vela completa, algo optimista con
     #    trailing: medido 05-dic). Regla de oro 4: solo si cubren TODO el rango del dataset principal.
-    #    Si no, vela grande con SL primero (pesimista) en TODO el rango: mezclar
-    #    ambos métodos daría un backtest con dos criterios distintos según el mes.
+    #    Si no, vela grande con SL primero en TODO el rango: mezclar ambos métodos daría un backtest con dos criterios
+    #    distintos según el mes. p166 (D-100): ese modo NO es siempre pesimista (con break-even, trailing o TP dentro
+    #    de la vela puede ser muy optimista: #134 +100 % con vela grande, −28 % con 1m), así que se avisa como «NO
+    #    CONFIABLE» en el Log de Errores y cuenta como problema de calidad. Moneda nueva (1m desde unos minutos u horas
+    #    después de la primera vela): se opera desde la primera vela con 1m (listing_trade_from), sin aviso de error.
     minute_df = None
+    trade_from = None
+    coarse_exits = False
     if interval_delta(interval) > ONE_MINUTE_BAR:
         data_start = max(df['time'].iloc[0].to_pydatetime(), start) if start else df['time'].iloc[0].to_pydatetime()
         data_end = df['time'].iloc[-1].to_pydatetime() + interval_delta(interval)
@@ -409,22 +440,29 @@ async def load_backtest_data(pool: asyncpg.Pool, symbol: str, interval: str, sta
         cached = minute_cache.get(cache_key) if minute_cache is not None else None
         if cached is None:
             minute_src = await resolve_backtest_source(pool, symbol, '1', data_start, data_end)
+            eff = None
             if minute_src is not None and minute_src.covers(data_start, data_end):
                 minute_df = await load_ohlcv(pool, symbol, '1', minute_src.broker, data_start, data_end)
-            cached = (minute_src, minute_df)
+            else:
+                eff = listing_trade_from(df['time'], data_start, data_end, minute_src)
+                if eff is not None:
+                    minute_df = await load_ohlcv(pool, symbol, '1', minute_src.broker, eff, data_end)
+            cached = (minute_src, minute_df, eff)
             if minute_cache is not None:
                 minute_cache[cache_key] = cached
-        minute_src, minute_df = cached
+        minute_src, minute_df, trade_from = cached
         coverage['minute'] = minute_src.as_dict() if minute_src else None
         if minute_df is None:
+            coarse_exits = True
             available = (
                 f"{minute_src.first_bar:%Y-%m-%d} → {minute_src.last_bar:%Y-%m-%d}, "
                 f"{minute_src.completeness * 100:.0f}% completo" if minute_src else "ninguna"
             )
             warnings.append(
-                f"Aviso: velas de 1 minuto de {symbol} insuficientes para "
-                f"{data_start:%Y-%m-%d} → {data_end:%Y-%m-%d} (disponibles: {available}). "
-                f"Salidas simuladas con vela grande y SL primero (pesimista) en todo el rango."
+                f"NO CONFIABLE: velas de 1 minuto de {symbol} insuficientes para "
+                f"{data_start:%Y-%m-%d} → {data_end:%Y-%m-%d} (disponibles: {available}). Las salidas se simularon con "
+                f"la vela completa en todo el rango: con break-even, trailing o TP dentro de la vela el resultado puede "
+                f"salir optimista. Revísalo antes de llevarlo a Paper/Real."
             )
     # 3. Funding de Bybit del rango operado (se opera en Bybit aunque las velas sean de otra fuente)
     funding = None
@@ -450,7 +488,8 @@ async def load_backtest_data(pool: asyncpg.Pool, symbol: str, interval: str, sta
             btc_macro_df = await load_ohlcv(pool, BTC_SYMBOL, MACRO_INTERVAL, b_src.broker, b_from, end)
             coverage['btc_macro'] = b_src.as_dict()
     return BacktestData(df=df, macro_df=macro_df, minute_df=minute_df, warnings=warnings, coverage=coverage,
-                        funding=funding, btc_macro_df=btc_macro_df, data_problems=data_problems)
+                        funding=funding, btc_macro_df=btc_macro_df, data_problems=data_problems,
+                        trade_from=trade_from, coarse_exits=coarse_exits)
 
 
 # R-06: un backtest a la vez (CPU y memoria acotadas en un VPS de 2 núcleos); el siguiente espera su turno
@@ -476,7 +515,7 @@ def _simulate(request: BacktestRequest, data: BacktestData, start: datetime, end
         initial_balance=request.initial_balance,
         risk_per_trade_pct=request.risk_per_trade_pct,
         minute_df=minute_df,
-        trade_from=start,
+        trade_from=max(start, data.trade_from) if data.trade_from else start,   # p166: moneda nueva
         funding=data.funding,
     )
     result = engine.run()
@@ -491,7 +530,7 @@ def _simulate(request: BacktestRequest, data: BacktestData, start: datetime, end
     result['window_results'] = (window_stats(result['trades'], start, end, request.n_windows, request.initial_balance)
                                 if request.walk_forward else [])
     quality = data_quality_issues(float(request.slippage_pct), float(request.commission_pct),
-                                  data.funding is not None, data.data_problems)
+                                  data.funding is not None, data.data_problems, data.coarse_exits)
     verdict = evaluate_for_paper(result['metrics'], quality)
     result.update(passed=verdict['passed'], pass_reasons=verdict['reasons'], quality_ok=verdict['quality_ok'],
                   quality_reasons=verdict['quality_reasons'], ready_for_paper=verdict['ready_for_paper'])
