@@ -48,6 +48,12 @@
 
 ## Después del ciclo 6
 
+### «Crear en historial» fallaba por Horizon con la clase vieja (p158) — 19-dic · sin cambios de código
+- **Síntoma:** en «Resultados de búsqueda» (#433, Cruce de Medias · HYPE · 4h, fila `HYPEUSDT-240-721`), al crear en historial el badge quedaba en «✗ No se creó · reintentar»; el motor sí corría (200 OK; 77 trades, WR 35.06 %, PF 2.47).
+- **Causa:** `results.created` guardó `Call to undefined method App\Support\SearchLabels::edge() (View: backtesting/partials/results.blade.php)`. `SearchLabels::edge()` existe desde p158 (05:42 UTC) y PHP-FPM lo veía (la pantalla mostraba Edge), pero `trading2-horizon` llevaba desde el 4-dic 21:47 UTC sin reiniciar: los workers tenían la clase vieja en memoria. El job `CreateBacktestsFromSearchJob` (cola `research`) llama a `SavedBacktests::cardFor()` → `SearchLabels::edge()` y fallaba.
+- **Solución:** `systemctl restart trading2-horizon` (19:04 UTC) y reintentar. A los 58 s: `status: done`, backtest **#224** (HYPEUSDT 4h, 77 trades, WR 35.06 %, Sharpe 1.68, PF 2.47).
+- **Lección (regla nueva):** si el parche toca clases PHP usadas por jobs de Horizon (`app/Support/*`, `app/Services/*`, `app/Jobs/*`), el instalador debe reiniciar Horizon (`systemctl restart trading2-horizon`) y verificar `ActiveEnterTimestamp`; que la web se vea bien no basta.
+
 ### Sin las filas CONSOLIDADO / GUARDADO / COMPARATIVO en el resultado del backtest (p170) — 19-dic · D-101
 - **Pedido del dueño (tras ver p168):** «tengo dos comparadores; me gustó el tuyo, es más completo: quita esas tres filas».
   Preguntó por el rating en la comparación: ya estaba (fila «Estrellas»); no se cambió.
