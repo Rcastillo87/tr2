@@ -5,13 +5,12 @@
 @section('content')
 @include('param-search._styles')
 @include('param-search._helpers')
+@include('param-search._cards')
 {{-- p145 (D-86, dueño 05-dic): resultados de todas las búsquedas juntos, para comparar por estrategia, moneda y
      temporalidad y decidir cuál usar. Reemplaza la página de cada búsqueda y «Búsquedas de esta estrategia». --}}
 <style>
     .sb-age { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; vertical-align: 0; }
     .sb-age.fresh { background: var(--color-profit); } .sb-age.aging { background: #F59E0B; } .sb-age.stale { background: var(--color-loss); }
-    tr.sb-aging td:first-child { box-shadow: inset 3px 0 0 #F59E0B; } tr.sb-stale td:first-child { box-shadow: inset 3px 0 0 var(--color-loss); }
-    .sb-rc.sb-aging { border-left: 3px solid #F59E0B; } .sb-rc.sb-stale { border-left: 3px solid var(--color-loss); }
     .sb-sel { font-size: 12px; background: var(--color-surface); color: var(--color-text-primary); border: 1px solid var(--color-border-strong); border-radius: 6px; padding: 4px 8px; }
 </style>
 
@@ -37,17 +36,13 @@
 <div id="sbBoardLoading" class="sb-card mb-3" style="padding:18px;text-align:center;font-size:13px;color:var(--color-text-secondary)">
     <span class="sb-spin" aria-hidden="true"></span> Cargando resultados…</div>
 <div id="sbBoardEmpty" class="sb-alert info mb-3" style="display:none"></div>
-<div class="sb-card sb-table" id="sbBoardTable" style="overflow:hidden;display:none"><div style="overflow-x:auto">
-    <table class="sb-rs">
-        <thead><tr>
-            <th style="width:30px"></th><th>Estrategia · configuración</th><th>Monedas</th><th>Búsqueda</th>
-            <th class="r key">Retorno ↓</th><th class="r">Consistencia</th><th class="r">PF</th>
-            <th class="r" title="Caída máxima con la operación abierta (la peor del periodo)">DD máx</th><th class="r">Trades</th><th>Estrellas</th><th>Tramos</th><th></th>
-        </tr></thead>
-        <tbody id="sbBoardRows"></tbody>
-    </table>
-</div></div>
-<div class="sb-cards" id="sbBoardCards"></div>
+{{-- p159 (dueño 18-dic): tarjetas de dos líneas como el Historial de backtests (param-search._cards); mismas funciones --}}
+<div id="sbBoardList" style="display:none">
+    <div class="hb-grid hb-head" style="padding-top:0;padding-bottom:6px">
+        <span>Configuración</span><span>Retorno ↓</span><span>Métricas</span><span>Tramos</span><span>Búsqueda</span><span style="text-align:right">Historial</span>
+    </div>
+    <div id="sbBoardRows"></div>
+</div>
 <div id="sbBoardPager" class="flex justify-center items-center gap-4 mt-3" style="font-size:12px"></div>
 <div class="sb-foot mt-3" id="sbBoardFoot" style="display:none">
     <div style="font-size:12px;color:var(--color-text-secondary)"><b style="color:#DDD6FE" id="sbBoardSel">0 seleccionadas</b> · se crean en el historial de backtests con sus monedas
@@ -96,7 +91,7 @@
         const q = new URLSearchParams();
         const f = { ...FILTERS, ...change };
         Object.entries(f).forEach(([k, v]) => { if (v) q.set(k, v); });
-        $('sbBoardLoading').style.display = ''; $('sbBoardTable').style.display = 'none';   // p149: se ve que está cargando
+        $('sbBoardLoading').style.display = ''; $('sbBoardList').style.display = 'none';   // p149: se ve que está cargando
         window.location.href = URL_BOARD + (q.toString() ? '?' + q : '');
     }
     function selects() {
@@ -189,20 +184,17 @@
             labOn.has(b.dataset.lab) ? labOn.delete(b.dataset.lab) : labOn.add(b.dataset.lab); page = 1; render(); });
         document.querySelectorAll('#sbBoardLabels [data-loss]').forEach(b => b.onclick = () => { onlyLoss = !onlyLoss; page = 1; render(); });
     }
-    const labChips = r => {
-        const l = (r.labels || []).map(k => LABELS[k] ? `<span class="sb-coin" style="border-style:solid;font-size:11px">${LABELS[k][0]} ${SB.esc(LABELS[k][1])}</span>` : '').join('');
-        const a = r.loss_alert ? `<span class="sb-coin" style="border-style:solid;font-size:11px;color:#F87171;border-color:#7F1D1D">⚠️ ${SB.num(r.summary.loss_streak, 0)} meses seguidos perdiendo</span>` : '';
-        return l || a ? `<div class="sb-coins" style="margin-top:6px">${l}${a}</div>` : '';
-    };
-    const dupNote = r => r.dups.length ? `<div class="sb-dup">≡ también ${r.dups.map(SB.esc).join(', ')} (mismo resultado)</div>` : '';
+    // p159: etiquetas y alerta en la línea de abajo de la tarjeta, como el Historial
+    const labChips = r => (r.labels || []).map(k => LABELS[k] ? `<span class="hb-lab">${LABELS[k][0]} ${SB.esc(LABELS[k][1])}</span>` : '').join('')
+        + (r.loss_alert ? `<span class="hb-lab warn">⚠️ ${SB.num(r.summary.loss_streak, 0)} meses seguidos perdiendo</span>` : '');
+    const dupNote = r => r.dups.length ? `<span class="sb-dup">≡ también ${r.dups.map(SB.esc).join(', ')} (mismo resultado)</span>` : '';
     const stars = m => `<span class="sb-stars" style="color:${SB.starColor(m.rating)}">${SB.stars(m.rating)}</span> <b style="color:${SB.starColor(m.rating)}">${SB.num(m.rating, 1)}</b>`;
-    const runCell = r => `<span class="sb-age ${r.age || 'fresh'}" title="${SB.esc(AGE_TXT[r.age] || '')}"></span>#${r.run_id} · ${fmtDay(r.run_at)}`
-        + `<span class="sb-sub">${r.age_days === null ? '' : (r.age_days === 0 ? 'hoy' : 'hace ' + r.age_days + ' d')} · ${SB.LABEL[r.interval] || r.interval}`
-        + ` · ${r.run_mode === 'symbol' ? 'por moneda' : 'varias monedas'}</span>`
-        + (r.period ? `<span class="sb-sub" title="${SB.esc((r.period.segments || []).map((s, i) => ['Elegir', 'Validación', 'Prueba final'][i] + ': ' + s).join(' · '))}">${SB.esc(r.period.total)}</span>` : '')
+    const AGE_COLOR = { fresh: 'var(--color-profit)', aging: '#F59E0B', stale: 'var(--color-loss)' };
+    const runCell = r => `<span title="${SB.esc(AGE_TXT[r.age] || '')}"><span class="hb-dot" style="background:${AGE_COLOR[r.age] || AGE_COLOR.fresh}"></span>#${r.run_id} · ${fmtDay(r.run_at)}</span>`
+        + `<span class="sb-sub">${r.age_days === null ? '' : (r.age_days === 0 ? 'hoy' : 'hace ' + r.age_days + ' d')}`
+        + (r.period ? ` · <span title="${SB.esc((r.period.segments || []).map((s, i) => ['Elegir', 'Validación', 'Prueba final'][i] + ': ' + s).join(' · '))}">${SB.esc(r.period.total)}</span>` : '') + '</span>'
         + (r.outdated ? '<span class="sb-sub" style="color:#FBBF24">⚠️ el código de la estrategia cambió después: vuelve a buscar</span>' : '')
-        + ((r.changed || []).length ? `<span class="sb-sub" style="color:#FBBF24;white-space:normal;max-width:220px">⚠️ parámetros de la estrategia cambiados: ${r.changed.map(SB.esc).join(' · ')}. El backtest se crea con los de la búsqueda.</span>` : '')
-        + rerunBtn(r);
+        + ((r.changed || []).length ? `<span class="sb-sub" style="color:#FBBF24;white-space:normal">⚠️ parámetros de la estrategia cambiados: ${r.changed.map(SB.esc).join(' · ')}. El backtest se crea con los de la búsqueda.</span>` : '');
     // p147 (D-86): ↻ Rebuscar la búsqueda completa; se habilita al cumplir 1 mes; mientras corre, «rebuscando…»
     function rerunBtn(r) {
         if (r.rerun_by) return `<span class="sb-sub" style="color:#9DC0F2">↻ rebuscando (#${r.rerun_by})…</span>`;
@@ -211,16 +203,22 @@
             ? `<button type="button" class="sb-btn gray sm" data-rerun="${r.run_id}" style="margin-top:4px" title="Vuelve a lanzar la búsqueda #${r.run_id} completa">↻ Rebuscar</button>`
             : `<button type="button" class="sb-btn gray sm" disabled style="margin-top:4px;opacity:.45" title="Se habilita cuando la búsqueda cumpla 1 mes">↻ en ${left} d</button>`;
     }
-    const segs = r => `<span class="sb-sub">Elegir <b class="${SB.cls(r.is?.ret)}">${SB.pct(r.is?.ret)}</b></span>`
-        + `<span class="sb-sub">Validación <b class="${SB.cls(r.oos?.ret)}">${SB.pct(r.oos?.ret)}</b></span>`
-        + (r.test ? `<span class="sb-sub">Prueba final <b class="${SB.cls(r.test.ret)}">${SB.pct(r.test.ret)}</b></span>` : '')
+    // p159: tramos con barras, como el Historial (Elegir · Validación · Prueba final; la prueba final solo si existe)
+    const SEGS = [['is', 'Elegir'], ['oos', 'Validación'], ['test', 'Prueba final']];
+    const segs = r => {
+        const max = Math.max(0.01, ...SEGS.map(([k]) => Math.abs(r[k]?.ret ?? 0)));
+        return SEGS.filter(([k]) => r[k]).map(([k, name]) => `<div class="hb-bar"><span class="sb-muted">${name}</span>`
+            + `<span><i style="width:${Math.max(2, Math.round(Math.abs(r[k].ret ?? 0) / max * 100))}%;background:${(r[k].ret ?? 0) >= 0 ? 'var(--color-profit)' : 'var(--color-loss)'}"></i></span>`
+            + `<b class="${SB.cls(r[k].ret)}" style="text-align:right">${SB.pct(r[k].ret)}</b></div>`).join('')
         // N-03: operaciones que abrieron en un tramo y cerraron en el siguiente; solo si hay alguna
         + (r.cross > 0 ? `<span class="sb-sub" title="Abrieron en un tramo y cerraron en el siguiente: no se cuentan en ninguno de los dos para no mezclar tramos.">${r.cross} cruza${r.cross === 1 ? '' : 'n'} un corte (no cuenta${r.cross === 1 ? '' : 'n'})</span>` : '');
+    };
+    // p159: las monedas van en la línea del nombre; con varias, el detalle por moneda se despliega debajo
     function coinsCell(r) {
-        if (r.coins.length < 2) return `<b>${short(r.coins)}</b>`;
+        if (r.coins.length < 2) return '';
         const det = open.has(key(r)) ? Object.entries(r.detail || {}).filter(([s]) => r.coins.includes(s)).map(([s, d]) =>
             `<span class="sb-sub">${SB.esc(s.replace('USDT', ''))}: <b class="${SB.cls(d.ret)}">${SB.pct(d.ret)}</b> · PF ${SB.num(d.pf)} · ${d.n} op. · DD ${SB.num(d.dd, 1)}%</span>`).join('') : '';
-        return `<b>${short(r.coins)}</b><button type="button" class="sb-sub" data-open="${key(r)}" style="background:none;border:0;padding:0;color:#9DC0F2;cursor:pointer">${open.has(key(r)) ? '▾' : '▸'} detalle por moneda</button>${det}`;
+        return `<button type="button" class="sb-sub" data-open="${key(r)}" style="background:none;border:0;padding:0;color:#9DC0F2;cursor:pointer">${open.has(key(r)) ? '▾' : '▸'} detalle por moneda</button>${det}`;
     }
     function createdBadge(r) {
         const c = r.created, id = c ? parseInt(c.backtest_id, 10) : NaN;
@@ -242,33 +240,36 @@
         $('sbBoardEmpty').style.display = list.length ? 'none' : 'block';
         $('sbBoardEmpty').innerHTML = rows.length ? '<b>Ninguna configuración cumple las etiquetas elegidas.</b> Quita alguna para ver más.'
             : '<b>No hay resultados con estos filtros.</b> Prueba con otra estrategia, moneda o temporalidad, o lanza una búsqueda desde Estrategias.';
-        $('sbBoardTable').style.display = list.length ? '' : 'none';
+        $('sbBoardList').style.display = list.length ? '' : 'none';
         $('sbBoardFoot').style.display = rows.length ? '' : 'none';
+        // p159 (dueño 18-dic): una tarjeta por configuración, con el diseño del Historial; Win rate y Sharpe en «Métricas»
         $('sbBoardRows').innerHTML = list.map(r => {
             const m = r.summary, k = key(r), on = selected.has(k);
-            return `<tr class="sb-${r.age || 'fresh'}">
-              <td><input type="checkbox" class="sb-chk" data-k="${k}" aria-label="Elegir configuración" ${on ? 'checked' : ''}></td>
-              <td><b>${SB.esc(r.strategy)}</b>${SB.cfgTags(r.cfg)}${SB.metaTags(r)}${dupNote(r)}${labChips(r)}</td>
-              <td class="sb-qd">${coinsCell(r)}</td>
-              <td style="white-space:nowrap">${runCell(r)}</td>
-              <td class="r"><b class="${SB.cls(m.total_return_pct)}">${SB.pct(m.total_return_pct)}</b><span class="sb-sub">${r.months} meses</span></td>
-              <td class="r">${SB.num(m.consist_pct, 0)}%<span class="sb-sub">${Math.round(m.consist_pct * r.months / 100)}/${r.months} meses</span></td>
-              <td class="r ${SB.pfCls(m.profit_factor)}">${SB.num(m.profit_factor)}</td>
-              <td class="r">${SB.num(m.max_drawdown_floating_pct ?? m.max_drawdown_pct, 1)}%</td>
-              <td class="r">${m.total_trades.toLocaleString('es-CO')}<span class="sb-sub">WR ${SB.num(m.win_rate, 0)}%</span></td>
-              <td>${stars(m)}</td><td>${segs(r)}</td><td>${createdBadge(r)}</td></tr>`;
-        }).join('');
-        $('sbBoardCards').innerHTML = list.map(r => {
-            const m = r.summary, k = key(r), on = selected.has(k);
-            return `<div class="sb-rc sb-${r.age || 'fresh'}">
-              <div class="sb-rc-top"><label class="sb-switch"><input type="checkbox" class="sb-chk" data-k="${k}" ${on ? 'checked' : ''}>
-                <b>${SB.esc(r.strategy)}</b></label>${createdBadge(r)}</div>
-              <div style="font-size:12px;margin:4px 0">${coinsCell(r)} · ${runCell(r)}</div>
-              ${SB.cfgTags(r.cfg)}${SB.metaTags(r)}${labChips(r)}
-              <div class="sb-rc-grid"><div><span>Retorno</span><b class="${SB.cls(m.total_return_pct)}">${SB.pct(m.total_return_pct)}</b></div>
-                <div><span>Consistencia</span><b>${SB.num(m.consist_pct, 0)}%</b></div><div><span>PF</span><b class="${SB.pfCls(m.profit_factor)}">${SB.num(m.profit_factor)}</b></div>
-                <div><span>DD máx</span><b>${SB.num(m.max_drawdown_floating_pct ?? m.max_drawdown_pct, 1)}%</b></div><div><span>Trades</span><b>${m.total_trades}</b></div>
-                <div><span>Estrellas</span><b>${stars(m)}</b></div></div></div>`;
+            return `<div class="hb-row ${r.age || 'fresh'}${on ? ' sel' : ''}">
+              <div class="hb-grid">
+                <div style="font-size:12px">
+                  <label class="hb-pick"><input type="checkbox" class="sb-chk" data-k="${k}" aria-label="Elegir configuración" ${on ? 'checked' : ''}>
+                    <span><b style="color:var(--color-text-primary)">${SB.esc(r.strategy)}</b>
+                    <span class="sb-sub">${short(r.coins)} · ${SB.LABEL[r.interval] || SB.esc(r.interval)} · ${r.months} m · ${r.run_mode === 'symbol' ? 'por moneda' : 'varias monedas'}</span></span></label>
+                  ${coinsCell(r)}
+                  ${stars(m)}
+                </div>
+                <div><b class="${SB.cls(m.total_return_pct)}" style="font-size:17px">${SB.pct(m.total_return_pct)}</b>
+                  <span class="sb-sub">${SB.pct(m.avg_monthly_pnl, 2)} / mes · ${r.months} meses</span></div>
+                <div class="hb-kv">
+                  <span>Consistencia</span><span>${SB.num(m.consist_pct, 0)}% · ${Math.round(m.consist_pct * r.months / 100)}/${r.months}</span>
+                  <span>PF</span><span class="${SB.pfCls(m.profit_factor)}">${SB.num(m.profit_factor)}</span>
+                  <span title="Caída máxima con la operación abierta (la peor del periodo)">DD máx</span><span>${SB.num(m.max_drawdown_floating_pct ?? m.max_drawdown_pct, 1)}%</span>
+                  <span>Trades</span><span>${m.total_trades.toLocaleString('es-CO')}</span>
+                  <span>Win rate</span><span>${SB.num(m.win_rate, 0)}%</span>
+                  <span>Sharpe</span><span>${SB.num(m.sharpe_ratio)}</span>
+                </div>
+                <div>${segs(r)}</div>
+                <div style="font-size:11px">${runCell(r)}</div>
+                <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">${createdBadge(r)}${rerunBtn(r)}</div>
+              </div>
+              <div class="hb-bot">${SB.cfgTags(r.cfg)}${SB.metaTags(r)}${dupNote(r)}<span style="flex:1"></span>${labChips(r)}</div>
+            </div>`;
         }).join('');
         $('sbBoardPager').innerHTML = pages > 1 ? `<button type="button" class="sb-btn gray sm" data-pg="${page - 1}" ${page <= 1 ? 'disabled' : ''}>« Anterior</button>
             <span class="sb-muted">Página ${page} de ${pages}</span>

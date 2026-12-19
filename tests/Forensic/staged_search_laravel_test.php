@@ -37,7 +37,7 @@ $help = $read('resources/views/param-search/_helpers.blade.php');
 $check('V3: etiquetas: cierre en el TP (solo < 100) y zona/filtro/etapa; metaTags exportada',
        str_contains($help, "Number(c.tp1_close_pct) < 100) t.push(['Cierre en el TP '") && str_contains($help, 'function metaTags(r)')
        && str_contains($help, "'Zona SL/TP: ' + m.zona.ganan + ' de ' + m.zona.vecinos") && str_contains($help, 'cfgTags, metaTags, ago'));
-$check('V4: tabla y tarjetas de «Resultados de búsqueda» muestran etapa/zona/filtro (p145)', substr_count($read('resources/views/param-search/board.blade.php'), '${SB.cfgTags(r.cfg)}${SB.metaTags(r)}') === 2);
+$check('V4: la tarjeta de «Resultados de búsqueda» muestra etapa/zona/filtro (p145; p159: una sola vista)', substr_count($read('resources/views/param-search/board.blade.php'), '${SB.cfgTags(r.cfg)}${SB.metaTags(r)}') === 1);
 
 echo $fails === 0 ? "RESULTADO: TODO OK\n" : "RESULTADO: {$fails} FALLA(N)\n";
 exit($fails ? 1 : 0);

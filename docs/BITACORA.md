@@ -7,7 +7,7 @@
 ---
 
 ## ▶ Próxima sesión (empezar aquí)
-**Estado al 09-dic (22:45 UTC):** `main` = `44d985a` (p155), instalado con TODO OK. p140–p154 revisados el 06-dic
+**Estado al 19-dic:** p157 (documentación, `64ca52d`) y p159 («Resultados de búsqueda» con tarjetas, D-92) instalados; siguen los puntos 2–5 del requerimiento del 19-dic (etiquetas con valor, Edge, quitar el filtro de pérdidas, cierre manual en /trading), con las preguntas abiertas respondidas antes de construir. Antes: 09-dic (22:45 UTC), `main` = `44d985a` (p155), instalado con TODO OK. p140–p154 revisados el 06-dic
 (`revisar_p140_153.sh`: commits, logs, estructura de la base y servicios OK); p155 (Historial con el diseño de
 «Resultados de búsqueda», D-91) instalado el 09-dic: 101 Python + 61 PHP, 117 vistas. Decisiones vigentes:
 `docs/DECISIONES_DUENO.md` (hasta D-91). Pendiente del dueño: revisar en pantalla el Historial nuevo.
@@ -47,6 +47,28 @@
 ## 2026-11-13 (Bogotá) — Validación del Informe Maestro de Auditoría (13-nov)
 
 ## Después del ciclo 6
+
+### «Resultados de búsqueda» con las tarjetas del Historial (p159) — 19-dic · D-92
+- **Pedido del dueño (requerimiento del 19-dic, punto 1):** que `/strategies/resultados` se vea como `/backtesting/history`,
+  sin agregar ni quitar funciones, y con las dos estadísticas que faltaban: Win rate (estaba solo como texto chico bajo
+  «Trades») y Sharpe (no se mostraba). Maqueta interactiva (tabla actual vs tarjetas, computador y celular) aprobada el 18-dic.
+- **Hallazgo:** los datos ya llegaban a la pantalla: `summarize()` da `win_rate`, `sharpe_ratio` (promedio de las monedas,
+  guardado por la búsqueda) y `avg_monthly_pnl`. Solo cambia la vista; el servidor, el motor y la búsqueda no se tocan.
+- **Código:** `param-search/_cards.blade.php` (nuevo): los estilos de las tarjetas, movidos tal cual desde
+  `backtesting/history.blade.php` (un solo lugar para el diseño), más la tarjeta elegida (`.hb-row.sel`, borde morado sin
+  tapar la bandera) y la casilla junto al nombre (`.hb-pick`). `param-search/board.blade.php`: la tabla y las tarjetas de
+  celular se reemplazan por una tarjeta por configuración (configuración con casilla, monedas, detalle por moneda y estrellas
+  · retorno y promedio al mes · métricas · tramos con barras y «cruza un corte» · búsqueda con bandera, periodo y avisos ·
+  estado en el historial y ↻ Rebuscar; abajo configuración de color, origen, «mismo resultado», etiquetas y alerta).
+- **Pruebas:** `search_board_cards_test.php` (nueva; con el código anterior 6 fallos; mutaciones 12/12). Se ajustan las que
+  fijaban la tabla (`search_board_test` W7, `search_labels_test` V3, `search_floating_dd_test` F5,
+  `staged_search_laravel_test` V4, `search_three_segments_static_test` tramos, `rq01_screens_static_test` H1/B1,
+  `search_cleanup_test` U2) y las que buscaban los estilos dentro del Historial (`backtest_history_board_test` C2, H1): mismo
+  dato, en la tarjeta o en el parcial. Arnés con Playwright (vista real con los endpoints simulados, 1280 y 390 px): 22/22,
+  sin errores de consola ni desborde. Regresión 101 Python + 62 PHP.
+- **Primera instalación (19-dic) revertida sola por el instalador:** falló `collector_ingest_test` P1, ajena a la pantalla. Causa: la prueba usaba una fecha fija (03-nov); desde el 15-dic la serie quedaba a más de 999 velas de 1h y `update()` tomaba el camino de ponerse al día (`catch_up`), que no usa el doble de prueba y bajaba velas reales de Bybit (a una base simulada: nada llegó a la base real). Arreglo: fechas relativas a hoy y verificación de que se usó el doble (`len(asked) == 1`); con la fecha fija falla, con la nueva pasa. El collector no cambia.
+- **Instalador más rápido (D-93):** regresión según lo que cambia (aquí PHP y Python, porque cambia una prueba `.py`), de a 2 en paralelo, con avance y duración.
+- Solo vistas y pruebas: sin migración, sin reinicio del motor ni de Horizon (cachés de vistas y `php -l` de cada vista compilada).
 
 ### Documentación al día (p157) — 18-dic
 - **Pedido del dueño:** «actualiza las md». Revisión de todos los `.md` contra el código de `main` = p156 (`a3e3ba2`).

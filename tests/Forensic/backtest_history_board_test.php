@@ -127,7 +127,7 @@ $check('C1: se mantiene: Implementar/Detener/Eliminar con confirmación, Probar 
 $check('C2: se mantiene: enlace a la búsqueda de origen o «resultado borrado», config #, trades de Paper, #bt-ID resaltado',
     str_contains($v, "route('strategies.search.show', \$r['run_id'])") && str_contains($v, "' · resultado borrado'")
     && str_contains($v, "config #{{ implode(', #', \$r['config_ids']) }}") && str_contains($v, "<div id=\"bt-{{ \$r['id'] }}\" class=\"hb-row bt-card")
-    && str_contains($v, '.hb-row:target'));
+    && str_contains($v, "@include('param-search._cards')") && str_contains($read('resources/views/param-search/_cards.blade.php'), '.hb-row:target'));   // p159: estilos en el parcial compartido
 $check('C3: lo de «Resultados de búsqueda»: etiquetas que filtran (todas) + pérdidas prolongadas, banderas, configuración de color',
     str_contains($v, "@foreach(\$labelDefs as \$k => [\$icon, \$name])") && str_contains($v, "\$labelUrl(null, true)")
     && str_contains($v, '⚠️ Solo con pérdidas prolongadas') && str_contains($v, "class=\"hb-row bt-card {{ \$r['age'] ?? '' }}\"")

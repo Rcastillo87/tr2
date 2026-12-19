@@ -104,19 +104,25 @@ async def main():
           n == 2 and c.last_rejected == 1 and [w[0] for w in c.pool.written] == [T - timedelta(hours=2), T], (n, c.last_rejected))
     check('M2 4h a las 09:00 (fuera de horario): rechazada', oc.bar_problem(bar(interval='240')) is not None)
 
-    # Caminos que escriben: la descarga automática pasa por la barrera
+    # Caminos que escriben: la descarga automática pasa por la barrera.
+    # p159: fechas relativas a HOY. Con la fecha fija T, desde el 15-dic la serie quedaba a más de 999 velas de 1h y
+    # update() tomaba el camino de ponerse al día (catch_up), que no usa fetch_from_bybit: bajaba velas reales de Bybit.
+    now_h = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0) - timedelta(hours=2)
     c = collector()
+    asked = []
 
     async def fake_fetch(*a, **k):
-        return [bar(t=T - timedelta(hours=1)), bar(t=T, volume=-3.0)]
+        asked.append(a)
+        return [bar(t=now_h - timedelta(hours=1)), bar(t=now_h, volume=-3.0)]
 
     async def fake_last(*a, **k):
-        return T - timedelta(hours=3)
+        return now_h - timedelta(hours=3)
     c.fetch_from_bybit, c.get_last_timestamp = fake_fetch, fake_last
     try:
         saved = await c.update('BTCUSDT', '60', 'bybit')
         check('P1 descarga automática (update): la vela inválida no llega a la base',
-              len(c.pool.written) == 1 and c.pool.written[0][0] == T - timedelta(hours=1), (saved, c.pool.written))
+              len(asked) == 1 and len(c.pool.written) == 1 and c.pool.written[0][0] == now_h - timedelta(hours=1),
+              (saved, len(asked), c.pool.written[:3]))
     except Exception as e:  # noqa: BLE001
         check('P1 descarga automática (update): la vela inválida no llega a la base', False, repr(e))
 

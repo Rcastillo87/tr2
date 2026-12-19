@@ -24,11 +24,12 @@ $v = (string) file_get_contents($root . '/resources/views/param-search/board.bla
 $c = (string) file_get_contents($root . '/app/Services/ParamSearchService.php');
 
 $check('servicio: cada fila lleva la prueba final (null en búsquedas anteriores)', str_contains($c, "'test'       => \$row['test'] ?? null,"));
+// p159: tarjetas del Historial: barras por tramo (mismo dato: retorno al elegir, en la validación y en la prueba final)
 $check('vista: columna «Tramos» con el retorno al elegir y en la validación',
-    str_contains($v, '<th>Tramos</th>') && str_contains($v, 'Elegir <b class="${SB.cls(r.is?.ret)}">${SB.pct(r.is?.ret)}</b>')
-    && str_contains($v, 'Validación <b class="${SB.cls(r.oos?.ret)}">${SB.pct(r.oos?.ret)}</b>'));
+    str_contains($v, '<span>Tramos</span>') && str_contains($v, "const SEGS = [['is', 'Elegir'], ['oos', 'Validación'], ['test', 'Prueba final']];")
+    && str_contains($v, '<b class="${SB.cls(r[k].ret)}" style="text-align:right">${SB.pct(r[k].ret)}</b>'));
 $check('vista: la prueba final en verde/rojo solo si la búsqueda la trae (v4)',
-    str_contains($v, '(r.test ? `<span class="sb-sub">Prueba final <b class="${SB.cls(r.test.ret)}">${SB.pct(r.test.ret)}</b></span>` : \'\')'));
+    str_contains($v, 'SEGS.filter(([k]) => r[k])') && str_contains($v, "(r[k].ret ?? 0) >= 0 ? 'var(--color-profit)' : 'var(--color-loss)'"));
 $check('vista: la prueba final no filtra la lista (solo se muestra)', ! preg_match('/rows\s*=\s*[^;]*\.test\b/', $v)
     && str_contains($v, 'prueba final (que cuenta en el total, pero no se le exige ganar)'));
 

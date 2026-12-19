@@ -61,9 +61,9 @@ $v = (string) file_get_contents("{$root}/resources/views/param-search/board.blad
 $check('V2: filtros combinables: etiquetas = cumple TODAS y alerta (moneda, estrategia y temporalidad van en la dirección)',
     str_contains($v, "const passes = r => [...labOn].every(k => (r.labels || []).includes(k)) && (!onlyLoss || r.loss_alert);")
     && str_contains($v, 'Etiquetas (cumple todas):'));
-$check('V3: la tabla y las tarjetas muestran lo filtrado, con sus etiquetas y la alerta', str_contains($v, "const shown = rows.filter(passes);")
-    && str_contains($v, "\$('sbBoardRows').innerHTML = list.map(r => {") && str_contains($v, "\$('sbBoardCards').innerHTML = list.map(r => {")
-    && substr_count($v, '${labChips(r)}') === 2 && str_contains($v, 'meses seguidos perdiendo'));
+$check('V3: las tarjetas muestran lo filtrado, con sus etiquetas y la alerta (p159: una sola vista)', str_contains($v, "const shown = rows.filter(passes);")
+    && str_contains($v, "\$('sbBoardRows').innerHTML = list.map(r => {") && ! str_contains($v, 'sbBoardCards')
+    && substr_count($v, '${labChips(r)}') === 1 && str_contains($v, 'meses seguidos perdiendo'));
 $check('V4: «Mostrando X de Y» y aviso si los filtros no dejan nada', str_contains($v, 'Mostrando ${shown.length} de ${rows.length}')
     && str_contains($v, 'Ninguna configuración cumple las etiquetas elegidas.'));
 $check('V6: los nombres llegan escapados', str_contains($v, '${LABELS[k][0]} ${SB.esc(LABELS[k][1])}') && str_contains($v, '`${ic} ${SB.esc(nm)}`'));

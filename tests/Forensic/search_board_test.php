@@ -119,8 +119,9 @@ $v = $read('resources/views/param-search/board.blade.php');
 $check('W6: filtros estrategia / moneda / temporalidad en la dirección', str_contains($v, 'id="fStrategy"') && str_contains($v, 'id="fSymbol"')
     && str_contains($v, 'id="fInterval"') && str_contains($v, "\$('fStrategy').onchange = e => go({ strategy: e.target.value });"));
 $check('W7: bandera de antigüedad (punto y borde de la fila naranja / rojo) y su leyenda',
-    str_contains($v, '<span class="sb-age ${r.age || \'fresh\'}"') && str_contains($v, '<tr class="sb-${r.age || \'fresh\'}">')
-    && str_contains($v, 'tr.sb-aging td:first-child { box-shadow: inset 3px 0 0 #F59E0B; }') && str_contains($v, 'más de 3 meses.'));
+    // p159: tarjeta del Historial: borde izquierdo de color (param-search._cards) y punto en la columna «Búsqueda»
+    str_contains($v, '<div class="hb-row ${r.age || \'fresh\'}') && str_contains($v, '<span class="hb-dot" style="background:${AGE_COLOR[r.age] || AGE_COLOR.fresh}">')
+    && str_contains($read('resources/views/param-search/_cards.blade.php'), '.hb-row.aging { border-left-color: #F59E0B; }') && str_contains($v, 'más de 3 meses.'));
 $check('W8: búsquedas en cola o en curso arriba, con avance y «Cancelar»', str_contains($v, '<div id="sbActive" class="mb-3"></div>')
     && str_contains($v, "data-cancel=\"\${s.id}\"") && str_contains($v, "URL_CANCEL.replace('__RUN__', id)"));
 $check('W9: crear en el historial: una petición por búsqueda con sus filas', str_contains($v, "picked.forEach(r => (byRun[r.run_id] ??= []).push(r));")

@@ -109,7 +109,7 @@ $check('U1: si no se puede revisar lo anterior, AVISA («Ejecutar sin borrar» /
     str_contains($mod, "title: 'No se pudo revisar los resultados anteriores'") && str_contains($mod, "return r.isConfirmed ? false : null;")
     && ! str_contains($mod, 'catch (e) { return false; }'));
 $check('U2: indicador de carga al entrar y al cambiar un filtro', str_contains($board, 'id="sbBoardLoading"')
-    && str_contains($board, "if (!data) \$('sbBoardLoading').style.display = '';") && str_contains($board, "\$('sbBoardLoading').style.display = ''; \$('sbBoardTable').style.display = 'none';"));
+    && str_contains($board, "if (!data) \$('sbBoardLoading').style.display = '';") && str_contains($board, "\$('sbBoardLoading').style.display = ''; \$('sbBoardList').style.display = 'none';"));   // p159: tarjetas
 $check('U3: al terminar sin rentables dice por qué (las que más se acercaron)', str_contains($ctl, "SearchResultSummary::emptyReason(\$r, count(\$r['rows'] ?? []), 0)")
     && str_contains($board, "○ Terminó sin configuraciones rentables: \${what}\${s.empty_reason ?"));
 

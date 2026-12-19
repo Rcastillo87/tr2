@@ -131,6 +131,7 @@ Los parches ya no dejan `.bak` dentro del proyecto: los originales quedan en `/r
 - **Tres tramos** (D-38 1A): Elegir (primer 60 %, el único que elige), Validación (20 %, nunca elige) y Prueba final (último 20 %, solo informa). Un trade que cruza un corte no cuenta en ningún tramo (N-03; la fila dice cuántos).
 - **Gana** en una moneda = gana al elegir **y** en la validación, con **45 operaciones o más** en los 24 meses. **Solo se guarda** lo que tiene **+16 % o más** en los 24 meses (D-89, fijo; antes +5 % y 30). Por temporalidad: se acepta si gana en ≥ 3/4 de las monedas, con métricas de todas.
 - **Orden:** gana la prueba final → retorno → estrellas → consistencia → menor caída (p150).
+- **Pantalla «Resultados de búsqueda»:** una tarjeta por configuración, con el mismo diseño que el Historial de backtests (`param-search/_cards.blade.php`, compartido); métricas con consistencia, PF, DD, Trades, Win rate y Sharpe (D-92, p159).
 - Corre en la cola `research` (1 proceso, `nice 19` + `ionice`). Al terminar borra (con respaldo y registro) lo tapado por ella y lo que no llega a los mínimos. ↻ Rebuscar desde 1 mes. Auditoría de cobertura: `ops/search_audit.sh` (p151).
 
 ### Paper trading (`/paper-trading`)
@@ -380,11 +381,12 @@ En `tests/Forensic/`. Las `.py` se corren desde `python-engine/` (`venv/bin/pyth
 | `opposite_rule_config_test.py` | Salida por señal opuesta pedida en el JSON de la estrategia: Paper/Real la leen igual que el backtest |
 | `new_strategies_test.py` | Estrategias BNF y Ruptura de triángulos (`docs/estrategias`): señales, sin mirar al futuro, Paper = backtest, SL por swing |
 | `paper_diagnostics_test.php`, `paper_diagnostics_screen_test.php`* | Diagnóstico de Paper en pantalla: motivo por config, filtro que anuló la señal, configs sin evaluar (RQ-01.5) |
+| `search_board_cards_test.php` | «Resultados de búsqueda» con las tarjetas del Historial, Win rate y Sharpe, sin perder funciones; un solo lugar para el diseño (D-92) |
 | `trades_per_month_test.php` | Trades/mes de cada config Paper: por moneda, sin el cierre forzado, sobre el rango real; conteos incoherentes se descartan (RQ-01.1) |
 
 \* Integración: Laravel + base real dentro de una transacción que se revierte; corren al instalar su parche.
 
-Regresión oficial (101 Python + 61 PHP, al 09-dic): lista en `docs/CERTIFICACION_AUDITORIA.md`.
+Regresión oficial (101 Python + 62 PHP, al 19-dic): lista en `docs/CERTIFICACION_AUDITORIA.md`.
 
 ---
 
