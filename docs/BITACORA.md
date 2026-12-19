@@ -7,7 +7,7 @@
 ---
 
 ## ▶ Próxima sesión (empezar aquí)
-**Estado al 19-dic:** p157 (documentación, `64ca52d`) y p159 («Resultados de búsqueda» con tarjetas, D-92, `e27d832`) y p158 (Edge, etiquetas con su umbral, sin filtro de pérdidas, D-94) instalados; y p160 (cierre manual en /trading, D-95) instalados: el requerimiento del 19-dic queda completo. p161 (Trading › Cuentas con las tarjetas del Historial, D-96) p162 (la cuenta no cambia el estado de sus suscripciones, D-97) y p163 (filtros, orden por moneda y prioridad, acordeón; D-98). p160 aceptado (cierre manual probado en la Demo). Antes: 09-dic (22:45 UTC), `main` = `44d985a` (p155), instalado con TODO OK. p140–p154 revisados el 06-dic
+**Estado al 19-dic:** p157 (documentación, `64ca52d`) y p159 («Resultados de búsqueda» con tarjetas, D-92, `e27d832`) y p158 (Edge, etiquetas con su umbral, sin filtro de pérdidas, D-94) instalados; y p160 (cierre manual en /trading, D-95) instalados: el requerimiento del 19-dic queda completo. p161 (Trading › Cuentas con las tarjetas del Historial, D-96) p162 (la cuenta no cambia el estado de sus suscripciones, D-97) y p163 (filtros, orden por moneda y prioridad, acordeón; D-98). p164 (calidad de señal) instalado, medido y retirado con su commit borrado (p165, D-99: no se implementa). **Pendientes:** medir topes de riesgo abierto de la cartera (script suelto o repositorio, a decidir); revisar la config #134 (−29,7 % en backtest). p160 aceptado (cierre manual probado en la Demo). Antes: 09-dic (22:45 UTC), `main` = `44d985a` (p155), instalado con TODO OK. p140–p154 revisados el 06-dic
 (`revisar_p140_153.sh`: commits, logs, estructura de la base y servicios OK); p155 (Historial con el diseño de
 «Resultados de búsqueda», D-91) instalado el 09-dic: 101 Python + 61 PHP, 117 vistas. Decisiones vigentes:
 `docs/DECISIONES_DUENO.md` (hasta D-91). Pendiente del dueño: revisar en pantalla el Historial nuevo.
@@ -47,6 +47,50 @@
 ## 2026-11-13 (Bogotá) — Validación del Informe Maestro de Auditoría (13-nov)
 
 ## Después del ciclo 6
+
+### p164 retirado y commit borrado; sesión del 19-dic anotada (p165) — 19-dic · D-99
+- **Pedido del dueño:** revertir la herramienta de calidad de señal (p164, `ca24fca`), **borrar el commit** del historial y
+  anotar todo lo de la sesión, incluida la última investigación.
+- **Cómo:** `main` vuelve a `0d61155` (p163) y encima va este commit de documentación; empuje con
+  `--force-with-lease` contra `ca24fca` (si alguien hubiera empujado otra cosa, no pisa nada). El commit borrado queda
+  respaldado en `/root/patches/p165/p164.bundle` por si hiciera falta recuperarlo (`p165_revertir.sh`). El código queda
+  idéntico byte a byte a p163 (el instalador lo verifica): regresión PHP; la Python de p163 sigue valiendo. Sin
+  reinicios (el motor nunca cargó la herramienta). Los resultados quedaron en `/root/calidad_senal_19dic.txt` y `.json`.
+- **Por qué se hizo como patch:** al pedir «ármalo» se trató como código del proyecto sin preguntar; el dueño lo
+  esperaba como prueba. Para análisis de un solo uso, preguntar antes: script suelto en `/root` o herramienta en el
+  repositorio.
+
+### Sesión del 19-dic — análisis de riesgo (sin cambios de código salvo p164, retirado)
+- **Diciembre por Edge (3–18 dic):** Real Demo 40 operaciones, 9 ganadas, −7.073 USDT (comisiones 701); Paper 46, 9
+  ganadas, −2.117 USDT. En 15m: 11 operaciones y 0 ganadas (−3.972). Configs con ≥ 10 operaciones al mes: 12 y 0
+  ganadas. Los backtests de Edge alto también perdieron (un SL cada uno). BTC cayó de ~60k a ~42k entre el 3 y el 5-dic.
+  Patrimonio al inicio del mes 164.193,80 USDT: la pérdida fue ≈ −4,3 % (no −15 %, cifra corregida en la sesión).
+- **Cuenta 11 (demo):** una posición por moneda activa; límite de pérdida mensual (5 %) y máximo de operaciones
+  abiertas (3) **apagados a propósito** por el dueño para ver el comportamiento sin límites; pico de 9 abiertas a la vez.
+- **8 operaciones de «FSupertrend — HYPE H2» sin config** (ids 126–151, 11–15 dic, −1.902 USDT): la config se borró
+  después; no queda nada operando.
+- **Fragilidad de las configs activas:** muy frágiles #134, #131, #133, #118, #93, #137; frágiles #119, #124, #136,
+  #113, #116, #75, #98; sólidas #129, #109, #135, #123, #128, #117, #126, #130, #110, #127, #114 (#122 con 15,6 % de
+  caída flotante). Solo 6 de 25 usan la tendencia de BTC y 3 la macro H4. El dueño se encarga de las acciones.
+- **Tamaño de posición (conversación):** martingala descartada (con Win rate 30–45 % y rachas de 11–12 pérdidas,
+  quiebra casi segura; tabla de probabilidades por Win rate). Pros, contras y ejemplos de anti-martingala, bajar por
+  racha, tamaño por Edge, por volatilidad y piramidar: ninguna convenció al dueño.
+- **Calidad de señal (D-99):** herramienta p164 (ya retirada) sobre 4.255 operaciones del backtest de las 25 configs
+  activas (01-ene-2025 → 18-dic-2026) más 34 de Paper y 29 de Real cerradas. Por clase: favorable 823 ops, 0,088 %/op
+  (t −4,54); normal 2.370, 0,319 %; incierto 1.062, 0,422 % (t +2,32). Por factor ganan más las entradas con BTC en
+  contra (t 3,55), macro H4 en contra (t 3,8), en lateral ADX < 20 (t 3,02) y después de una pérdida (t 2,48); la
+  volatilidad alta sale algo peor sin ser concluyente (t −1,16). Tamaño 1,5 / 1 / 0,5: retorno 1.277 → 1.089 %, caída
+  −29,9 → −31,3 %, peor en las dos mitades; en diciembre ayudó un poco (caída del mes −26,3 → −23,3 %); mejora el
+  retorno en 9 de 25 configs. En vivo (pocas operaciones, todas de diciembre) la macro H4 a favor sale mejor (t ≈ 2):
+  al revés que el backtest. **Conclusión: no sirve ni para subir ni para bajar; no se implementa.**
+- **Hallazgos:** config **#134 (HYPE H4) pierde −29,7 % en el backtest hasta ayer** (918 operaciones, caída −32 %): la
+  única activa en negativo, ya la más frágil; revisar o sacar de Paper/Real. En diciembre la suma de las 25 configs en
+  backtest da −20,7 %: fue el mercado, no una config.
+- **Alternativa propuesta (pendiente):** no predecir sino limitar el riesgo abierto a la vez (en diciembre llegaron a
+  ser 9 operaciones = 9 % expuesto a un solo movimiento): tope de riesgo total abierto (3–5 %), tope de longs a la vez,
+  límite mensual (D-66, ya existe) y menos configs del mismo estilo o monedas correlacionadas. Medirlo antes con la
+  cartera completa (operaciones superpuestas en el tiempo); falta que el dueño diga si como script suelto o en el
+  repositorio.
 
 ### Filtros, orden por moneda y prioridad, y acordeón en Trading › Cuentas (p163) — 19-dic · D-98
 - **Pedido del dueño:** filtros en «Agregar configuración» y en Trading › Cuentas, sin nombres de estrategias para el
