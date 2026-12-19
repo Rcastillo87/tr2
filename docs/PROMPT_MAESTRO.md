@@ -1,7 +1,7 @@
-# PROMPT MAESTRO V7.6 — Proyecto TR2 (trading algorítmico)
+# PROMPT MAESTRO V7.7 — Proyecto TR2 (trading algorítmico)
 
 > Documento para entregar a la persona o IA que retome el proyecto. Léelo completo antes de proponer cualquier cambio.
-> Versión 7.6 · 2026-11-24 · Reemplaza a la V7.5 (agrega el ciclo 5 de auditoría, p91–p112: Real a prueba de fallos de Bybit y de la base, criterio defecto / sugerencia / refutado, pruebas aisladas de producción, pruebas en Bybit Demo, límites de riesgo con pausa y «sin límite», con sus lecciones). V7.5 · 2026-11-20 reemplazó a la V7.4 (agrega p81–p90: paridad por snapshot, VWAP corregido, protección contra estrategias que miran el futuro, R-22, huella del código, permisos por rol, libro de ejecuciones y funding de Real, con sus lecciones). V7.4 · 2026-11-19 reemplazó a la V7.3 (agrega p46–p72: RQ-01, estrategias BNF/Triángulo y la validación de la auditoría del 13-nov con sus lecciones). V7.3 · 2026-11-10 reemplazó a la V7.2 (agrega los cambios p32–p45 de la auditoría del 07-nov, la política de borrado del collector, las pruebas de integración en la instalación y sus lecciones). V7.2 (06-nov) agregó el protocolo de instalación sin subida de archivos y p19–p30.
+> Versión 7.7 · 2026-12-18 · Reemplaza a la V7.6 (agrega el ciclo 6 de auditoría, p114–p126, y lo hecho después, p127–p156: cierre parcial en el TP, señal vencida en Real, búsqueda por etapas unificada con historial, sorteo y refinamiento, «Resultados de búsqueda», mínimos +16 % / 45, pausar Paper, prioridad en Real, auditoría de instrumentos, limpieza general; estado, pendientes y lecciones al día). V7.6 · 2026-11-24 reemplazó a la V7.5 (agrega el ciclo 5 de auditoría, p91–p112: Real a prueba de fallos de Bybit y de la base, criterio defecto / sugerencia / refutado, pruebas aisladas de producción, pruebas en Bybit Demo, límites de riesgo con pausa y «sin límite», con sus lecciones). V7.5 · 2026-11-20 reemplazó a la V7.4 (agrega p81–p90: paridad por snapshot, VWAP corregido, protección contra estrategias que miran el futuro, R-22, huella del código, permisos por rol, libro de ejecuciones y funding de Real, con sus lecciones). V7.4 · 2026-11-19 reemplazó a la V7.3 (agrega p46–p72: RQ-01, estrategias BNF/Triángulo y la validación de la auditoría del 13-nov con sus lecciones). V7.3 · 2026-11-10 reemplazó a la V7.2 (agrega los cambios p32–p45 de la auditoría del 07-nov, la política de borrado del collector, las pruebas de integración en la instalación y sus lecciones). V7.2 (06-nov) agregó el protocolo de instalación sin subida de archivos y p19–p30.
 > **Decisiones del dueño (reglas de negocio vigentes): `docs/DECISIONES_DUENO.md`. Consultarlo ANTES de preguntar; no se cambian salvo pedido explícito del dueño (13-nov).**
 > Complementos: `README.md` (cómo funciona y cómo se opera), `docs/BITACORA.md` (qué cambió, por qué y cómo se verificó, **incluidos los cambios de base de datos y servidor que no viven en git**), `docs/CERTIFICACION_AUDITORIA.md` (estado de los 70 hallazgos de auditoría), `docs/DECISIONES_DUENO.md` (decisiones vigentes) y `docs/VALIDACION_AUDITORIA_INSTRUMENTOS.md` (última validación). p152: los informes de auditoría ya cerrados (13-nov, ciclos 5 y 6, 07-nov, pendientes hasta p56) y `docs/01–03` (julio) se quitaron; su resumen y sus SHA están en la bitácora.
 
@@ -46,7 +46,7 @@ Actúas como **ingeniero de software senior y arquitecto** (Laravel, Python, Pos
 | Servidor | VPS `srv685835` (CloudPanel), acceso root por SSH. 2 núcleos. Corre también otros bots en el crontab de root: no tocarlos. |
 | Raíz | `/home/tr2/htdocs/tr2.srv685835.hstgr.cloud` |
 | Web | Laravel 13 · PHP 8.4 · Blade + Tailwind (ya compilado) · SweetAlert2 |
-| Colas | Horizon + Redis. `supervisor-1` (`high`, `default`) y `supervisor-research` (`research`, 1 proceso) |
+| Colas | Horizon + Redis. `supervisor-1` (`high`, `default`; trabajos de 30–85 s, `retry_after` 90 s) y `supervisor-research` (`research`, 1 proceso; búsqueda `timeout` 25.500 s < `retry_after` 25.800 s, tope de la búsqueda 420 min, p132) |
 | Motor | FastAPI 0.115.0 · Python 3.12 · `python-engine/` · `127.0.0.1:8002`, **1 worker obligatorio** (el turno exclusivo por cuenta de Real es un candado en memoria, N-07). Sin `INTERNAL_API_KEY` responde 503 a todo salvo `/health` |
 | Base | PostgreSQL 16 + TimescaleDB 2.27 (`ohlcv_data` comprimida: fragmentos de 7 días, segmentby broker/symbol/interval, política `compress_after` 14 días cada 12 h). Cache de Laravel: `database` |
 | Ajustes de la base (fuera de git) | `ALTER DATABASE trading2 SET timescaledb.enable_ordered_append = off` y `SET plan_cache_mode = force_custom_plan`; `maintenance_work_mem = 256MB`, `autovacuum_work_mem = 128MB` (`ALTER SYSTEM`). Ver `docs/BITACORA.md` |
@@ -61,7 +61,7 @@ Actúas como **ingeniero de software senior y arquitecto** (Laravel, Python, Pos
 - Horizon: `systemctl restart trading2-horizon` — ⚠️ **mata la búsqueda que esté corriendo**. El servicio corre como **root**: `php artisan horizon:terminate` lanzado como `tr2` no le llega (sin error). Verificar con `systemctl show trading2-horizon -p ActiveEnterTimestamp`. Antes, comprobar:
   `bash ops/dbsql.sh -c "SELECT id, status FROM param_search_runs WHERE status IN ('queued','running');"`
 
-**Base de datos:** `bash ops/dbsql.sh [-c "SQL"]` (lee las credenciales del `.env` sin imprimirlas). Para lo que requiere superusuario (`ALTER DATABASE`, `ALTER SYSTEM`, `compress_chunk`): `runuser -u postgres -- psql -d trading2`; **`postgres` no puede leer archivos en `/root/`**: pasar el SQL por la entrada estándar (`psql < archivo`), nunca `-f /root/…`. Tablas principales: `ohlcv_data`, `collector_configs`, `strategies`, `backtests`, `paper_strategy_configs`, `paper_trades`, `broker_accounts`, `real_strategy_subscriptions`, `real_trades`, `risk_controls`, `param_search_runs`, `notifications`, `strategy_config_changes` (auditoría de configs), `ohlcv_deletions` (registro de velas borradas), `funding_rates`, `real_trade_executions` (partes de Bybit de cada operación Real, p89). **El volcado `database/schema/pgsql-schema.sql` está desactualizado:** para FK, CHECK y columnas, consultar `pg_constraint` / `information_schema`.
+**Base de datos:** `bash ops/dbsql.sh [-c "SQL"]` (lee las credenciales del `.env` sin imprimirlas). Para lo que requiere superusuario (`ALTER DATABASE`, `ALTER SYSTEM`, `compress_chunk`): `runuser -u postgres -- psql -d trading2`; **`postgres` no puede leer archivos en `/root/`**: pasar el SQL por la entrada estándar (`psql < archivo`), nunca `-f /root/…`. Tablas principales: `ohlcv_data`, `collector_configs`, `strategies`, `backtests`, `paper_strategy_configs`, `paper_trades`, `broker_accounts`, `real_strategy_subscriptions`, `real_trades`, `risk_controls`, `param_search_runs`, `notifications`, `strategy_config_changes` (auditoría de configs), `ohlcv_deletions` (registro de velas borradas), `funding_rates`, `real_trade_executions` (partes de Bybit de cada operación Real, p89), `param_search_deletions` (cada resultado de búsqueda borrado, con su foto, p146), `python_engine_state` (estado del motor, p. ej. `paper_paused_at`, p143). El volcado `database/schema/pgsql-schema.sql` se mantiene al día desde p121 (`schema_sync_test`, regla C6-06 de §6.5); aun así, antes de diseñar sobre una FK o un CHECK, confirmarlo en la base (`pg_constraint` / `information_schema`).
 
 ---
 
@@ -159,17 +159,17 @@ SQL a mano en `database/sql-migrations/AAAA_MM_DD_NN_nombre.up.sql` y `.down.sql
 
 ---
 
-## 7. Estado actual (2026-10-27; cambios del 05–06 nov al final de esta sección)
+## 7. Estado actual (al 18-dic-2026: `main` = p156 `a3e3ba2`; historia por tandas al final de esta sección)
 
 ### Módulos
 | Módulo | Estado |
 |---|---|
-| Backtesting | Motor V3 honesto y 4–5× más rápido (resultados idénticos a la referencia `tests/Forensic/reference/engine_v3_ref.py`); 24 meses calendario; 1m si cubre; **funding de Bybit** por trade (pesimista en bordes); estrellas `RatingHelper`. Auto-Sync a Paper/Real (`StrategyConfigSync`). |
+| Backtesting | Motor V3 honesto y 4–5× más rápido (resultados idénticos a la referencia `tests/Forensic/reference/engine_v3_ref.py`); 24 meses calendario exactos, un solo retorno y DD guardado (D-70); 1m si cubre, también en 15m y 30m (D-82); **funding de Bybit** por trade (pesimista en bordes); cierre parcial en el TP (`tp1_close_pct`, «trailing solo para el resto», D-73); estrellas con una sola fórmula en todas las pantallas (`RatingHelper`, D-70). Auto-Sync a Paper/Real (`StrategyConfigSync`). Historial con el diseño de «Resultados de búsqueda» (`App\Support\BacktestBoard`, D-91). |
 | Filtros de apertura (v2) | Régimen con **regímenes permitidos** elegibles (`allowed_regimes`; sin enviar = los de la estrategia) y aviso si no bloquea nada; volumen; macro H4 (EMA 50); **tendencia de BTC** (EMA 50 H4 de BTC, solo altcoins). Horario/fin de semana existen en el motor pero no en la UI (la auditoría no los justificó). |
 | Búsqueda de configuración | `cli/param_search.py` + `cli/staged_search.py` + `ParamSearchService`. Una sola búsqueda por etapas (D-75, p140), más historial, sorteo de 200 completas y refinamiento (D-87, p150). Tres tramos: Elegir 60 % / Validación 20 % / Prueba final 20 % (solo informa). **Gana** = ≥ 45 operaciones en 24 meses y gana al elegir **y** en la validación; **solo se guarda** con ≥ +16 % en 24 meses (D-89, fijo). Tramos sin contaminación [p43 N-03]: el trade que cruza un corte no cuenta en ninguno (`cross`, se muestra en la fila). Por moneda (hasta 5, ranking propio) o por temporalidad (≥ 3/4 de las monedas, métricas de todas). Orden: gana la prueba final → retorno → estrellas. «Resultados de búsqueda» (D-86): borrar con registro, ↻ Rebuscar, limpieza con respaldo (`search:limpiar`). |
-| Paper | Tick cada minuto, mismo motor, funding al cerrar. Las configs activas cambian: consultarlas (`/paper-trading` o `paper_strategy_configs WHERE active`). Identidad = id (la etiqueta «estrategia — símbolo intervalo» no es única, N-09). |
-| Real | Bybit, demo validada (cuenta 11). `orderLinkId` idempotente, `pending_open` recuperable también en cuentas pausadas, avisos de broker al dueño, límites de riesgo por cuenta (pérdida del mes, trades abiertos), conciliación cada 5 min, circuit breaker, kill switch manual. Tick, circuit breaker y conciliación con **turno exclusivo por cuenta**; cierres liquidados con el **closed-pnl de Bybit** (neto, costos, funding y hora reales; `pnl_pct` neto). |
-| Data Collector | 12 monedas × 7 temporalidades = 84 series, idénticas a Bybit. Vigilante cada 5 min (sin Horizon), validación + reparación diaria 04:00 Bogotá. |
+| Paper | Tick cada minuto, mismo motor, funding al cerrar, cierre parcial en el TP (D-73). Pausar / encender desde su pantalla (D-84: pausado no abre ni revierte, vigila las abiertas; al encender, opción de borrar su historial con respaldo). Las configs activas cambian: consultarlas (`/paper-trading` o `paper_strategy_configs WHERE active`). Identidad = id (la etiqueta «estrategia — símbolo intervalo» no es única, N-09). |
+| Real | Bybit, demo validada (cuenta 11). `orderLinkId` idempotente, `pending_open` recuperable también en cuentas pausadas, avisos de broker al dueño, límites de riesgo por cuenta (pérdida del mes, trades abiertos), conciliación cada 5 min, circuit breaker (también para operaciones dudosas vivas, D-68), kill switch manual. Tick, circuit breaker y conciliación con **turno exclusivo por cuenta**; cierres liquidados con el **closed-pnl de Bybit** (neto, costos, funding y hora reales; `pnl_pct` neto). No abre señales vencidas (> 10 min o > 25 % del camino al TP, D-76). Cierre parcial con orden límite «solo reducir» (D-73). Suscripciones siguen a Paper (D-69); prioridad por moneda con ★ (`paper_strategy_configs.preferred`, D-85). El inversionista no ve nombres de estrategias (D-71, D-72). |
+| Data Collector | 12 monedas × 7 temporalidades = 84 series, idénticas a Bybit. Vigilante cada 5 min (sin Horizon), validación + reparación diaria 04:00 Bogotá, revisión de lotes comprimidos solapados cada 3 h (`ohlcv:overlap-check`, reparación con `ops/ohlcv_rewrite_chunk.sh`, p117–p118). |
 | Avisos | Campana 🔔 + `/avisos`. Sistema → admin; broker → dueño de la cuenta (eventos pendientes de definir). |
 
 ### Archivos clave
@@ -258,6 +258,52 @@ reglas D-50 a D-66 en `docs/DECISIONES_DUENO.md`.
 - **Otros:** posiciones manuales con un aviso por posición y aviso de cierre (D-61); borrar una estrategia borra todo lo
   suyo salvo Real (D-63); Horizon y el programador siguen como root (D-64); pruebas Demo 28/28 (D-65).
 
+### Ciclo 6 de auditoría, 24–25 nov 2026 (p114–p126) **[V7.7]**
+Detalle por punto en `docs/BITACORA.md` («Cierre del ciclo 6», con SHA); reglas D-68 a D-72.
+- **Real:** el circuit breaker también vigila operaciones dudosas vivas (`pending_open` > 3 min u `orphaned`): cierra solo
+  con certeza de que la posición es la de esa operación, si no avisa (D-68, p114); la cola del libro de ejecuciones no
+  deja atrás a las nuevas (p115); el panel de riesgo dice lo mismo que el motor (p116).
+- **Velas:** revisión automática de lotes comprimidos solapados cada 3 h (p117) y reparación con respaldo de 2
+  fragmentos de octubre, 339.794 velas idénticas antes y después (p118).
+- **Análisis:** `tools/analysis/compare_levels.py` (SL/TP fijo vs automático, misma config y mismas velas; el fijo gana en
+  retorno en 12 de 15, p119); fechas reales de cada tramo de la búsqueda (p122); «24 meses» son 24, un solo retorno,
+  DD guardado y estrellas con una sola fórmula en todas las pantallas (D-70, p123).
+- **Suscripciones Real siguen a Paper** (D-69, p120): implementar en Paper no agrega nada a Real; fuera de Paper = fuera
+  de Real. **Inversionista sin nombres de estrategias** en dashboard, Trading y Cuentas (D-71, D-72, p124–p125).
+- **Esquema:** regenerado y vigilado por `schema_sync_test` (C6-06, p121; regla en §6.5).
+
+### Después del ciclo 6, 30 nov – 09 dic 2026 (p127–p156) **[V7.7]**
+Detalle en `docs/BITACORA.md` («Sesión del 30-nov», «Sesión del 02-dic» y lo posterior); reglas D-73 a D-91.
+- **Tendencias largas (D-73, p127–p131):** comparación sin TP (`compare_exits.py`, resultado mixto) y cierre parcial en
+  el TP (`tp1_close_pct` 30/50/70 %, el SL del resto a la entrada, «trailing solo para el resto»; `compare_partial.py`).
+  En backtest, Paper y Real (orden límite «solo reducir»); 6 configs al 50 % (las sólidas en las dos mitades).
+- **Real no abre señales vencidas** (D-76, p133): más de 10 min tras el cierre de la vela o el precio ya recorrió más
+  del 25 % del camino al TP (`stale_signal_reason`, «señal vencida» en engine.log).
+- **Búsqueda** (D-74, D-75, D-79–D-81, D-86, D-87, D-89): por etapas (p132) y unificada, sin «¿Qué buscas?», con todas
+  las herramientas del formulario (p140); etapa 1 con y sin trailing, configuraciones del **historial**, **sorteo** de
+  200 completas y **refinamiento** (≈ 1.000 pruebas por moneda y temporalidad, p150); guarda los parámetros propios de
+  la estrategia (`strategy_config`, p130); etiquetas y alerta de pérdidas prolongadas (p139); ya no se borran solas
+  (p138); pantalla única «Resultados de búsqueda» con borrado auditado (`param_search_deletions`), ↻ Rebuscar desde 1
+  mes y limpieza con respaldo (`search:limpiar`) (p145–p149, de ~60 s a < 1 s en p148); auditoría de cobertura contra
+  una búsqueda completa de ≈ 9.300 configuraciones (`ops/search_audit.sh`, p151); mínimos fijos **+16 % en 24 meses y
+  45 operaciones** por moneda ganadora: lo que no llega no se guarda (D-89, p153).
+- **Auditoría de instrumentos** (D-82, p141; `docs/VALIDACION_AUDITORIA_INSTRUMENTOS.md`): el backtest no infla de forma
+  importante; arreglos en Real (trailing fijo del resto armado al llenarse el parcial; trailing ATR con la mecha de 1m),
+  1m también en 15m/30m y «Drawdown bajo» con la caída flotante.
+- **Pantallas y flujo:** «← Volver» regresa a la página exacta (D-83, p142); pausar / encender Paper (D-84, p143);
+  prioridad por moneda en Real con ★ (D-85, p144); pausar estrategias sin Paper activa con SweetAlert (D-77, p134–p135);
+  Historial de backtests con el diseño de «Resultados de búsqueda» (D-91, p155).
+- **Estrategias de Freqtrade (D-77, p134):** BinHV45 e Ichimoku migradas a `docs/estrategias/` con paridad de señales;
+  probadas y descartadas por el dueño el 05-dic (Ichimoku −23 a −60 % en 6 meses; BinHV45 2–3 operaciones). NFI no se
+  migra; wtc de Freqtrade mira el futuro. `tools/analysis/strategy_preview.py` dice antes de guardar si la protección
+  contra mirar el futuro aceptará el código.
+- **Datos desde cero (D-78, 02-dic):** búsquedas y operaciones de Paper y Real borradas con respaldo; las comparaciones
+  Paper vs Real se reanudan con lo operado desde entonces.
+- **Limpieza general (D-88, p152):** fuera código, rutas, vistas, comandos y endpoints del motor sin uso, la exportación
+  a Excel (`phpoffice/phpspreadsheet` sigue en composer.json: quitarlo pide `composer remove`) y los documentos cerrados.
+- **Funding en pantalla:** pospuesto hasta que el dueño lo pida (D-90).
+- **Regresión vigente:** 101 Python + 61 PHP (lista en `docs/CERTIFICACION_AUDITORIA.md`).
+
 ---
 
 ## 8. Lecciones aprendidas (no repetir)
@@ -270,7 +316,7 @@ reglas D-50 a D-66 en `docs/DECISIONES_DUENO.md`.
 | Cambiar el formato de datos rompió la pantalla vieja | Al cambiar el formato de un JSON, mantener compatibilidad con la UI actual o cambiar ambas a la vez; probar la pantalla, no solo el endpoint. |
 | `max(...$arr)` con claves de texto → 500 en PHP 8 | Usar `array_values()` antes de `...`. |
 | Clases Tailwind nuevas no aparecen | Tailwind está compilado: en vistas nuevas usar CSS propio o estilos en línea. |
-| Job re-entregado mientras corría | `timeout` del job < `retry_after` de su conexión (normal: 80 < 90; research: 11100 < 11400). |
+| Job re-entregado mientras corría | `timeout` del job < `retry_after` de su conexión (normal: 80 < 90; research: 25500 < 25800 desde p132). |
 | Huecos "falsos" en la auditoría | No usar `lag()` sobre chunks comprimidos: contar esperadas vs alineadas, o `time_bucket` por día. |
 | Vela "distinta" recién cerrada | No comparar velas cerradas hace < 2 min (SETTLE). |
 | Búsqueda muerta "signal 15" | Reiniciar Horizon mata la búsqueda: comprobar antes. |
@@ -292,7 +338,7 @@ reglas D-50 a D-66 en `docs/DECISIONES_DUENO.md`.
 | Regla que compara contra `exit_time` | Exige que `exit_time` sea la hora del evento, no la del proceso. |
 | Mutación no detectada | O falta un caso (agregarlo) o es equivalente (simplificar el código). |
 | `!~` en SQL pegado en bash | `set +H` (expansión de historial). |
-| La prueba buscaba la auditoría por un id que la FK `SET NULL` anula | Antes de diseñar sobre una FK, leerla en la base (`pg_constraint`): el volcado del repo está desactualizado. Lo que debe sobrevivir a un borrado va en el propio registro (lápida). |
+| La prueba buscaba la auditoría por un id que la FK `SET NULL` anula | Antes de diseñar sobre una FK, leerla en la base (`pg_constraint`): el volcado del repo puede quedar atrás (desde p121 lo vigila `schema_sync_test`). Lo que debe sobrevivir a un borrado va en el propio registro (lápida). |
 | La app no arrancaba en local (`add_event_handler`) | El entorno de pruebas debe tener las versiones del servidor (`fastapi==0.115.0`). |
 | Esperas de 0 s en una prueba de concurrencia | `real_parity_test` acelera `asyncio.sleep` al importarse: guardar el original antes si los tiempos importan. |
 | Mutación «sin detectar» por el filtro de salida | En las mutaciones, filtrar `^RESULTADO` (un `grep Error` atrapó «ValueError» de una línea PASS). |
@@ -326,21 +372,38 @@ reglas D-50 a D-66 en `docs/DECISIONES_DUENO.md`.
 | El panel contaba distinto que el motor (huérfanas, p111) | Pantalla y motor usan la misma regla: función pura en Laravel (`evaluate`) con las mismas pruebas que la del motor. |
 | Paso nuevo del ciclo rompió dobles de prueba viejos (p111) | Al agregar un paso al ciclo de la cuenta, agregarlo a los dobles de `RealTrader` de las pruebas de orquestación; el motor tolera filas sin las columnas nuevas (`dict(acc).get`). |
 | Instrucciones del proyecto vacías en claude.ai | El dueño pega este documento completo en las instrucciones del proyecto; verificarlo al empezar cada sesión. |
+| Documentos de entrada desactualizados (README y este prompt con datos de antes de p132; la bitácora mandaba cargar BinHV45 e Ichimoku ya descartadas) | Al cerrar una tanda de parches, poner al día §7 y §9 de este prompt, el README y «▶ Próxima sesión», no solo la entrada de la bitácora (p157). |
+| Cambios hechos a mano en producción sin commit (p138: 3 archivos) | `git status` limpio antes de cada instalador; si hay cambios manuales, guardarlos como diff en `/root/respaldos/`, explicárselos al dueño y decidir antes de seguir. |
+| Pantalla de ~60 s (p148) | El cast `array` de Eloquent decodifica el JSON entero en cada acceso: leerlo una vez por registro y pasar lo leído. |
+| Guarda de migración que abortó una instalación buena (p149) | La guarda revisa solo lo que de verdad es incompatible (el enfoque de las búsquedas viejas no lo era). |
+| La búsqueda nunca llegaba a la mejor configuración conocida (p150) | Una búsqueda por etapas descarta combinaciones buenas si una etapa elige sin la gestión que las hace buenas: medir la cobertura con `ops/search_audit.sh` contra un caso real conocido. |
+| La búsqueda y el backtest creado desde ella no coincidían (p130) | Toda corrida guarda todo lo que cambia el resultado: código **y** parámetros propios de la estrategia (`strategy_config`). |
+| El número del historial no cuadraba con las pestañas (p130, p136) | Un número resumido se calcula con la misma función (mismo filtro y misma deduplicación) que la pantalla que lo muestra. |
+| Textos de la pantalla que describían la búsqueda anterior (p140) | Al cambiar una lógica, revisar también los textos, ayudas y estimaciones que la describen. |
+| Real abría una señal horas tarde (p133) | Toda señal en vivo tiene caducidad (tiempo y recorrido hacia el TP). |
+| Filtro de 30 m apagado con pandas 3 (p134) | Las fechas pueden llegar en µs o ns: convertir a segundos explícitamente, no asumir la unidad. |
+| Estrategia de Freqtrade que miraba el futuro (wtc, `MinMaxScaler.fit_transform` sobre todo el historial) | Al migrar código externo, buscar escaladores, normalizaciones y `transform` sobre la serie completa; correr `strategy_preview.py` antes de guardar. |
 
 ---
 
 ## 9. Pendientes (orden sugerido)
 
 > **Próxima sesión:** empezar por «▶ Próxima sesión» al inicio de `docs/BITACORA.md` y los «Pendientes de decisión» de
-> `docs/DECISIONES_DUENO.md`. Antes, confirmar con el dueño que las instrucciones del proyecto en claude.ai son esta V7.6.
+> `docs/DECISIONES_DUENO.md`. Antes, confirmar con el dueño que las instrucciones del proyecto en claude.ai son esta V7.7.
 
-1. **Del dueño:** comparar SL/TP automático vs fijo en backtest (D-45); nueva búsqueda de VWAP Tendencia; decidir NEAR #65 (D-43).
-2. **Walk-forward real (D-38 3B):** opcional y para más adelante (D-67: carga en el VPS multiusuario). No proponerlo salvo pedido del dueño.
-3. **Pantallas con boceto:** funding en Paper y Real, `cross` en la búsqueda, separación maestra/config/suscripción,
-   «código desactualizado».
-4. **Opcional:** base `tr2test` en el servidor para las pruebas Demo con base (el dueño no la quiso, D-65);
-   comprobaciones de TimescaleDB en el vigilante (solo lectura). (Exportación a Excel: el dueño no la necesita; quitada en p152.)
-5. **Preventivo:** R-10 (D-16).
+1. **Del dueño (revisar en pantalla):** el Historial nuevo (p155); los backtests guardados antes de D-70 se completan al
+   volver a guardarlos.
+2. **Búsqueda (D-87/D-89):** relanzar Reversión a la Media · PEPE · 4h (debe aparecer «Del historial #162»), anotar el
+   tiempo y correr la auditoría de cobertura `bash ops/search_audit.sh "Reversión a la Media" 1000PEPEUSDT 240` (en
+   tmux); nueva búsqueda de VWAP Tendencia.
+3. **Vigilar en vivo (D-73/D-76):** primeros cierres parciales en Bybit Demo (`tp1_partial_order` / `tp1_partial_filled`,
+   libro de ejecuciones `ok`) y cuántas señales salta Real por vencidas (`señal vencida` en engine.log).
+4. **Verificar:** SUI #79 en SL/TP automático (D-45, C6-07).
+5. **Decisiones del dueño pendientes:** NEAR #65 (D-43); pausar BNF, BinHV45 e Ichimoku (ver DECISIONES).
+6. **Pantalla con boceto mostrado (06-dic), sin aprobar:** notas de ayuda maestra / config / suscripción (CFG-06/07/09).
+7. **Opcional, solo si el dueño lo pide:** walk-forward real (D-67); base `tr2test` en el servidor (D-65); funding en
+   pantalla (D-90); `composer remove phpoffice/phpspreadsheet` (D-88); comprobaciones de TimescaleDB en el vigilante.
+8. **Preventivo:** R-10 (D-16).
 
 ---
 

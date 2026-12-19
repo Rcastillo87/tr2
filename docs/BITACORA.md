@@ -20,8 +20,8 @@
    se completan al volver a guardarlos (opción (a) del dueño). Si algo se ve mal en el servidor: `p155_revertir.sh`.
 0. **Datos desde cero (D-78, 02-dic):** sin operaciones ni búsquedas anteriores; las comparaciones Paper vs Real se
    reanudan con lo que se opere desde ahora. Respaldos en `/root/respaldos/limpieza_…json` e `historial_…json`.
-0. **Estrategias nuevas (D-77, p134):** cargar BinHV45 y Ichimoku desde `docs/estrategias/` (Nueva Estrategia), correr
-   su búsqueda por etapas y la prueba de las dos mitades; a Paper solo si pasan. Pausar BNF si el dueño lo confirma.
+0. **Estrategias (D-77):** BinHV45 e Ichimoku ya se cargaron y probaron, y el dueño las descartó el 05-dic (ver p143):
+   falta que decida si se pausan, junto con BNF (en «Pendientes de decisión» de DECISIONES).
 0. **Vigilar en vivo (D-73/D-76):** primer cierre parcial en Bybit Demo (las 6 configs al 50 %; DOGE #59 y ETH #68
    inactivas) y las señales que Real salte por vencidas (`señal vencida` en engine.log): si son muchas, revisar.
 0. **Búsqueda por etapas (D-75, p132):** correr una búsqueda nueva y revisar la primera: tiempo real (estimado ×2,5),
@@ -39,14 +39,32 @@
    (D-90). (`cross` y «código anterior» en Paper: p153. Excel y `docs/01–03`: quitados en p152.)
 4. **Opcional:** walk-forward real (D-67); base `tr2test` en el servidor (D-65, el dueño no la quiso).
 5. **Seguridad:** sin cambios (los `.env` 664 dentro de `/home/tr2` 770; no poner 600).
-- **Tarea manual del dueño:** pegar `docs/PROMPT_MAESTRO.md` (V7.6, con la regla C6-06 en §6.5) en las instrucciones del
-  proyecto «Ruben Castillo» de claude.ai. No se puede hacer por script.
+- **Tarea manual del dueño:** pegar `docs/PROMPT_MAESTRO.md` (V7.7, p157) en las instrucciones del proyecto «Ruben
+  Castillo» de claude.ai. No se puede hacer por script.
 
 ---
 
 ## 2026-11-13 (Bogotá) — Validación del Informe Maestro de Auditoría (13-nov)
 
 ## Después del ciclo 6
+
+### Documentación al día (p157) — 18-dic
+- **Pedido del dueño:** «actualiza las md». Revisión de todos los `.md` contra el código de `main` = p156 (`a3e3ba2`).
+- **PROMPT_MAESTRO → V7.7:** cabecera y versión; §4 con los tiempos de las colas (research 25.500 < 25.800 s desde
+  p132; decía 11.100 < 11.400), tablas nuevas (`param_search_deletions`, `python_engine_state`) y el volcado del
+  esquema ya al día desde p121; §7 con el estado al 18-dic y dos tandas nuevas (ciclo 6, p114–p126; p127–p156); §8 con
+  la lección de research corregida y 11 lecciones nuevas; §9 con los pendientes vigentes (eran los del 24-nov).
+- **README:** `ops/` sin `backtest_from_search.php` (quitado en p149) y con `search_audit.sh`, `ohlcv_rewrite_chunk.sh`
+  y `datafix/`; Paper (cierre parcial, pausar), Real (circuit breaker D-68, señal vencida D-76, cierre parcial D-73,
+  D-69, prioridad D-85, límites D-66); las 10 migraciones del 24-nov al 06-dic; 14 tareas programadas (decía 12; faltaba
+  `ohlcv-overlap-check`); tiempos de research; regresión 101 + 61 (decía 86 + 41); pendientes sin lo ya decidido
+  (Fase 12, Horizon como root D-64, funding D-90).
+- **DECISIONES:** la cabecera apuntaba a `VALIDACION_AUDITORIA_13NOV.md` (quitado en p152); dos preguntas abiertas nuevas
+  en «Pendientes de decisión» (pausar BinHV45, Ichimoku y BNF; boceto CFG-06/07/09). Ninguna decisión cambia.
+- **FASE12:** estado final al inicio (nada por decidir) y marcas de D-34 y D-67 en sus secciones.
+- **Bitácora («▶ Próxima sesión»):** mandaba cargar BinHV45 e Ichimoku, ya probadas y descartadas el 05-dic; la tarea
+  manual dice V7.7.
+- Solo documentación: sin cambios de código, base ni servicios; sin reinicios.
 
 ### Tendencias largas, opción B: herramienta de comparación (p127) — 30-nov
 - **Pregunta del dueño:** en una tendencia larga el TP cierra toda la posición y se pierde el resto. Opciones explicadas:

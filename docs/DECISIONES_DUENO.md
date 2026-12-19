@@ -8,7 +8,8 @@
 > **Especificación del requerimiento:** cada fila es requisito del sistema; «Pendiente de implementar» significa que la
 > regla ya está decidida y el código todavía no la cumple (no se vuelve a preguntar).
 > Detalle técnico y pruebas: `docs/BITACORA.md`. Estado de las auditorías: `docs/CERTIFICACION_AUDITORIA.md` y
-> `docs/VALIDACION_AUDITORIA_13NOV.md`.
+> `docs/VALIDACION_AUDITORIA_INSTRUMENTOS.md` (las validaciones anteriores se quitaron en p152; su resumen y SHA están
+> en la bitácora).
 
 ## Usuarios y suscripciones Real
 
@@ -125,3 +126,5 @@
 | Tema | Pregunta abierta | Contexto |
 |---|---|---|
 | Configs activas de VWAP Tendencia con números corregidos bajos (D-43) | ¿Se apaga alguna (p. ej. NEAR #65, en negativo)? El dueño decide después de ver los números corregidos en pantalla | `docs/BITACORA.md` p81 |
+| Estrategias sin resultados (D-77) | ¿Se pausan con el candado de Estrategias BinHV45 e Ichimoku (descartadas por el dueño el 05-dic: «ya son pésimas») y BNF (0 configs en Paper tras 10 búsquedas, lectura del 02-dic)? | `docs/BITACORA.md` p134 y p143 |
+| Notas de ayuda maestra / config / suscripción (CFG-06/07/09) | ¿Se aprueba el boceto mostrado el 06-dic (solo textos: editor de estrategia, Paper plegable y Real › suscripciones)? | `docs/BITACORA.md` «▶ Próxima sesión» |

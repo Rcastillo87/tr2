@@ -76,7 +76,7 @@ app/
 config/trading.php                         URL del motor, clave interna, vigilante
 database/sql-migrations/                   migraciones SQL numeradas (up/down) — se aplican a mano, en orden
 database/schema/pgsql-schema.sql           estructura del esquema public (sin datos); regenerar: bash ops/schema_dump.sh > …
-ops/                                       dbsql.sh, schema_dump.sh, backtest_from_search.php, logrotate-tr2.conf
+ops/                                       dbsql.sh, schema_dump.sh, search_audit.sh, ohlcv_rewrite_chunk.sh, datafix/, logrotate-tr2.conf
 python-engine/
   main.py · start.py                       FastAPI (uvicorn 127.0.0.1:8002)
   api/v1/                                  backtest, paper_trading, real_trading, collector, broker, prices, regime
@@ -94,7 +94,7 @@ docs/BITACORA.md                           bitácora de cambios (incluye base de
 docs/CERTIFICACION_AUDITORIA.md            estado de los 70 hallazgos de las auditorías externas (parche y prueba de cada uno)
 docs/DECISIONES_DUENO.md                   decisiones del dueño vigentes (consultar antes de preguntar; no se cambian sin su pedido)
 docs/VALIDACION_AUDITORIA_INSTRUMENTOS.md  última validación (instrumentos: backtest, búsqueda, Paper, Real)
-docs/FASE12_ESTADISTICA.md                 decisiones estadísticas pendientes del dueño
+docs/FASE12_ESTADISTICA.md                 decisiones estadísticas de la Fase 12 (todas decididas: D-34, D-38, D-41, D-67)
 docs/archive/                              documentos y resultados viejos
 ```
 
@@ -134,15 +134,18 @@ Los parches ya no dejan `.bak` dentro del proyecto: los originales quedan en `/r
 - Corre en la cola `research` (1 proceso, `nice 19` + `ionice`). Al terminar borra (con respaldo y registro) lo tapado por ella y lo que no llega a los mínimos. ↻ Rebuscar desde 1 mes. Auditoría de cobertura: `ops/search_audit.sh` (p151).
 
 ### Paper trading (`/paper-trading`)
-Tick cada minuto (`PaperTradingTickJob`, único). Misma estrategia, comisión, slippage y **funding** (`paper_trades.funding`) que el backtest. Entra al precio del tick (≤ 1–2 min después del cierre de vela). Decide si una señal ya se usó con la misma regla que el motor y guarda como hora de salida la del evento (minuto de 1m). Vigila SL/TP solo con minutos de 1m ya completos en la base (el siguiente ya está guardado: R-22, p83), y decide entradas solo con la vela completa (D-39, p76). No salta un hueco del 1m: espera la reparación y, si a las 26 h sigue, usa la vela completa con SL primero; si la serie de 1m entera lleva 26 h detenida, el tramo final también se evalúa así, vela a vela; si la fuente no tiene ninguna vela de 1m del símbolo, se evalúa así desde el principio (no hay reparación que esperar). Paridad verificable con `tools/analysis/compare_paper_vs_backtest.py --config <id>`.
+Tick cada minuto (`PaperTradingTickJob`, único). Misma estrategia, comisión, slippage y **funding** (`paper_trades.funding`) que el backtest. Entra al precio del tick (≤ 1–2 min después del cierre de vela). Decide si una señal ya se usó con la misma regla que el motor y guarda como hora de salida la del evento (minuto de 1m). Vigila SL/TP solo con minutos de 1m ya completos en la base (el siguiente ya está guardado: R-22, p83), y decide entradas solo con la vela completa (D-39, p76). No salta un hueco del 1m: espera la reparación y, si a las 26 h sigue, usa la vela completa con SL primero; si la serie de 1m entera lleva 26 h detenida, el tramo final también se evalúa así, vela a vela; si la fuente no tiene ninguna vela de 1m del símbolo, se evalúa así desde el principio (no hay reparación que esperar). Paridad verificable con `tools/analysis/compare_paper_vs_backtest.py --config <id>`. Cierre parcial en el TP (`tp1_close_pct`) igual que el backtest (D-73). **Pausar / encender** desde su pantalla (D-84): pausado no abre ni revierte y sigue vigilando las abiertas; al encender se puede borrar todo su historial (con respaldo JSON en `storage/app/paper_backups/`).
 
 ### Trading real (`/trading`)
 - Cuentas Bybit por usuario (claves API con permisos de **Contratos: Órdenes + Posiciones**; nunca retiros). Cuentas demo = Bybit **Demo Trading** (`api-demo.bybit.com`).
-- Tick cada minuto por cuenta (`RealTradingTickJob`), conciliación cada 5 min (`RealTradingReconcileJob`), circuit breaker por pérdida máxima cada minuto.
+- Tick cada minuto por cuenta (`RealTradingTickJob`), conciliación cada 5 min (`RealTradingReconcileJob`), circuit breaker por pérdida máxima cada minuto (también para operaciones dudosas vivas: cierra solo con certeza, D-68).
 - **Pausar una suscripción** no abre nada más, pero su operación abierta termina el ciclo completo (incluida la salida por señal opuesta). Con la config Paper apagada, la operación sigue con SL/TP/BE/trailing/tiempo sin señal opuesta (`docs/DECISIONES_DUENO.md` D-03, D-05).
 - SL/TP en el servidor de Bybit (trading-stop); BE, trailing y cierre por tiempo los gestiona el tick. El trailing fijo es nativo de Bybit y la DB solo toma su nivel cuando se activó (precio en el `activePrice`), como el backtest y Paper. En un cierre nativo de Bybit la hora de salida es la del closed-pnl. Misma regla de señal ya operada que Paper y el motor.
 - Órdenes idempotentes (`orderLinkId` guardado antes de enviar; un `pending_open` se recupera preguntando por esa orden). Chequeo de liquidación al abrir.
-- **Límites de riesgo por cuenta** (pérdida máxima del mes y trades abiertos), editables por el dueño en `/trading/accounts`. **Avisos de broker** (`broker_events`) en la campana del dueño.
+- **Señal vencida** (D-76): no abre si pasaron más de 10 min desde el cierre de la vela de la señal o el precio ya recorrió más del 25 % del camino al TP (`señal vencida` en engine.log).
+- **Cierre parcial en el TP** (D-73): orden límite «solo reducir» al precio del TP; con «trailing solo para el resto», el trailing nativo se arma cuando la parte se llena (D-82).
+- **Suscripciones siguen a Paper** (D-69): implementar en Paper no agrega nada a Real; el dueño elige en «Agregar configuración». **Prioridad en Real** (D-85): si dos suscripciones de la misma moneda dan señal a la vez, abre la marcada con ★ en el Historial. El inversionista no ve nombres de estrategias (D-71, D-72).
+- **Límites de riesgo por cuenta** (pérdida máxima del mes y trades abiertos; pausa de 1–30 días al llegar a la pérdida máxima y opción «sin límite», D-66), editables por el dueño en `/trading/accounts`. **Avisos de broker** (`broker_events`) en la campana del dueño.
 
 ### Data Collector (`/collector`)
 - 12 monedas (BTC, ETH, SOL, XRP, ZEC, HYPE, ENA, DOGE, SUI, NEAR, 1000PEPE, LINK) × 1m, 5m, 15m, 1h, 2h, 4h, 1D = **84 series**, historia desde 2024-06-01 (BNB desactivado; sus velas se conservan).
@@ -216,6 +219,16 @@ runuser -u postgres -- psql -c "ALTER SYSTEM SET maintenance_work_mem = '256MB'"
 | 11-20 03 | `real_trades.funding`: funding de Bybit separado de la comisión, como Paper (positivo = pagado; R-24, p90) |
 | 11-23 01 | `param_search_runs.sltp`: qué SL/TP prueba cada búsqueda (fixed · auto · both; D-45, p93) |
 | 11-23 02 | `real_strategy_subscriptions.risk_override_pct`: CHECK NULL o 0 < r ≤ 100 (C5-20, D-52, p98) |
+| 11-24 01 | Opciones de los límites de riesgo: «sin límite», pausa de N días y periodo al reanudar (D-66, p111) |
+| 11-30 01 | Cierre parcial en el TP en Paper y Real: `tp1_partial_*`, orden «solo reducir» de Real (D-73, p129) |
+| 11-30 02 | `param_search_runs.strategy_config`: parámetros de la estrategia con los que corrió la búsqueda (p130) |
+| 12-04 01 | `param_search_runs.focus` admite `all` (búsqueda unificada, D-81, p140; la columna se quita en 12-06 02) |
+| 12-05 01 | `paper_strategy_configs.preferred` + índice único parcial por moneda (prioridad en Real, D-85, p144) |
+| 12-05 02 | `param_search_deletions`: auditoría de resultados de búsqueda borrados, sin FK (D-86, p146) |
+| 12-05 03 | `param_search_runs.replaces_run_id` y `param_search_deletions.replaced_by_run_id` (↻ Rebuscar, p147) |
+| 12-06 01 | Guarda de esquema y motivos «tapada» / «pausada»; **antes** del código de p149 |
+| 12-06 02 | Quita `pid`, `validation_symbols`, `focus`, `samples`, `seed` de `param_search_runs`; **después** del código de p149 |
+| 12-06 03 | Motivo de borrado `bajo_minimo` (mínimos +16 % / 45, D-89, p153) |
 
 ```bash
 # 5. Datos: 2 años de velas (si no se restauró la base)
@@ -239,7 +252,7 @@ cp ops/logrotate-tr2.conf /etc/logrotate.d/tr2
 ```bash
 systemctl is-active trading2-engine trading2-horizon redis-server postgresql
 curl -s http://127.0.0.1:8002/health
-php artisan schedule:list            # 12 tareas (ver §6)
+php artisan schedule:list            # 14 tareas (ver §6)
 php artisan collector:watchdog --dry # "motor OK · series atrasadas 0"
 ```
 
@@ -254,9 +267,10 @@ php artisan collector:watchdog --dry # "motor OK · series atrasadas 0"
 | cada minuto | `CollectOhlcvDataJob`, `PaperTradingTickJob`, `RealTradingTickJob`, `CircuitBreakerMaxLossJob`, `broker:events` (avisos de broker, en segundo plano) |
 | cada 5 min | `RealTradingReconcileJob`, `collector:watchdog` (en segundo plano, sin Horizon), `inactive-users-purge` (elimina las suscripciones de usuarios inactivos cuyas operaciones ya terminaron) |
 | cada 15 min | `DetectMarketRegimeJob` |
+| cada 3 h (minuto 10) | `ohlcv-overlap-check`: lotes comprimidos solapados en las velas (solo lectura, aviso; p117) |
 | 09:00 UTC (04:00 Bogotá) | `collector-validate-daily` (valida y repara) |
 | 09:15 UTC (04:15 Bogotá) | `strategies-lookahead-audit`: ¿alguna estrategia o config activa mira el futuro? (p84; aviso en «Validación») |
-| 09:30 UTC | `alerts-prune` (borra avisos de más de 30 días) |
+| 09:30 UTC (04:30 Bogotá) | `alerts-prune` (borra avisos de más de 30 días) |
 | 04:35 Bogotá | `broker-events-prune` |
 
 ### Colas (Horizon)
@@ -264,7 +278,7 @@ php artisan collector:watchdog --dry # "motor OK · series atrasadas 0"
 | Supervisor | Conexión / cola | Para qué |
 |---|---|---|
 | `supervisor-1` | `redis` / `high`, `default` | ticks, collector (timeout 60–80 s, `retry_after` 90 s) |
-| `supervisor-research` | `redis-research` / `research` (1 proceso) | búsquedas, validación, crear backtests desde la búsqueda (timeout 11100 s, `retry_after` 11400 s) |
+| `supervisor-research` | `redis-research` / `research` (1 proceso) | búsquedas (timeout 25.500 s, tope 420 min), validación (1.200 s) y crear backtests desde la búsqueda (3.900 s); `retry_after` 25.800 s |
 
 ### Comandos frecuentes
 
@@ -370,7 +384,7 @@ En `tests/Forensic/`. Las `.py` se corren desde `python-engine/` (`venv/bin/pyth
 
 \* Integración: Laravel + base real dentro de una transacción que se revierte; corren al instalar su parche.
 
-Regresión oficial (86 Python + 41 PHP): lista en `docs/CERTIFICACION_AUDITORIA.md`.
+Regresión oficial (101 Python + 61 PHP, al 09-dic): lista en `docs/CERTIFICACION_AUDITORIA.md`.
 
 ---
 
@@ -398,11 +412,10 @@ Regresión oficial (86 Python + 41 PHP): lista en `docs/CERTIFICACION_AUDITORIA.
 - La compresión automática de TimescaleDB (cada 12 h) puede dejar **lotes solapados** en fragmentos donde el collector reparó huecos; la lectura ordenada sale desordenada. Detectar: lo revisa solo `php artisan ohlcv:overlap-check` cada 3 h (aviso «Velas: lotes comprimidos solapados», con el fragmento). Arreglar (root, sin búsquedas en curso, lejos de 05:38 / 17:38 UTC): `bash ops/ohlcv_rewrite_chunk.sh <fragmento>` — respalda sus velas en `/root/patches/ohlcv_rewrite/` y las reescribe en una transacción que solo se confirma si quedan idénticas. El escudo `bars_frame` protege los resultados mientras tanto (aviso `[BARS]` en el log).
 
 **Pendientes**
-- ~~Correr el comparador (`compare_paper_vs_backtest.py --config <id>`) sobre las configs activas de Paper~~: hecho el 19-nov (bitácora, p80); desde p81 termina en el último día completo y separa por snapshot.
-- Fase estadística (holdout, cartera, walk forward, drawdown flotante, tamaño con costos): opciones en `docs/FASE12_ESTADISTICA.md`.
-- `trading2-horizon` corre como root (propuesta: `tr2`).
-- Funding en pantalla (diseño listo).
+- Lista vigente y orden: «▶ Próxima sesión» al inicio de `docs/BITACORA.md` y §9 de `docs/PROMPT_MAESTRO.md`; preguntas
+  abiertas al dueño en «Pendientes de decisión» de `docs/DECISIONES_DUENO.md`.
 - Medir slippage de altcoins en demo (`real_demo_roundtrip.py` con SOL, SUI, LINK).
-- Lista completa y orden: «Próximo paso» al inicio de `docs/BITACORA.md`.
+- Decidido y fuera de esta lista: Fase 12 (todo decidido: D-34, D-38, D-41, D-67); `trading2-horizon` como root
+  (se queda, D-64); funding en pantalla (pospuesto hasta que el dueño lo pida, D-90).
 
 Bitácora de decisiones, commits y cambios de base/servidor: `docs/BITACORA.md`.

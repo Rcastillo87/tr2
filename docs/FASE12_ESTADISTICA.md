@@ -1,5 +1,7 @@
 # Fase 12 — Validez estadística de los resultados (opciones para decidir)
 
+> **[18-dic] Estado final: no queda nada por decidir.** 1A hecha (p77) · 2 descartada (D-41) · 3A sin pantalla y 3B opcional para más adelante (D-67) · 4A hecha (p75) · 5 descartada (D-34). Este documento se conserva como registro de las opciones que se evaluaron.
+
 > **[19-nov] Decidido (D-38, `docs/DECISIONES_DUENO.md`):** 1A tres tramos · 2A simulador de cartera · 3A renombrar ahora
 > y 3B walk-forward real después · 4A drawdown flotante (los dos se muestran) · **5 descartada** (D-34: el riesgo sigue
 > sin costos). Orden de trabajo: 4A → 1A → 3A (maqueta) → 2A → 3B.
@@ -47,7 +49,7 @@ compartido, ni límite de posiciones simultáneas, ni exposición total, ni corr
 
 ## 3. Walk forward con recalibración
 
-> **[19-nov]** 3A (renombrar) se junta con 3B: los resultados por ventanas (`window_results`) no se muestran hoy en
+> **[24-nov] 3B opcional y para más adelante (D-67).** **[19-nov]** 3A (renombrar) se junta con 3B: los resultados por ventanas (`window_results`) no se muestran hoy en
 > ninguna pantalla; se nombran «Estabilidad por ventanas» cuando 3B los lleve a pantalla (con maqueta).
 
 **Hoy** (`window_stats`): una sola corrida continua se corta en 5 ventanas y se miden por separado. Mide
@@ -72,6 +74,8 @@ y cerró en −1 % cuenta como −1 %.
 | B. Dejarlo | — | — | Subestima el riesgo. |
 
 ## 5. Tamaño de posición con costos
+
+> **[19-nov] Descartada por el dueño (D-34):** el riesgo sigue siendo la distancia al SL, sin costos; queda documentado.
 
 **Hoy** (`engine._position_size`): `tamaño = saldo × riesgo % / |entrada − SL|`. Si el SL salta, la pérdida real es
 mayor que el riesgo % por comisión de entrada y salida y por slippage de salida (≈ 0,16 % del nocional con los valores
