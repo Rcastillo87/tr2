@@ -419,7 +419,7 @@ class BacktestingController extends Controller
         $strategies = Strategy::orderBy('name')->get(['id', 'name']);
         $symbols = $saved->symbols();
         $intervals = $saved->intervals();   // p155
-        $labelDefs = \App\Support\SearchLabels::LABELS;   // p155: mismas etiquetas que «Resultados de búsqueda»
+        $labelDefs = \App\Support\SearchLabels::defs();   // p155: mismas etiquetas que «Resultados de búsqueda»; p158: con su umbral
         $totals = DB::selectOne("SELECT count(*) AS total,
                 count(*) FILTER (WHERE EXISTS (SELECT 1 FROM paper_strategy_configs c WHERE c.backtest_id = b.id AND c.active)) AS active,
                 count(*) FILTER (WHERE EXISTS (SELECT 1 FROM paper_strategy_configs c WHERE c.backtest_id = b.id)

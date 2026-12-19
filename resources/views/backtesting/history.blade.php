@@ -30,22 +30,16 @@
     $ivl = ['15' => '15m', '60' => '1h', '120' => '2h', '240' => '4h', 'D' => '1D'];
     $ageColor = ['fresh' => 'var(--color-profit)', 'aging' => '#F59E0B', 'stale' => 'var(--color-loss)'];
     $ageTxt = ['fresh' => 'menos de 1 mes', 'aging' => 'de 1 a 3 meses', 'stale' => 'más de 3 meses'];
-    $filtered = collect($filters)->except(['labels', 'loss'])->filter(fn ($v) => $v !== null)->isNotEmpty() || $filters['labels'] || $filters['loss'];
-    // Etiquetas: enlaces que agregan o quitan una (se conservan los demás filtros; vuelve a la página 1)
-    $labelUrl = function (?string $key, bool $loss = false) use ($filters) {
+    $filtered = collect($filters)->except(['labels'])->filter(fn ($v) => $v !== null)->isNotEmpty() || $filters['labels'];
+    // Etiquetas: enlaces que agregan o quitan una (se conservan los demás filtros; vuelve a la página 1).
+    // p158 (D-94): sin filtro de pérdidas prolongadas (la alerta sigue en cada tarjeta); un «loss» viejo en la dirección se ignora
+    $labelUrl = function (string $key) use ($filters) {
         $q = request()->except(['page', 'labels', 'loss']);
-        $labels = $filters['labels'];
-        $onlyLoss = $filters['loss'];
-        if ($key !== null) {
-            $labels = in_array($key, $labels, true) ? array_values(array_diff($labels, [$key])) : array_merge($labels, [$key]);
-        }
-        if ($loss) {
-            $onlyLoss = ! $onlyLoss;
-        }
+        $labels = in_array($key, $filters['labels'], true) ? array_values(array_diff($filters['labels'], [$key])) : array_merge($filters['labels'], [$key]);
         if ($labels) { $q['labels'] = $labels; }
-        if ($onlyLoss) { $q['loss'] = '1'; }
         return url()->current() . ($q ? '?' . http_build_query($q) : '');
     };
+    $edgeTxt = fn (?float $e) => $e === null ? '—' : number_format($e, 2, '.', '') . ' %';
 @endphp
 @include('param-search._cards')
 
@@ -66,7 +60,6 @@
 
 <form method="GET" action="{{ url()->current() }}" class="flex items-end gap-2 flex-wrap mb-2">
     @foreach($filters['labels'] as $lab)<input type="hidden" name="labels[]" value="{{ $lab }}">@endforeach
-    @if($filters['loss'])<input type="hidden" name="loss" value="1">@endif
     <label class="flex flex-col gap-1 text-[10px]" style="color:var(--color-text-muted);">Estrategia
         <select name="strategy" class="{{ $sel }}" style="{{ $selStyle }}" onchange="this.form.submit()">
             <option value="">Todas</option>
@@ -113,13 +106,12 @@
     @endif
 </form>
 
-{{-- Etiquetas (cumple todas) y alerta de pérdidas prolongadas: las mismas de «Resultados de búsqueda» --}}
+{{-- Etiquetas (cumple todas), cada una con el valor que la define (p158, D-94): las mismas de «Resultados de búsqueda» --}}
 <div class="sb-card mb-3" style="padding:9px 12px;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;font-size:12px">
     <span class="sb-muted">Etiquetas (cumple todas):</span>
-    @foreach($labelDefs as $k => [$icon, $name])
-        <a href="{{ $labelUrl($k) }}" class="hb-lab{{ in_array($k, $filters['labels'], true) ? ' on' : '' }}">{{ $icon }} {{ $name }}</a>
+    @foreach($labelDefs as $k => [$icon, $name, $threshold])
+        <a href="{{ $labelUrl($k) }}" class="hb-lab{{ in_array($k, $filters['labels'], true) ? ' on' : '' }}">{{ $icon }} {{ $name }} ({{ $threshold }})</a>
     @endforeach
-    <a href="{{ $labelUrl(null, true) }}" class="hb-lab warn{{ $filters['loss'] ? ' on' : '' }}">⚠️ Solo con pérdidas prolongadas ({{ \App\Support\SearchLabels::LOSS_STREAK_MONTHS }}+ meses)</a>
     <span class="sb-muted" style="margin-left:auto">Mostrando {{ $rows->total() }} de {{ $totals->total }} · {{ $totals->active }} operando en Paper · {{ $totals->stopped }} detenidos</span>
 </div>
 
@@ -178,6 +170,7 @@
                 <span>Trades</span><span>{{ number_format($m['total_trades']) }} · {{ $fmtTpm($r['tpm']) }}/mes</span>
                 <span>Win rate</span><span>{{ number_format($m['win_rate'], 0) }}%</span>
                 <span>Sharpe</span><span>{{ number_format($r['sharpe'], 2) }}</span>
+                <span title="Edge por operación: retorno total ÷ operaciones. Verde ≥ 0.70 % (etiqueta «Edge alto»), ámbar 0.30–0.69 %, rojo &lt; 0.30 %">Edge</span><span class="hb-edge {{ $r['edge']['level'] ?? '' }}">{{ $m['ret_approx'] && $r['edge']['pct'] !== null ? '≈ ' : '' }}{{ $edgeTxt($r['edge']['pct']) }}</span>
             </div>
             {{-- Tramos: Elegir · Validación · Prueba final (suma de sus meses) --}}
             <div>

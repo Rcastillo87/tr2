@@ -75,11 +75,10 @@
     const RERUN_DAYS = {{ \App\Services\ParamSearchService::RERUN_AFTER_DAYS }};
     const FILTERS = @json($filters);
     const LABELS = @json($labelDefs);   // p139 (D-80): clave => [icono, nombre]
-    const LOSS_MONTHS = {{ \App\Support\SearchLabels::LOSS_STREAK_MONTHS }};
     const PER_PAGE = 50;
     const CREATE_MAX = {{ \App\Http\Controllers\ParamSearchController::CREATE_MAX_ROWS }};   // p149: el servidor acepta hasta 5 por pedido
     const $ = id => document.getElementById(id);
-    let data = null, rows = [], page = 1, labOn = new Set(), onlyLoss = false, selected = new Map(), pending = new Set(), timer = null, open = new Set();
+    let data = null, rows = [], page = 1, labOn = new Set(), selected = new Map(), pending = new Set(), timer = null, open = new Set();
     let active = [], activeTimer = null;
 
     const short = a => (a || []).map(x => SB.esc(String(x).replace('USDT', ''))).join(', ');
@@ -171,18 +170,17 @@
         pollActive();
     }
 
-    const passes = r => [...labOn].every(k => (r.labels || []).includes(k)) && (!onlyLoss || r.loss_alert);
+    // p158 (D-94): cumple TODAS las etiquetas elegidas; sin filtro de pérdidas prolongadas (la alerta sigue en la tarjeta)
+    const passes = r => [...labOn].every(k => (r.labels || []).includes(k));
     function labelBar(shown) {
-        const btn = (on, attr, txt, red) => `<button type="button" class="sb-coin${on ? ' on' : ''}" ${attr} style="border-style:solid${red ? ';color:#F87171' : ''}">${txt}</button>`;
+        const btn = (on, attr, txt) => `<button type="button" class="sb-coin${on ? ' on' : ''}" ${attr} style="border-style:solid">${txt}</button>`;
         $('sbBoardLabels').style.display = rows.length ? '' : 'none';
         $('sbBoardLabels').innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:12px">
             <span class="sb-muted">Etiquetas (cumple todas):</span>
-            ${Object.entries(LABELS).map(([k, [ic, nm]]) => btn(labOn.has(k), `data-lab="${k}"`, `${ic} ${SB.esc(nm)}`)).join('')}
-            ${btn(onlyLoss, 'data-loss="1"', `⚠️ Solo con pérdidas prolongadas (${LOSS_MONTHS}+ meses)`, true)}
+            ${Object.entries(LABELS).map(([k, [ic, nm, th]]) => btn(labOn.has(k), `data-lab="${k}"`, `${ic} ${SB.esc(nm)} (${SB.esc(th)})`)).join('')}
             <span class="sb-muted" style="margin-left:auto">Mostrando ${shown.length} de ${rows.length}</span></div>`;
         document.querySelectorAll('#sbBoardLabels [data-lab]').forEach(b => b.onclick = () => {
             labOn.has(b.dataset.lab) ? labOn.delete(b.dataset.lab) : labOn.add(b.dataset.lab); page = 1; render(); });
-        document.querySelectorAll('#sbBoardLabels [data-loss]').forEach(b => b.onclick = () => { onlyLoss = !onlyLoss; page = 1; render(); });
     }
     // p159: etiquetas y alerta en la línea de abajo de la tarjeta, como el Historial
     const labChips = r => (r.labels || []).map(k => LABELS[k] ? `<span class="hb-lab">${LABELS[k][0]} ${SB.esc(LABELS[k][1])}</span>` : '').join('')
@@ -263,6 +261,7 @@
                   <span>Trades</span><span>${m.total_trades.toLocaleString('es-CO')}</span>
                   <span>Win rate</span><span>${SB.num(m.win_rate, 0)}%</span>
                   <span>Sharpe</span><span>${SB.num(m.sharpe_ratio)}</span>
+                  <span title="Edge por operación: retorno total ÷ operaciones. Verde ≥ 0.70 % (etiqueta «Edge alto»), ámbar 0.30–0.69 %, rojo &lt; 0.30 %">Edge</span><span class="hb-edge ${r.edge?.level || ''}">${r.edge?.pct == null ? '—' : SB.num(r.edge.pct) + ' %'}</span>
                 </div>
                 <div>${segs(r)}</div>
                 <div style="font-size:11px">${runCell(r)}</div>

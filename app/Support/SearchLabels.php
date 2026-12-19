@@ -16,6 +16,10 @@ final class SearchLabels
     public const MAX_DD_PCT = 10.0;         // Drawdown bajo: caída máxima ≤ 10 %
     public const MIN_PF = 1.5;              // Profit Factor alto: ≥ 1,5
     public const LOSS_STREAK_MONTHS = 3;    // Alerta: 3 o más meses SEGUIDOS en negativo (más de 2 meses)
+    // p158 (D-94): Edge por operación = retorno total ÷ operaciones (2 decimales). Alto ≥ 0,70 (etiqueta y filtro);
+    // medio 0,30–0,69 y bajo < 0,30 solo colorean el número. El nivel se decide con el valor ya redondeado (el que se ve).
+    public const EDGE_HIGH_PCT = 0.70;
+    public const EDGE_MID_PCT = 0.30;
 
     /** clave => [icono, nombre]; el orden es el de la pantalla. «Robustez»: gana en la Prueba final y todos sus vecinos de zona ganan. */
     public const LABELS = [
@@ -25,6 +29,7 @@ final class SearchLabels
         'dd'     => ['🛡️', 'Drawdown bajo'],
         'pf'     => ['⚖️', 'Profit Factor alto'],
         'robust' => ['🧱', 'Robustez alta'],
+        'edge'   => ['🎯', 'Edge alto'],
     ];
 
     /**
@@ -47,9 +52,49 @@ final class SearchLabels
             'pf'     => $pf >= self::MIN_PF,
             'robust' => isset($row['test']['ret']) && (float) $row['test']['ret'] > 0 && is_array($zone)
                         && (int) ($zone['vecinos'] ?? 0) >= 1 && (int) ($zone['ganan'] ?? -1) === (int) $zone['vecinos'],
+            'edge'   => self::edgeLevel(self::edge($summary)) === 'high',
         ];
 
         return array_values(array_keys(array_filter($hit)));
+    }
+
+    /**
+     * p158 (D-94): etiquetas con el valor que las define, para los botones de filtro: clave => [icono, nombre, umbral].
+     * Los umbrales salen de las mismas constantes que deciden la etiqueta (un solo lugar).
+     */
+    public static function defs(): array
+    {
+        $n = fn (float $v, int $d = 0) => number_format($v, $d, '.', '');
+        $th = [
+            'gain'   => '> ' . $n(self::MIN_GAIN_PCT) . ' %',
+            'wr'     => '≥ ' . $n(self::MIN_WIN_RATE) . ' %',
+            'cons'   => '> ' . $n(self::MIN_CONSIST_PCT) . ' %',
+            'dd'     => '≤ ' . $n(self::MAX_DD_PCT) . ' %',
+            'pf'     => '≥ ' . $n(self::MIN_PF, 1),
+            'robust' => 'gana la prueba final y sus vecinos',
+            'edge'   => '≥ ' . $n(self::EDGE_HIGH_PCT, 2) . ' %',
+        ];
+
+        return array_map(fn ($k) => [self::LABELS[$k][0], self::LABELS[$k][1], $th[$k]], array_combine(array_keys(self::LABELS), array_keys(self::LABELS)));
+    }
+
+    /** p158 (D-94): Edge por operación en % (retorno total ÷ operaciones, 2 decimales); null sin operaciones. */
+    public static function edge(array $summary): ?float
+    {
+        $n = (int) ($summary['total_trades'] ?? 0);
+
+        return $n > 0 ? round((float) ($summary['total_return_pct'] ?? 0) / $n, 2) : null;
+    }
+
+    /** p158 (D-94): high (≥ 0,70) · mid (0,30–0,69) · low (< 0,30) · null sin operaciones. */
+    public static function edgeLevel(?float $edge): ?string
+    {
+        if ($edge === null) {
+            return null;
+        }
+        $e = round($edge, 2);
+
+        return $e >= self::EDGE_HIGH_PCT ? 'high' : ($e >= self::EDGE_MID_PCT ? 'mid' : 'low');
     }
 
     /** Alerta de pérdidas prolongadas (independiente de las etiquetas). */

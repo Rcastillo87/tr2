@@ -20,10 +20,10 @@ $check = function (string $name, bool $ok, $d = '') use (&$fails): void {
     $fails += $ok ? 0 : 1;
     printf("%s  %s%s\n", $ok ? 'PASS' : 'FAIL', $name, $d !== '' ? '  -> ' . json_encode($d, JSON_UNESCAPED_UNICODE) : '');
 };
-$base = ['total_return_pct' => 10.0, 'win_rate' => 40.0, 'consist_pct' => 50.0, 'max_drawdown_pct' => 20.0, 'profit_factor' => 1.2, 'total_trades' => 40];
+$base = ['total_return_pct' => 10.0, 'win_rate' => 40.0, 'consist_pct' => 50.0, 'max_drawdown_pct' => 20.0, 'profit_factor' => 1.2, 'total_trades' => 100];   // p158: 100 operaciones para que el Edge (retorno ÷ operaciones) no llegue a «alto» en estos casos
 $lab = fn (array $chg, array $row = []) => L::for(array_merge($base, $chg), $row);
 
-$check('E0: etiquetas y orden de la pantalla (sin «Muestra suficiente» ni «Equilibrada»)', array_keys(L::LABELS) === ['gain', 'wr', 'cons', 'dd', 'pf', 'robust']);
+$check('E0: etiquetas y orden de la pantalla (sin «Muestra suficiente» ni «Equilibrada»)', array_keys(L::LABELS) === ['gain', 'wr', 'cons', 'dd', 'pf', 'robust', 'edge']);   // p158 (D-94): + Edge alto
 $check('E1: una configuración normal no tiene etiquetas', $lab([]) === []);
 $check('E2: Ganancia alta solo por encima de 30 % (30 no; 30,01 sí)', $lab(['total_return_pct' => 30.0]) === [] && $lab(['total_return_pct' => 30.01]) === ['gain']);
 $check('E3: Win Rate alto desde 55 % (54,99 no; 55 sí)', $lab(['win_rate' => 54.99]) === [] && $lab(['win_rate' => 55.0]) === ['wr']);
@@ -59,14 +59,14 @@ $check('S3: p145 (D-86): la tabla de búsquedas con «Destacadas» se reemplazó
 
 $v = (string) file_get_contents("{$root}/resources/views/param-search/board.blade.php");
 $check('V2: filtros combinables: etiquetas = cumple TODAS y alerta (moneda, estrategia y temporalidad van en la dirección)',
-    str_contains($v, "const passes = r => [...labOn].every(k => (r.labels || []).includes(k)) && (!onlyLoss || r.loss_alert);")
+    str_contains($v, "const passes = r => [...labOn].every(k => (r.labels || []).includes(k));")   // p158 (D-94): sin filtro de pérdidas
     && str_contains($v, 'Etiquetas (cumple todas):'));
 $check('V3: las tarjetas muestran lo filtrado, con sus etiquetas y la alerta (p159: una sola vista)', str_contains($v, "const shown = rows.filter(passes);")
     && str_contains($v, "\$('sbBoardRows').innerHTML = list.map(r => {") && ! str_contains($v, 'sbBoardCards')
     && substr_count($v, '${labChips(r)}') === 1 && str_contains($v, 'meses seguidos perdiendo'));
 $check('V4: «Mostrando X de Y» y aviso si los filtros no dejan nada', str_contains($v, 'Mostrando ${shown.length} de ${rows.length}')
     && str_contains($v, 'Ninguna configuración cumple las etiquetas elegidas.'));
-$check('V6: los nombres llegan escapados', str_contains($v, '${LABELS[k][0]} ${SB.esc(LABELS[k][1])}') && str_contains($v, '`${ic} ${SB.esc(nm)}`'));
+$check('V6: los nombres llegan escapados', str_contains($v, '${LABELS[k][0]} ${SB.esc(LABELS[k][1])}') && str_contains($v, '`${ic} ${SB.esc(nm)} (${SB.esc(th)})`'));   // p158: con su umbral
 
 echo $fails === 0 ? "RESULTADO: TODO OK\n" : "RESULTADO: {$fails} FALLO(S)\n";
 exit($fails === 0 ? 0 : 1);

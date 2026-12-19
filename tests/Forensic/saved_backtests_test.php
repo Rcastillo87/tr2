@@ -30,11 +30,11 @@ namespace {
 
         $f = $S::filters(['strategy' => '7', 'paper' => 'active', 'origin' => 'unknown', 'symbol' => " ena'; drop", 'interval' => '24 0',
                           'labels' => ['pf', 'gain'], 'loss' => '1']);
-        $check('L1: filtros válidos se conservan; la moneda queda en letras y números en mayúsculas; p155: temporalidad, etiquetas y pérdidas',
+        $check('L1: filtros válidos se conservan; la moneda queda en letras y números en mayúsculas; p155: temporalidad y etiquetas; p158: «loss» se ignora',
             $f === ['strategy' => 7, 'paper' => 'active', 'origin' => 'unknown', 'symbol' => 'ENADROP', 'interval' => '240',
-                    'labels' => ['gain', 'pf'], 'loss' => true], $f);
+                    'labels' => ['gain', 'pf']], $f);
         $g = $S::filters(['strategy' => '7x', 'paper' => 'x', 'origin' => 'search ', 'symbol' => '', 'interval' => '', 'labels' => 'gain', 'loss' => 'si']);
-        $empty = ['strategy' => null, 'paper' => null, 'origin' => null, 'symbol' => null, 'interval' => null, 'labels' => [], 'loss' => false];
+        $empty = ['strategy' => null, 'paper' => null, 'origin' => null, 'symbol' => null, 'interval' => null, 'labels' => []];
         $check('L2: valores desconocidos = sin filtro (p155: sin selector de orden: el de «Resultados de búsqueda»)', $g === array_merge($empty, ['labels' => ['gain']]), $g);
         $check('L3: filtros vacíos', $S::filters([]) === $empty);
 

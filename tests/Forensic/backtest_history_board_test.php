@@ -98,20 +98,19 @@ if ($ok) {
     $check('A11: orden de «Resultados de búsqueda»: primero los que ganan la prueba final, luego retorno ↓ (sin tramos = no gana)',
         array_keys($list) === ['c', 'b', 'd', 'a'], array_keys($list));
     $r1 = ['labels' => ['gain', 'pf'], 'loss_alert' => false];
-    $check('A12: filtro: cumple TODAS las etiquetas elegidas; «solo pérdidas» exige la alerta',
-        $B::passes($r1, ['gain', 'pf'], false) && ! $B::passes($r1, ['gain', 'wr'], false) && $B::passes($r1, [], false)
-        && ! $B::passes($r1, [], true) && $B::passes(['labels' => [], 'loss_alert' => true], [], true));
+    $check('A12: filtro: cumple TODAS las etiquetas elegidas (p158, D-94: sin filtro de pérdidas prolongadas)',
+        $B::passes($r1, ['gain', 'pf']) && ! $B::passes($r1, ['gain', 'wr']) && $B::passes($r1, []));
 }
 
 // ── B. SavedBacktests ──
 $S = 'App\\Services\\SavedBacktests';
 $f = class_exists($S) ? $S::filters(['interval' => '240', 'labels' => ['gain', 'xx', 'pf'], 'loss' => '1', 'sort' => 'rating']) : [];
-$check('B1: filtros: temporalidad, etiquetas conocidas (las otras se ignoran) y «solo pérdidas»; sin selector de orden',
-    ($f['interval'] ?? null) === '240' && ($f['labels'] ?? null) === ['gain', 'pf'] && ($f['loss'] ?? null) === true
-    && ! array_key_exists('sort', $f) && class_exists($S) && $S::filters([])['labels'] === [] && $S::filters([])['loss'] === false, $f);
+$check('B1: filtros: temporalidad y etiquetas conocidas (las otras se ignoran); sin selector de orden; p158: «loss» se ignora',
+    ($f['interval'] ?? null) === '240' && ($f['labels'] ?? null) === ['gain', 'pf'] && ! array_key_exists('loss', $f)
+    && ! array_key_exists('sort', $f) && class_exists($S) && $S::filters([])['labels'] === [], $f);
 $sv = $read('app/Services/SavedBacktests.php');
 $check('B2: orden y filtro de etiquetas sobre TODO el conjunto filtrado (tope MAX_SORTED) y después la página',
-    str_contains($sv, "\$all = \$this->enrich(\$this->query(\$f)->limit(self::MAX_SORTED)->get())\n            ->filter(fn (array \$r) => BacktestBoard::passes(\$r, \$f['labels'], \$f['loss']))\n            ->sort(fn (array \$a, array \$b) => BacktestBoard::compare(\$a, \$b))->values();")
+    str_contains($sv, "\$all = \$this->enrich(\$this->query(\$f)->limit(self::MAX_SORTED)->get())\n            ->filter(fn (array \$r) => BacktestBoard::passes(\$r, \$f['labels']))\n            ->sort(fn (array \$a, array \$b) => BacktestBoard::compare(\$a, \$b))->values();")
     && str_contains($sv, "\$q->where('interval', \$f['interval']);"));
 $check('B3: la bandera usa la fecha de la búsqueda de origen; manual: la del backtest',
     str_contains($sv, "\$age = BacktestBoard::age(\$b->origin === BacktestOrigin::SEARCH && ! empty(\$meta['search_at'])\n                ? (string) \$meta['search_at'] : \$b->updated_at?->toIso8601String(), \$now);"));
@@ -129,10 +128,11 @@ $check('C2: se mantiene: enlace a la búsqueda de origen o «resultado borrado»
     && str_contains($v, "config #{{ implode(', #', \$r['config_ids']) }}") && str_contains($v, "<div id=\"bt-{{ \$r['id'] }}\" class=\"hb-row bt-card")
     && str_contains($v, "@include('param-search._cards')") && str_contains($read('resources/views/param-search/_cards.blade.php'), '.hb-row:target'));   // p159: estilos en el parcial compartido
 $check('C3: lo de «Resultados de búsqueda»: etiquetas que filtran (todas) + pérdidas prolongadas, banderas, configuración de color',
-    str_contains($v, "@foreach(\$labelDefs as \$k => [\$icon, \$name])") && str_contains($v, "\$labelUrl(null, true)")
-    && str_contains($v, '⚠️ Solo con pérdidas prolongadas') && str_contains($v, "class=\"hb-row bt-card {{ \$r['age'] ?? '' }}\"")
+    // p158 (D-94): cada etiqueta con su umbral; sin el filtro de pérdidas prolongadas (la alerta sigue en la tarjeta)
+    str_contains($v, "@foreach(\$labelDefs as \$k => [\$icon, \$name, \$threshold])") && str_contains($v, '{{ $icon }} {{ $name }} ({{ $threshold }})')
+    && ! str_contains($v, 'Solo con pérdidas prolongadas') && str_contains($v, "class=\"hb-row bt-card {{ \$r['age'] ?? '' }}\"")
     && str_contains($v, "SB.cfgTags(JSON.parse(el.dataset.cfg || '{}'))") && str_contains($v, "@include('param-search._helpers')")
-    && str_contains($ctl, "\$labelDefs = \\App\\Support\\SearchLabels::LABELS;"));
+    && str_contains($ctl, "\$labelDefs = \\App\\Support\\SearchLabels::defs();"));
 $check('C4: dos líneas: retorno + ganancia/mes, métricas (consistencia, PF, DD, trades + trades/mes, WR), tramos en barras, Paper, acciones; abajo configuración y etiquetas',
     str_contains($v, '<span>Backtest</span><span>Retorno ↓</span><span>Métricas</span><span>Tramos</span><span>Paper · prioridad en Real</span>')
     && str_contains($v, "{{ \$pct(\$r['ret_month'], 2) }} / mes") && str_contains($v, "{{ \$fmtTpm(\$r['tpm']) }}/mes")

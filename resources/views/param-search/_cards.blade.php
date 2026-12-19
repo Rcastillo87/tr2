@@ -25,5 +25,7 @@
     .hb-row.sel { border-top-color: #8B5CF6; border-right-color: #8B5CF6; border-bottom-color: #8B5CF6; background: #141626; }
     .hb-pick { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
     .hb-pick input { margin-top: 2px; flex: none; }
+    /* p158 (D-94): color del Edge por operación (alto ≥ 0,70 · medio 0,30–0,69 · bajo < 0,30) */
+    .hb-edge.high { color: var(--color-profit); } .hb-edge.mid { color: #F59E0B; } .hb-edge.low { color: var(--color-loss); }
     @media (max-width: 1100px) { .hb-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .hb-head { display: none !important; } }
 </style>

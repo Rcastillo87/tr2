@@ -44,8 +44,7 @@ class SavedBacktests
             'origin'   => array_key_exists($in['origin'] ?? '', self::ORIGINS) ? $in['origin'] : null,
             'symbol'   => $symbol !== '' ? substr($symbol, 0, 20) : null,
             'interval' => $interval !== '' ? substr($interval, 0, 4) : null,
-            'labels'   => $labels,   // p155: etiquetas que debe cumplir (todas)
-            'loss'     => ($in['loss'] ?? '') === '1',   // p155: solo con pérdidas prolongadas
+            'labels'   => $labels,   // p155: etiquetas que debe cumplir (todas); p158: el filtro de pérdidas prolongadas se quitó (D-94)
         ];
     }
 
@@ -104,7 +103,7 @@ class SavedBacktests
     {
         $page = max(1, $page);
         $all = $this->enrich($this->query($f)->limit(self::MAX_SORTED)->get())
-            ->filter(fn (array $r) => BacktestBoard::passes($r, $f['labels'], $f['loss']))
+            ->filter(fn (array $r) => BacktestBoard::passes($r, $f['labels']))
             ->sort(fn (array $a, array $b) => BacktestBoard::compare($a, $b))->values();
 
         return (new Paginator($all->forPage($page, self::PER_PAGE)->values(), $all->count(), self::PER_PAGE, $page,
@@ -188,6 +187,7 @@ class SavedBacktests
                 'tramos'      => $tramos,
                 'labels'      => BacktestBoard::labels($summary, $tramos, $meta),
                 'loss_alert'  => SearchLabels::lossAlert($summary),
+                'edge'        => ['pct' => SearchLabels::edge($summary), 'level' => SearchLabels::edgeLevel(SearchLabels::edge($summary))],   // p158 (D-94)
                 'detail'      => BacktestBoard::bySymbol($m, array_map('strval', $symbols)),
                 'cfg'         => $cp,
                 'age'         => $age['age'],

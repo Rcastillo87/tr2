@@ -41,7 +41,7 @@ class ParamSearchController extends Controller
 
         return view('param-search.board', [
             'filters'   => $this->boardFilters($request),
-            'labelDefs' => SearchLabels::LABELS,
+            'labelDefs' => SearchLabels::defs(),   // p158 (D-94): con el umbral de cada etiqueta
             'labels'    => ['15' => '15m', '60' => '1h', '120' => '2h', '240' => '4h', 'D' => '1D'],
         ]);
     }

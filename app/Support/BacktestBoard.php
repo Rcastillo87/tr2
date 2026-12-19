@@ -148,9 +148,9 @@ final class BacktestBoard
                                                 ['test' => $b['tramos']['test'] ?? null, 'summary' => $b['summary']]);
     }
 
-    /** Filtro de etiquetas de la pantalla: cumple TODAS las elegidas y, si se pide, la alerta de pérdidas prolongadas. */
-    public static function passes(array $row, array $labels, bool $onlyLoss): bool
+    /** Filtro de etiquetas de la pantalla: cumple TODAS las elegidas (p158, D-94: sin filtro de pérdidas prolongadas). */
+    public static function passes(array $row, array $labels): bool
     {
-        return array_diff($labels, $row['labels']) === [] && (! $onlyLoss || $row['loss_alert']);
+        return array_diff($labels, $row['labels']) === [];
     }
 }

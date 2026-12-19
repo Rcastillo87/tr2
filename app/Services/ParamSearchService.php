@@ -383,6 +383,8 @@ class ParamSearchService
                 // p139 (D-80): etiquetas (varias a la vez) y alerta de pérdidas prolongadas, calculadas con lo guardado
                 'labels'     => SearchLabels::for($summary, $row),
                 'loss_alert' => SearchLabels::lossAlert($summary),
+                // p158 (D-94): Edge por operación y su nivel (color del número; «Edge alto» va en las etiquetas)
+                'edge'       => ['pct' => SearchLabels::edge($summary), 'level' => SearchLabels::edgeLevel(SearchLabels::edge($summary))],
                 // detalle por moneda (filas de varias monedas)
                 'detail'     => array_map(fn ($s) => ['ret' => $s['ret'] ?? null, 'pf' => $s['pf'] ?? null, 'n' => $s['n'] ?? 0,
                                                       'dd' => $s['dd'] ?? null], $row['symbols']),

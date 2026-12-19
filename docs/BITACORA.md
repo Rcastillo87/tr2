@@ -7,7 +7,7 @@
 ---
 
 ## ▶ Próxima sesión (empezar aquí)
-**Estado al 19-dic:** p157 (documentación, `64ca52d`) y p159 («Resultados de búsqueda» con tarjetas, D-92) instalados; siguen los puntos 2–5 del requerimiento del 19-dic (etiquetas con valor, Edge, quitar el filtro de pérdidas, cierre manual en /trading), con las preguntas abiertas respondidas antes de construir. Antes: 09-dic (22:45 UTC), `main` = `44d985a` (p155), instalado con TODO OK. p140–p154 revisados el 06-dic
+**Estado al 19-dic:** p157 (documentación, `64ca52d`) y p159 («Resultados de búsqueda» con tarjetas, D-92, `e27d832`) y p158 (Edge, etiquetas con su umbral, sin filtro de pérdidas, D-94) instalados; sigue el punto 5 del requerimiento del 19-dic (cierre manual en /trading, p160), con sus preguntas respondidas antes de construir. Antes: 09-dic (22:45 UTC), `main` = `44d985a` (p155), instalado con TODO OK. p140–p154 revisados el 06-dic
 (`revisar_p140_153.sh`: commits, logs, estructura de la base y servicios OK); p155 (Historial con el diseño de
 «Resultados de búsqueda», D-91) instalado el 09-dic: 101 Python + 61 PHP, 117 vistas. Decisiones vigentes:
 `docs/DECISIONES_DUENO.md` (hasta D-91). Pendiente del dueño: revisar en pantalla el Historial nuevo.
@@ -47,6 +47,26 @@
 ## 2026-11-13 (Bogotá) — Validación del Informe Maestro de Auditoría (13-nov)
 
 ## Después del ciclo 6
+
+### Edge por operación, etiquetas con su umbral y sin filtro de pérdidas (p158) — 19-dic · D-94
+- **Pedido del dueño (requerimiento del 19-dic, puntos 2–4, aclarado en el chat):** Edge = retorno total ÷ operaciones como un
+  valor más de «Métricas» en las dos listas, con el número en verde (≥ 0,70 %), ámbar (0,30–0,69 %) o rojo (< 0,30 %); solo
+  con Edge alto, la etiqueta «🎯 Edge alto», que filtra; los botones de filtro con el umbral de cada etiqueta; fuera el filtro
+  «Solo con pérdidas prolongadas» (la alerta queda en la tarjeta). Sin estrellas ni orden nuevos.
+- **Datos antes de fijar los umbrales (lectura de solo lectura, 19-dic):** 41 backtests guardados: alto 14 (0,71–2,00 %,
+  mediana 1,01), medio 17 (0,34–0,68, mediana 0,44), bajo 10 (0,08–0,27, mediana 0,21); todos con riesgo 1 % por operación
+  (el Edge es comparable entre ellos).
+- **Código:** `SearchLabels::edge()` / `edgeLevel()` (el nivel se decide con el valor redondeado que se ve: 0,695 → 0,70 alto),
+  `EDGE_HIGH_PCT = 0.70`, `EDGE_MID_PCT = 0.30`, etiqueta `edge` en `LABELS` y en `for()`; `SearchLabels::defs()` da cada
+  etiqueta con su umbral, armado con las mismas constantes que la deciden. `displayRows` y `SavedBacktests` entregan
+  `edge` (valor y nivel); `BacktestBoard::passes()` sin el parámetro de pérdidas; `SavedBacktests::filters()` sin `loss` (una
+  dirección vieja con `loss=1` se ignora). Vistas: Edge en «Métricas» con `.hb-edge.high|mid|low` (en `param-search/_cards`);
+  botones de filtro con «(umbral)»; sin el botón de pérdidas. En el Historial, un backtest anterior a D-70 muestra «≈» en el Edge.
+- **Pruebas:** `search_edge_labels_test.php` (nueva; con el código anterior falla; mutaciones 12/12). Ajustadas:
+  `search_labels_test` (E0 con `edge`; base con 100 operaciones para que el Edge no llegue a alto en los casos de umbral; V2,
+  V6), `backtest_history_board_test` (A12, B1, B2, C3) y `saved_backtests_test` (L1–L3). Arnés con Playwright de
+  «Resultados de búsqueda» (1280 y 390 px): 28/28. Regresión según D-93: solo PHP (no cambia Python).
+- Solo PHP, vistas y documentos: sin migración ni reinicios.
 
 ### «Resultados de búsqueda» con las tarjetas del Historial (p159) — 19-dic · D-92
 - **Pedido del dueño (requerimiento del 19-dic, punto 1):** que `/strategies/resultados` se vea como `/backtesting/history`,

@@ -138,7 +138,7 @@ contabilidad muestra NUEVO-04/05 como categoría propia: **35 + 14 + 2 + 1 + 2 =
 | N-15 | Backfill con fecha sin zona | Corregido (UTC; servidor ya en UTC: defensa) | p41 `b64b4ce`, p44 | `engine_hardening_test.py` |
 | N-16 | `exit_time` Real = hora de proceso | Corregido (hora del cierre en Bybit o de ejecución de la orden) | p37 `7abfa89` | `real_close_accounting_test.py` |
 
-## Pruebas de la regresión (todas en TODO OK en el servidor; lista al 19-dic, p159)
+## Pruebas de la regresión (todas en TODO OK en el servidor; lista al 19-dic, p158)
 
 101 Python: `search_min_reason_migration_test search_audit_test search_cleanup_migration_test search_engine_v5_test
 search_rerun_migration_test search_deletions_migration_test preferred_config_test paper_pause_test audit_p141_test
@@ -162,7 +162,7 @@ real_protection_test allow_short_test real_opposite_test paper_opposite_test pap
 real_recovery_test broker_events_test risk_limits_test strategy_parity_test engine_rules_test engine_speed_parity_test
 filters_v2_test bars_order_test`.
 
-62 PHP: `search_board_cards_test backtest_history_board_test search_minimums_screens_test project_cleanup_test search_coverage_test search_cleanup_test
+63 PHP: `search_edge_labels_test search_board_cards_test backtest_history_board_test search_minimums_screens_test project_cleanup_test search_coverage_test search_cleanup_test
 search_speed_test search_rerun_test search_cleaner_test search_board_test preferred_config_test paper_pause_test
 return_link_test search_floating_dd_test search_unified_test search_labels_test search_history_paging_test
 strategy_pause_test staged_search_laravel_test backtest_partial_tp_form_test search_result_summary_test
