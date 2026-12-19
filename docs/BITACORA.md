@@ -7,7 +7,7 @@
 ---
 
 ## ▶ Próxima sesión (empezar aquí)
-**Estado al 19-dic:** p157 (documentación, `64ca52d`) y p159 («Resultados de búsqueda» con tarjetas, D-92, `e27d832`) y p158 (Edge, etiquetas con su umbral, sin filtro de pérdidas, D-94) instalados; y p160 (cierre manual en /trading, D-95) instalados: el requerimiento del 19-dic queda completo. p161 (Trading › Cuentas con las tarjetas del Historial, D-96) p162 (la cuenta no cambia el estado de sus suscripciones, D-97) y p163 (filtros, orden por moneda y prioridad, acordeón; D-98). p164 (calidad de señal) instalado, medido y retirado con su commit borrado (p165, D-99: no se implementa). p166 (D-100): backtests con velas de 1m para monedas nuevas, aviso «NO CONFIABLE» sin bloqueos, #134 pausada. **Pendientes:** volver a guardar el backtest #196 (#128); medir topes de riesgo abierto de la cartera (script suelto). p160 aceptado (cierre manual probado en la Demo). Antes: 09-dic (22:45 UTC), `main` = `44d985a` (p155), instalado con TODO OK. p140–p154 revisados el 06-dic
+**Estado al 19-dic:** p157 (documentación, `64ca52d`) y p159 («Resultados de búsqueda» con tarjetas, D-92, `e27d832`) y p158 (Edge, etiquetas con su umbral, sin filtro de pérdidas, D-94) instalados; y p160 (cierre manual en /trading, D-95) instalados: el requerimiento del 19-dic queda completo. p161 (Trading › Cuentas con las tarjetas del Historial, D-96) p162 (la cuenta no cambia el estado de sus suscripciones, D-97) y p163 (filtros, orden por moneda y prioridad, acordeón; D-98). p164 (calidad de señal) instalado, medido y retirado con su commit borrado (p165, D-99: no se implementa). p166 (D-100): backtests con velas de 1m para monedas nuevas, aviso «NO CONFIABLE» sin bloqueos, #134 pausada. **Pendientes (al 19-dic 16:10 UTC):** (1) del dueño: guardar los backtests #218 (#134, −28 %, sigue pausada) y #196 (#128, +56 %), ya vueltos a correr con velas de 1m; volver a correr las búsquedas de HYPE H4 (FSupertrend 72h para reemplazar a la #134; Cruce de Medias opcional); no implementar resultados viejos de búsqueda de HYPE (inflados); (2) antes de Real: medir topes de riesgo abierto de la cartera (script suelto); decidir qué hacer con las frágiles #131, #133, #118, #93 y #137 (los filtros BTC/macro no las mejoran); (3) opcional, con OK del dueño: mostrar el trailing en la línea «Configuración» del resultado del backtest. p160 aceptado (cierre manual probado en la Demo). Antes: 09-dic (22:45 UTC), `main` = `44d985a` (p155), instalado con TODO OK. p140–p154 revisados el 06-dic
 (`revisar_p140_153.sh`: commits, logs, estructura de la base y servicios OK); p155 (Historial con el diseño de
 «Resultados de búsqueda», D-91) instalado el 09-dic: 101 Python + 61 PHP, 117 vistas. Decisiones vigentes:
 `docs/DECISIONES_DUENO.md` (hasta D-91). Pendiente del dueño: revisar en pantalla el Historial nuevo.
@@ -47,6 +47,18 @@
 ## 2026-11-13 (Bogotá) — Validación del Informe Maestro de Auditoría (13-nov)
 
 ## Después del ciclo 6
+
+### Verificación de p166 en pantalla y pendientes — 19-dic (sin cambios de código)
+- **#134 (backtest #218)** vuelto a correr en la pantalla: −27,96 %, 964 operaciones, 41,49 % ganadas, PF 0,72, sin aviso
+  «NO CONFIABLE» (usó velas de 1m): igual que el diagnóstico. Causa de la diferencia con el +100 % guardado: trailing fijo
+  de 1 % activo desde la entrada; con vela grande el trailing se medía desde el máximo de cada vela H4 (capturaba casi
+  toda la subida), con 1m se ve que HYPE se mueve más de 1 % en minutos y el trailing cierra enseguida. El trailing no
+  aparece en la línea «Configuración» del resultado (mejora opcional propuesta).
+- **#128 (backtest #196)** vuelto a correr: +56,05 %, 74 operaciones, 33,78 % ganadas, PF 1,94, caída 6,31 %, 4,8 estrellas:
+  igual que el diagnóstico; se queda.
+- **Búsquedas de HYPE:** todas las anteriores a p166 se hicieron con vela grande (HYPE empezó a cotizar dentro del periodo):
+  su ranking favorecía trailing ajustado y break-even. Se recomendó volver a correr FSupertrend 72h y Cruce de Medias en
+  HYPE H4; las demás monedas ya usaban velas de 1m (diagnóstico de las 23).
 
 ### Backtests confiables con velas de 1 minuto; #134 pausada (p166) — 19-dic · D-100
 - **Revisión de filtros** (script suelto `/root/revision_filtros.py`, solo lectura; resultado en
