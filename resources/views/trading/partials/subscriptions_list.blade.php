@@ -15,9 +15,12 @@
             'id' => (int) $s->id, 'symbol' => (string) $s->symbol, 'strategy' => $subName($s),
             'status' => (string) $s->status, 'retire_on_close' => (bool) $s->retire_on_close,
         ])->values()->all());
+        // p163 (D-98): por moneda (A → Z) y luego prioridad (★ primero), con las monedas suscritas en esta cuenta
         $groupedSubs = $account->subscriptions->groupBy(function($sub) {
             return $sub->paperStrategyConfig?->backtest_id ?? trim(explode(' — ', $sub->strategy)[0]);
-        });
+        })->sort(fn ($a, $b) => \App\Support\CoinPriorityOrder::compare(
+            ['symbols' => $a->pluck('symbol')->all(), 'preferred' => $a->filter(fn ($s) => (bool) $s->paperStrategyConfig?->preferred)->pluck('symbol')->all(), 'id' => (int) $a->min('id')],
+            ['symbols' => $b->pluck('symbol')->all(), 'preferred' => $b->filter(fn ($s) => (bool) $s->paperStrategyConfig?->preferred)->pluck('symbol')->all(), 'id' => (int) $b->min('id')]));
         $cards = $cards ?? app(\App\Services\SavedBacktests::class)->cardsByIds(
             $account->subscriptions->map(fn ($s) => $s->paperStrategyConfig?->backtest_id)->all());
         $ivl = \App\Support\StrategyLabel::INTERVAL_LABELS;
@@ -51,6 +54,9 @@
             @endphp
             @include('trading.partials._config_card', [
                 'r' => $r, 'title' => $title, 'subtitle' => $subtitle, 'anon' => $anon,
+                // p163 (D-98): datos de los filtros (el de estrategia solo para el admin, D-72)
+                'filter' => ['acc' => $account->id, 'coins' => $subs->pluck('symbol')->unique()->values()->all(), 'iv' => (string) $interval,
+                             'labels' => $r['labels'] ?? [], 'sid' => $anon ? null : $baseName],
                 'side' => 'trading.partials._sub_coins',
                 'sideData' => ['subs' => $subs, 'rows' => $rows, 'account' => $account, 'subName' => $subName, 'liveSubs' => $liveSubs],
             ])

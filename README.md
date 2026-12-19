@@ -385,13 +385,14 @@ En `tests/Forensic/`. Las `.py` se corren desde `python-engine/` (`venv/bin/pyth
 | `real_manual_close_test.py`, `real_manual_close_laravel_test.php` | Cierre manual en /trading: solo `open` y de cuentas propias, turno de la cuenta, sin doble orden, estado cerrada / rechazada / sin confirmar, auditoría (D-95) |
 | `accounts_cards_test.php` | Trading › Cuentas con las tarjetas del Historial: una pasada de datos, inversionista sin configuración (sí riesgo), mismas funciones, estado de monedas y del botón de agregar (D-96) |
 | `account_pause_subs_test.php` | Pausar o reanudar la cuenta no cambia el estado de sus suscripciones; 🗑️ deshabilitado con operación abierta (D-97) |
+| `accounts_filters_test.php` | Trading › Cuentas: orden por moneda y prioridad, filtros (afuera para todas las cuentas y en el modal) sin nombres para el inversionista, acordeón por cuenta (D-98) |
 | `search_edge_labels_test.php` | Edge por operación (cálculo, bordes, color, etiqueta y filtro «Edge alto»), etiquetas con su umbral y sin filtro de pérdidas prolongadas (D-94) |
 | `search_board_cards_test.php` | «Resultados de búsqueda» con las tarjetas del Historial, Win rate y Sharpe, sin perder funciones; un solo lugar para el diseño (D-92) |
 | `trades_per_month_test.php` | Trades/mes de cada config Paper: por moneda, sin el cierre forzado, sobre el rango real; conteos incoherentes se descartan (RQ-01.1) |
 
 \* Integración: Laravel + base real dentro de una transacción que se revierte; corren al instalar su parche.
 
-Regresión oficial (102 Python + 66 PHP, al 19-dic): lista en `docs/CERTIFICACION_AUDITORIA.md`.
+Regresión oficial (102 Python + 67 PHP, al 19-dic): lista en `docs/CERTIFICACION_AUDITORIA.md`.
 
 ---
 

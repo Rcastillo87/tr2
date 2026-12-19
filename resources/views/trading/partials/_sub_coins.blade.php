@@ -5,13 +5,15 @@
         $row = $rows[$sub->id];
         $note = \App\Support\SubscriptionRows::sharedNote($row['shares']);
         $coin = str_replace('USDT', '', $sub->symbol);
+        // p163 (D-98): la ★ preferida de su moneda para Real (D-85) explica el orden de la lista
+        $isPref = (bool) $sub->paperStrategyConfig?->preferred;
     @endphp
-    <div class="acc-coin {{ $row['state'] }}" data-sub-row="{{ $sub->id }}">
+    <div class="acc-coin {{ $row['state'] }}" data-sub-row="{{ $sub->id }}" data-coin="{{ $sub->symbol }}" data-state="{{ $row['state'] }}">
         @if ($row['state'] === 'retiring')
-            <span class="acc-coin-name"><b>{{ $coin }}</b> <span class="acc-st retiring">{{ $row['label'] }}</span>
+            <span class="acc-coin-name"><b>{{ $coin }}</b> <span class="acc-st retiring">{{ $row['label'] }}</span>@if($isPref) <span class="acc-pref" title="Preferida de su moneda en Real: si dos dan señal a la vez, abre esta">★ prioridad</span>@endif
                 <span class="sb-sub">Quitada de Paper · su operación sigue hasta el SL/TP</span></span>
         @else
-            <span class="acc-coin-name"><b>{{ $coin }}</b> <span class="acc-st {{ $row['state'] }}">{{ $row['label'] }}</span></span>
+            <span class="acc-coin-name"><b>{{ $coin }}</b> <span class="acc-st {{ $row['state'] }}">{{ $row['label'] }}</span>@if($isPref) <span class="acc-pref" title="Preferida de su moneda en Real: si dos dan señal a la vez, abre esta">★ prioridad</span>@endif</span>
             <span class="acc-coin-actions">
                 <form method="POST" action="{{ route('trading.subscriptions.toggle', [$account, $sub]) }}" class="inline"
                       onsubmit="return confirmSubToggle(event, @js($subName($sub)), {{ $row['state'] === 'active' ? 'true' : 'false' }}, @js(implode(', ', $row['shares'])))">

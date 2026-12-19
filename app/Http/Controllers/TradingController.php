@@ -309,6 +309,8 @@ class TradingController extends Controller
             return [
                 'id' => $first->id,
                 'config_ids' => $group->pluck('id')->toArray(),
+                // p163 (D-98): monedas donde esta configuración es la ★ preferida para Real (D-85)
+                'preferred' => $group->filter(fn ($c) => (bool) $c->preferred)->pluck('symbol')->map(fn ($s) => (string) $s)->values()->all(),
                 'display_name' => $displayName,
                 'backtest' => $backtest,
                 'symbols' => $symbols,
@@ -330,15 +332,8 @@ class TradingController extends Controller
         $cards = app(\App\Services\SavedBacktests::class)->cardsByIds(
             $accounts->flatMap(fn ($a) => $a->subscriptions->map(fn ($s) => $s->paperStrategyConfig?->backtest_id))
                 ->merge($groupedConfigs->map(fn ($g) => $g['backtest']?->id))->filter()->unique()->all());
-        // Modal en el orden del Historial (gana la prueba final -> retorno -> estrellas); sin backtest guardado, al final
-        $groupedConfigs = $groupedConfigs->sort(function ($a, $b) use ($cards) {
-            $ca = $cards[$a['backtest']?->id ?? 0] ?? null;
-            $cb = $cards[$b['backtest']?->id ?? 0] ?? null;
-            if ($ca === null || $cb === null) {
-                return ($ca === null) <=> ($cb === null) ?: $a['id'] <=> $b['id'];
-            }
-            return \App\Support\BacktestBoard::compare($ca, $cb) ?: $a['id'] <=> $b['id'];
-        })->values();
+        // p163 (D-98): modal por moneda (A → Z) y luego prioridad (★ primero), como la lista de suscripciones
+        $groupedConfigs = $groupedConfigs->sort(fn ($a, $b) => \App\Support\CoinPriorityOrder::compare($a, $b))->values();
 
         $availableConfigsByAccount = [];
         $subscribedByAccount = $accounts->mapWithKeys(fn ($a) => [

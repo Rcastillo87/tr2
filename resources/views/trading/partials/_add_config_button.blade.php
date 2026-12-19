@@ -9,3 +9,7 @@
     <button type="submit" class="acc-add">+ Agregar a la cuenta</button>
 </form>
 <span class="sb-sub acc-add-hint">@unless($anon)config #{{ implode(', #', $group['config_ids']) }}@endunless</span>
+@if(! empty($group['preferred']))
+    {{-- p163 (D-98): ★ preferida de su moneda para Real (D-85) --}}
+    <span class="sb-sub acc-add-hint"><span class="acc-pref" title="Preferida de su moneda en Real: si dos dan señal a la vez, abre esta">★ prioridad</span> {{ implode(', ', array_map(fn ($s) => str_replace('USDT', '', $s), $group['preferred'])) }}</span>
+@endif

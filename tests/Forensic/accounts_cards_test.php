@@ -3,7 +3,7 @@
  * p161 (dueño 19-dic, D-96): Trading › Cuentas — «Configuraciones suscritas» y el modal «Agregar configuración» con las
  * tarjetas del Historial / «Resultados de búsqueda», sin cambiar su configuración ni su funcionamiento.
  *
- * A1 los datos salen de una sola pasada (SavedBacktests::cardsByIds) para la lista y el modal; el modal en el orden del Historial
+ * A1 los datos salen de una sola pasada (SavedBacktests::cardsByIds) para la lista y el modal; el modal se ordena antes de repartirlo
  * A2 cardsByIds: ids saneados, sin consulta si no hay ids, mismas consultas agregadas de enrich() (sin N+1)
  * A3 la lista usa la tarjeta compartida; al refrescar por AJAX calcula sus tarjetas ella misma
  * A4 tarjeta: estrellas, retorno y promedio al mes, Métricas (con Win rate, Sharpe y Edge de color), tramos, etiquetas y alerta
@@ -44,10 +44,11 @@ $add = $read('resources/views/trading/partials/_add_config_button.blade.php');
 $css = $read('resources/views/trading/partials/_account_cards_css.blade.php');
 $subCtl = $read('app/Http/Controllers/RealStrategySubscriptionController.php');
 
-$check('A1: una pasada de tarjetas para lista y modal, y el modal en el orden del Historial',
+// p163 (D-98): el orden del modal pasó a «moneda y luego prioridad» (lo prueba accounts_filters_test)
+$check('A1: una pasada de tarjetas para lista y modal, y el modal ordenado antes de repartirlo por cuenta',
     substr_count($acts, '->cardsByIds(') === 1 && str_contains($acts, '$a->subscriptions->map(fn ($s) => $s->paperStrategyConfig?->backtest_id)')
     && str_contains($acts, "->merge(\$groupedConfigs->map(fn (\$g) => \$g['backtest']?->id))")
-    && str_contains($acts, '\App\Support\BacktestBoard::compare($ca, $cb)') && str_contains($acts, "'cards' => \$cards,")
+    && str_contains($acts, '\App\Support\CoinPriorityOrder::compare($a, $b)') && str_contains($acts, "'cards' => \$cards,")
     && strpos($acts, '$groupedConfigs = $groupedConfigs->sort(') < strpos($acts, '$availableConfigsByAccount[$account->id] = $groupedConfigs->filter('));
 $check('A2: cardsByIds sanea ids, no consulta sin ids y usa enrich() con whereIn (sin N+1)',
     str_contains($byIds, "fn (int \$id) => \$id > 0") && (bool) preg_match('/if \(\$ids === \[\]\) \{\s*return \[\];\s*\}/', $byIds)

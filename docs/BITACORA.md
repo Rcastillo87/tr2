@@ -7,7 +7,7 @@
 ---
 
 ## ▶ Próxima sesión (empezar aquí)
-**Estado al 19-dic:** p157 (documentación, `64ca52d`) y p159 («Resultados de búsqueda» con tarjetas, D-92, `e27d832`) y p158 (Edge, etiquetas con su umbral, sin filtro de pérdidas, D-94) instalados; y p160 (cierre manual en /trading, D-95) instalados: el requerimiento del 19-dic queda completo. p161 (Trading › Cuentas con las tarjetas del Historial, D-96) y p162 (la cuenta no cambia el estado de sus suscripciones, D-97). p160 aceptado (cierre manual probado en la Demo). Antes: 09-dic (22:45 UTC), `main` = `44d985a` (p155), instalado con TODO OK. p140–p154 revisados el 06-dic
+**Estado al 19-dic:** p157 (documentación, `64ca52d`) y p159 («Resultados de búsqueda» con tarjetas, D-92, `e27d832`) y p158 (Edge, etiquetas con su umbral, sin filtro de pérdidas, D-94) instalados; y p160 (cierre manual en /trading, D-95) instalados: el requerimiento del 19-dic queda completo. p161 (Trading › Cuentas con las tarjetas del Historial, D-96) p162 (la cuenta no cambia el estado de sus suscripciones, D-97) y p163 (filtros, orden por moneda y prioridad, acordeón; D-98). p160 aceptado (cierre manual probado en la Demo). Antes: 09-dic (22:45 UTC), `main` = `44d985a` (p155), instalado con TODO OK. p140–p154 revisados el 06-dic
 (`revisar_p140_153.sh`: commits, logs, estructura de la base y servicios OK); p155 (Historial con el diseño de
 «Resultados de búsqueda», D-91) instalado el 09-dic: 101 Python + 61 PHP, 117 vistas. Decisiones vigentes:
 `docs/DECISIONES_DUENO.md` (hasta D-91). Pendiente del dueño: revisar en pantalla el Historial nuevo.
@@ -47,6 +47,25 @@
 ## 2026-11-13 (Bogotá) — Validación del Informe Maestro de Auditoría (13-nov)
 
 ## Después del ciclo 6
+
+### Filtros, orden por moneda y prioridad, y acordeón en Trading › Cuentas (p163) — 19-dic · D-98
+- **Pedido del dueño:** filtros en «Agregar configuración» y en Trading › Cuentas, sin nombres de estrategias para el
+  inversionista. Respuestas: «Añadir todas» tal cual (todas); orden por moneda y después la prioridad; el filtro de las
+  suscripciones afuera, porque con otro broker aparecen otras suscripciones; acordeón por cuenta (el dueño recordaba que
+  quedó pendiente de versiones anteriores; no estaba escrito en DECISIONES, BITACORA ni en el historial del repositorio),
+  desplegadas al cargar y sin recordar nada. Maqueta aprobada.
+- **Orden:** `App\Support\CoinPriorityOrder` (puro): primera moneda A → Z, la ★ de esa moneda primero (D-85), id. El modal
+  (`TradingController::accounts`, con `preferred` por grupo) y la lista (con las monedas suscritas en la cuenta) lo usan.
+- **Filtros (en la página, sin servidor):** `accBuildBar` arma las opciones con los datos de las tarjetas (`data-f-coins`,
+  `data-f-iv`, `data-f-labels`, `data-f-acc` y, solo admin, `data-f-sid`); Estado mira las filas de moneda (con la moneda
+  elegida si la hay); etiquetas con su umbral (`SearchLabels::defs`), todas a la vez; aviso sin resultados; se rearma tras
+  agregar por AJAX y al cerrar el modal; el del modal se limpia al abrirlo. Sin `localStorage`.
+- **Acordeón:** botón en el encabezado (`aria-expanded`), cuerpo `acc-body-N`; resumen `acc-sum-N` con las mismas
+  unidades que «Configuraciones suscritas (N)».
+- **Pruebas:** `accounts_filters_test.php` (F1–F10, con el orden probado con datos; con el código anterior falla;
+  mutaciones 12/12). `accounts_cards_test` A1 ajustada (el orden del modal cambió por esta decisión). Render local con
+  Blade real (admin e inversionista, dos cuentas, 1280 y 390 px): filtros, acordeón, modal y refresco por AJAX simulados;
+  la página del inversionista no lleva ningún nombre de estrategia. Regresión según D-93: solo PHP. Sin reinicios.
 
 ### La cuenta no cambia el estado de sus suscripciones; 🗑️ deshabilitado con operación abierta (p162) — 19-dic · D-97
 - **Reporte del dueño:** (1) pausar la cuenta cambiaba el estado de todas las suscripciones: debe haber un interruptor general

@@ -21,7 +21,11 @@
     $starColor = \App\Helpers\RatingHelper::getColor($rating);
     $stars = (int) round($rating);
 @endphp
-<div @if(!empty($rowId)) id="{{ $rowId }}" @endif class="hb-row acc-card {{ $r['age'] ?? '' }} {{ $rowClass ?? '' }}">
+{{-- p163 (D-98): $filter = datos para los filtros de la página (moneda, temporalidad, etiquetas, cuenta y, solo admin, estrategia) --}}
+<div @if(!empty($rowId)) id="{{ $rowId }}" @endif class="hb-row acc-card {{ $r['age'] ?? '' }} {{ $rowClass ?? '' }}"
+     @isset($filter) data-f-coins="{{ json_encode(array_values($filter['coins'])) }}" data-f-iv="{{ $filter['iv'] }}"
+     data-f-labels="{{ json_encode(array_values($filter['labels'])) }}"@isset($filter['acc']) data-f-acc="{{ $filter['acc'] }}"@endisset
+     @if(! $anon && ($filter['sid'] ?? null) !== null) data-f-sid="{{ $filter['sid'] }}"@endif @endisset>
     <div class="hb-grid acc-grid">
         {{-- Configuración: nombre (anónimo para el inversionista) y estrellas --}}
         <div style="font-size:12px">

@@ -32,4 +32,24 @@
     @media (max-width: 1100px) { .hb-grid.acc-grid > :last-child { grid-column: 1 / -1; } }
     @media (max-width: 640px) { .hb-grid.acc-grid { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); }
                               .hb-grid.acc-grid > :nth-child(3), .hb-grid.acc-grid > :nth-child(4) { grid-column: 1 / -1; } }
+    /* p163 (D-98): filtros (lista de todas las cuentas y modal), acordeón de cada cuenta y ★ prioridad */
+    .acc-flt { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; padding: 10px 12px; margin-bottom: 12px; background: var(--color-surface-raised);
+               border: 1px solid var(--color-border-soft); border-radius: 8px; }
+    .acc-flt label { display: flex; flex-direction: column; gap: 3px; font-size: 10px; color: var(--color-text-muted); flex: 0 1 160px; }
+    .acc-flt select { background: var(--color-surface); color: var(--color-text-primary); border: 1px solid var(--color-border-strong); border-radius: 6px;
+                      padding: 6px 8px; font-size: 12px; min-height: 34px; width: 100%; }
+    .acc-flt-labs { display: flex; flex-wrap: wrap; gap: 4px; flex-basis: 100%; }
+    .acc-flt-labs .hb-lab { min-height: 28px; cursor: pointer; }
+    .acc-flt-foot { flex-basis: 100%; font-size: 11px; color: var(--color-text-muted); }
+    .acc-flt-foot b { color: var(--color-text-primary); font-weight: 500; }
+    .acc-flt-clear { background: none; border: 0; color: var(--color-info); font-size: 11px; padding: 4px 0; min-height: 28px; }
+    .acc-hide { display: none !important; }
+    .acc-empty { text-align: center; padding: 14px; font-size: 12px; color: var(--color-text-muted); border: 1px dashed var(--color-border-strong); border-radius: 8px; margin-bottom: 8px; }
+    .acc-t { background: none; border: 0; color: inherit; padding: 4px 0; min-height: 36px; text-align: left; }
+    .acc-chev { display: inline-block; width: 14px; color: var(--color-text-muted); transition: transform .15s; }
+    .acc-t[aria-expanded="true"] .acc-chev { transform: rotate(90deg); }
+    .acc-sum { font-size: 11px; color: var(--color-text-muted); }
+    .acc-sum b { color: var(--color-text-primary); font-weight: 500; }
+    .acc-pref { font-size: 10px; padding: 1px 6px; border-radius: 999px; background: #3A2E12; color: #F5C451; border: 1px solid #5A4A1E; white-space: nowrap; }
+    @media (max-width: 640px) { .acc-flt label { flex: 1 1 140px; } }
 </style>

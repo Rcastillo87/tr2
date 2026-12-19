@@ -74,11 +74,16 @@
 </div>
 
 {{-- Lista de cuentas --}}
+{{-- p163 (D-98): un solo filtro para las suscripciones de todas las cuentas (lo arma accFilter() con los datos de las tarjetas) --}}
+@if ($accounts->contains(fn ($a) => $a->subscriptions->isNotEmpty()))
+    <div class="acc-flt" id="subsFilter" data-kind="subs" aria-label="Filtros de las suscripciones de todas las cuentas"></div>
+@endif
 @forelse ($accounts as $account)
-    <div class="rounded-lg border mb-4" style="background:var(--color-surface); border-color:var(--color-border-soft);">
-        {{-- Header --}}
-        <div class="flex items-center justify-between px-4 py-3 border-b" style="border-color:var(--color-border-soft);">
-            <div class="flex items-center gap-2">
+    <div class="rounded-lg border mb-4 acc-account" data-acc="{{ $account->id }}" data-label="{{ $account->label }}" style="background:var(--color-surface); border-color:var(--color-border-soft);">
+        {{-- Header (p163: acordeón; arranca desplegada y no se recuerda) --}}
+        <div class="flex items-center justify-between flex-wrap gap-2 px-4 py-3 border-b" style="border-color:var(--color-border-soft);">
+            <button type="button" class="acc-t flex items-center gap-2" aria-expanded="true" aria-controls="acc-body-{{ $account->id }}" onclick="toggleAccountBody(this)">
+                <span class="acc-chev" aria-hidden="true">▸</span>
                 <span class="font-medium text-sm" style="color:var(--color-text-primary);">{{ $account->label }}</span>
                 <span class="px-2 py-0.5 rounded text-[10px] font-medium" style="background:{{ $account->status === 'active' ? '#16331F' : '#33221B' }}; color:{{ $account->status === 'active' ? 'var(--color-profit)' : '#F59E0B' }};">
                     {{ $account->status === 'active' ? 'Activa' : 'Pausada' }}
@@ -86,7 +91,8 @@
                 <span class="text-[10px]" style="color:var(--color-text-muted);">
                     ({{ ucfirst($account->broker) }} {{ strtoupper($account->account_type) }})
                 </span>
-            </div>
+            </button>
+            <span class="acc-sum" id="acc-sum-{{ $account->id }}"></span>
             <div class="flex items-center gap-2">
                 <form method="POST" action="{{ route('trading.accounts.toggle-status', $account) }}">
                     @csrf @method('PATCH')
@@ -104,7 +110,7 @@
         </div>
 
         {{-- Body: Suscripciones --}}
-        <div class="p-4">
+        <div class="p-4" id="acc-body-{{ $account->id }}">
             <div class="flex items-center justify-between mb-3">
                 <h4 class="text-[11px] font-medium" style="color:var(--color-text-secondary);">
                     Configuraciones suscritas (<span id="account-count-{{ $account->id }}">{{ $account->subscriptions->count() }}</span>)
@@ -149,7 +155,7 @@
                         <div class="flex items-center justify-between flex-wrap gap-2 mb-3">
                             <span class="text-[11px]" style="color:var(--color-text-muted);">
                                 Disponibles: <b id="availCount_{{ $account->id }}" style="color:var(--color-text-primary);">{{ $availableConfigsByAccount[$account->id]->count() }}</b>
-                                · en el orden del Historial (gana la prueba final → retorno → estrellas)
+                                · por moneda y luego prioridad (★)
                             </span>
                             <form method="POST" action="{{ route('trading.subscriptions.store-all', $account) }}" id="addAllForm_{{ $account->id }}" onsubmit="submitAddAllForm(event, this, {{ $account->id }})">
                                 @csrf
@@ -159,7 +165,9 @@
                             </form>
                         </div>
                         {{-- p161 (D-96): tarjetas del Historial; D-72: el inversionista no ve el nombre ni la configuración (sí el riesgo) --}}
-                        <div class="hb-grid acc-grid hb-head"><span>Configuración</span><span>Retorno ↓</span><span>Métricas</span><span>Tramos</span><span style="text-align:right">Agregar</span></div>
+                        {{-- p163 (D-98): filtros del modal (solo de esta cuenta; se limpian al abrirlo) --}}
+                        <div class="acc-flt" data-kind="avail" data-scope="configsList_{{ $account->id }}"></div>
+                        <div class="hb-grid acc-grid hb-head"><span>Configuración</span><span>Retorno</span><span>Métricas</span><span>Tramos</span><span style="text-align:right">Agregar</span></div>
                         <div id="configsList_{{ $account->id }}">
                             @foreach ($availableConfigsByAccount[$account->id] as $group)
                                 @php
@@ -168,6 +176,8 @@
                                 @endphp
                                 @include('trading.partials._config_card', [
                                     'r' => $r, 'title' => $title, 'anon' => $anonModal,
+                                    'filter' => ['coins' => $group['symbols'], 'iv' => (string) $group['interval'], 'labels' => $r['labels'] ?? [],
+                                                 'sid' => $anonModal ? null : $group['display_name']],
                                     'subtitle' => $anonModal
                                         ? ($group['months'] ? $group['months'] . ' meses de backtest' : '')
                                         : implode(', ', array_map(fn ($x) => str_replace('USDT', '', $x), $group['symbols'])) . ' · '
@@ -197,12 +207,160 @@ function renderCfgTags(root) {
 }
 document.addEventListener('DOMContentLoaded', () => renderCfgTags());
 
+// ── p163 (D-98): filtros de Trading › Cuentas (en la página, sin recargar ni guardar nada) y acordeón de cada cuenta ──
+// Los datos salen de las tarjetas (data-f-*). El de estrategia solo existe para el admin: al inversionista el servidor
+// no le escribe data-f-sid (D-72), así que aquí no hay nada que mostrar.
+const ACC_LABELS = @json(\App\Support\SearchLabels::defs());
+const ACC_IVL = @json(\App\Support\StrategyLabel::INTERVAL_LABELS);
+const ACC_STATES = { active: 'Activa', paused: 'Pausada', retiring: 'Terminando su operación' };
+const accFilterState = new WeakMap();   // estado de cada barra; al recargar la página arranca limpio
+const accBlank = () => ({ acc: '', coin: '', iv: '', st: '', sid: '', labs: [] });
+
+function accCardData(card) {
+    if (!card._accF) {
+        const json = v => { try { return JSON.parse(v || '[]'); } catch (e) { return []; } };
+        card._accF = { coins: json(card.dataset.fCoins), labels: json(card.dataset.fLabels), iv: card.dataset.fIv || '',
+                       sid: card.dataset.fSid || '', acc: card.dataset.fAcc || '' };
+    }
+    return card._accF;
+}
+function accCards(bar) {
+    return bar.dataset.kind === 'subs'
+        ? [...document.querySelectorAll('[id^="account-subs-"] .acc-card')]
+        : [...document.querySelectorAll('#' + bar.dataset.scope + ' .acc-card')];
+}
+function accActive(f) { return !!(f.acc || f.coin || f.iv || f.st || f.sid || f.labs.length); }
+function accPasses(card, f) {
+    const d = accCardData(card);
+    if (f.coin && !d.coins.includes(f.coin)) return false;
+    if (f.iv && d.iv !== f.iv) return false;
+    if (f.sid && d.sid !== f.sid) return false;
+    if (f.st && ![...card.querySelectorAll('.acc-coin')].some(c => c.dataset.state === f.st && (!f.coin || c.dataset.coin === f.coin))) return false;
+    return f.labs.every(k => d.labels.includes(k));
+}
+function accSelect(name, label, options, value) {
+    const wrap = document.createElement('label'); wrap.append(label);
+    const sel = document.createElement('select'); sel.dataset.f = name;
+    sel.add(new Option(name === 'acc' ? 'Todas las cuentas' : 'Todas', ''));
+    options.forEach(([v, t]) => sel.add(new Option(t, v, false, v === value)));
+    if (value && !options.some(([v]) => v === value)) sel.add(new Option(value, value, false, true));
+    wrap.append(sel); return wrap;
+}
+function accBuildBar(bar) {
+    const f = accFilterState.get(bar) || accBlank(); accFilterState.set(bar, f);
+    const cards = accCards(bar), subs = bar.dataset.kind === 'subs';
+    const uniq = a => [...new Set(a)].sort();
+    const coins = uniq(cards.flatMap(c => accCardData(c).coins));
+    const ivs = uniq(cards.map(c => accCardData(c).iv).filter(Boolean)).sort((a, b) => (parseInt(a) || 9999) - (parseInt(b) || 9999));
+    const sids = uniq(cards.map(c => accCardData(c).sid).filter(Boolean));
+    bar.replaceChildren();
+    if (subs) bar.append(accSelect('acc', 'Cuenta', [...document.querySelectorAll('.acc-account')].map(a => [a.dataset.acc, a.dataset.label]), f.acc));
+    bar.append(accSelect('coin', 'Moneda', coins.map(c => [c, c.replace(/USDT$/, '')]), f.coin));
+    bar.append(accSelect('iv', 'Temporalidad', ivs.map(v => [v, ACC_IVL[v] || v]), f.iv));
+    if (subs) bar.append(accSelect('st', 'Estado', Object.entries(ACC_STATES), f.st));
+    if (sids.length) bar.append(accSelect('sid', 'Estrategia', sids.map(s => [s, s]), f.sid));
+    const labs = document.createElement('div'); labs.className = 'acc-flt-labs';
+    Object.entries(ACC_LABELS).forEach(([k, [icon, name, threshold]]) => {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'hb-lab' + (f.labs.includes(k) ? ' on' : '');
+        b.dataset.lab = k; b.setAttribute('aria-pressed', f.labs.includes(k)); b.textContent = `${icon} ${name} (${threshold})`; labs.append(b);
+    });
+    const foot = document.createElement('div'); foot.className = 'acc-flt-foot';
+    bar.append(labs, foot);
+    accApply(bar);
+}
+function accApply(bar) {
+    const f = accFilterState.get(bar) || accBlank(), on = accActive(f), cards = accCards(bar);
+    let shown = 0;
+    if (bar.dataset.kind === 'subs') {
+        document.querySelectorAll('.acc-account').forEach(acc => {
+            const id = acc.dataset.acc, visible = !f.acc || f.acc === id;
+            acc.classList.toggle('acc-hide', !visible);
+            const list = document.getElementById('account-subs-' + id);
+            const mine = list ? [...list.querySelectorAll('.acc-card')] : [];
+            let n = 0;
+            mine.forEach(c => { const ok = accPasses(c, f); c.classList.toggle('acc-hide', !ok); if (ok) n++; });
+            if (visible) shown += n;
+            accEmpty(list, mine.length > 0 && n === 0, 'Ninguna suscripción de esta cuenta cumple los filtros.');
+            accSummary(id, mine.length, on ? n : null);
+        });
+    } else {
+        cards.forEach(c => { const ok = accPasses(c, f); c.classList.toggle('acc-hide', !ok); if (ok) shown++; });
+        accEmpty(document.getElementById(bar.dataset.scope), cards.length > 0 && shown === 0, 'Ninguna configuración cumple los filtros.');
+    }
+    const foot = bar.querySelector('.acc-flt-foot');
+    if (foot) {
+        foot.replaceChildren();
+        const total = bar.dataset.kind === 'subs'
+            ? [...document.querySelectorAll('.acc-account:not(.acc-hide) [id^="account-subs-"] .acc-card')].length : cards.length;
+        const b = document.createElement('b'); b.textContent = shown;
+        foot.append((bar.dataset.kind === 'subs' ? 'Suscripciones de todas las cuentas · ' : '') + 'Mostrando ', b, ` de ${total}`);
+        if (on) {
+            const clear = document.createElement('button'); clear.type = 'button'; clear.className = 'acc-flt-clear'; clear.textContent = 'Quitar filtros';
+            foot.append(' · ', clear);
+        }
+    }
+}
+function accEmpty(container, show, text) {
+    if (!container) return;
+    let el = container.querySelector(':scope > .acc-empty');
+    if (show && !el) { el = document.createElement('div'); el.className = 'acc-empty'; el.textContent = text; container.append(el); }
+    if (el) el.classList.toggle('acc-hide', !show);
+}
+// Resumen en el encabezado de la cuenta (se ve aunque esté plegada)
+function accSummary(id, nCards, nMatch) {
+    const el = document.getElementById('acc-sum-' + id); if (!el) return;
+    const list = document.getElementById('account-subs-' + id);
+    const coins = list ? list.querySelectorAll('.acc-coin').length : 0;
+    const act = list ? list.querySelectorAll('.acc-coin.active').length : 0;
+    el.replaceChildren();
+    const b = t => { const x = document.createElement('b'); x.textContent = t; return x; };
+    // mismas unidades que «Configuraciones suscritas (N)»: cada moneda suscrita es una suscripción
+    el.append(`${coins} suscripciones · `, b(act), ' activas');
+    if (nMatch !== null) el.append(' · ', b(nMatch), nMatch === 1 ? ' configuración cumple el filtro' : ' configuraciones cumplen el filtro');
+}
+function accRefreshSubs() {
+    const bar = document.getElementById('subsFilter');
+    if (bar) accBuildBar(bar);
+    else document.querySelectorAll('.acc-account').forEach(a => {
+        const list = document.getElementById('account-subs-' + a.dataset.acc);
+        accSummary(a.dataset.acc, list ? list.querySelectorAll('.acc-card').length : 0, null);
+    });
+}
+function accResetModalFilter(accountId) {
+    const bar = document.querySelector(`.acc-flt[data-scope="configsList_${accountId}"]`);
+    if (bar) { accFilterState.set(bar, accBlank()); accBuildBar(bar); }
+}
+function toggleAccountBody(btn) {
+    const open = btn.getAttribute('aria-expanded') !== 'true';
+    btn.setAttribute('aria-expanded', open);
+    const body = document.getElementById(btn.getAttribute('aria-controls'));
+    if (body) body.classList.toggle('acc-hide', !open);
+}
+document.addEventListener('change', e => {
+    const sel = e.target.closest('.acc-flt select[data-f]'); if (!sel) return;
+    const bar = sel.closest('.acc-flt'); accFilterState.get(bar)[sel.dataset.f] = sel.value; accApply(bar);
+});
+document.addEventListener('click', e => {
+    const bar = e.target.closest('.acc-flt'); if (!bar) return;
+    const lab = e.target.closest('[data-lab]'), f = accFilterState.get(bar);
+    if (lab) {
+        const i = f.labs.indexOf(lab.dataset.lab); i < 0 ? f.labs.push(lab.dataset.lab) : f.labs.splice(i, 1);
+        lab.classList.toggle('on', i < 0); lab.setAttribute('aria-pressed', i < 0); accApply(bar);
+    } else if (e.target.closest('.acc-flt-clear')) {
+        accFilterState.set(bar, accBlank()); accBuildBar(bar);
+    }
+});
+document.addEventListener('DOMContentLoaded', () => {
+    accRefreshSubs();
+    document.querySelectorAll('.acc-flt[data-kind="avail"]').forEach(accBuildBar);
+});
+
 const ADD_SWAL = { confirmButtonColor: '#3b82f6', cancelButtonColor: '#374151', background: '#1f2937', color: '#f3f4f6' };
 
 // Refresca la tarjeta del broker (lista y contador) con la respuesta del servidor
 function refreshAccountSubs(accountId, data) {
     const subsContainer = document.getElementById('account-subs-' + accountId);
-    if (subsContainer && data.html) { subsContainer.innerHTML = data.html; renderCfgTags(subsContainer); }
+    if (subsContainer && data.html) { subsContainer.innerHTML = data.html; renderCfgTags(subsContainer); accRefreshSubs(); }
     const countEl = document.getElementById('account-count-' + accountId);
     if (countEl && data.count !== undefined) countEl.textContent = data.count;
 }
@@ -312,6 +470,7 @@ function openSubscribeModal(accountId, accountLabel) {
     document.querySelectorAll('[id^="configsFor_"]').forEach(el => el.classList.add('hidden'));
     const el = document.getElementById(`configsFor_${accountId}`);
     if (el) el.classList.remove('hidden');
+    accResetModalFilter(accountId);   // p163 (D-98): el filtro del modal arranca limpio cada vez
 
     document.getElementById('subscribeModalOverlay').classList.remove('hidden');
 }
@@ -321,6 +480,8 @@ function closeSubscribeModal() {
     // p161: al cerrar, las agregadas salen del modal (como antes); sin disponibles queda el aviso de siempre
     document.querySelectorAll('[id^="configsList_"]').forEach(container => {
         container.querySelectorAll('.hb-row.acc-added').forEach(row => row.remove());
+        const bar = document.querySelector(`.acc-flt[data-scope="${container.id}"]`);
+        if (bar && container.querySelector('.hb-row')) accBuildBar(bar);
         if (container.querySelector('.hb-row') === null) {
             const box = container.closest('[id^="configsFor_"]');
             if (box) box.innerHTML = '<p class="text-sm text-center py-4" style="color:var(--color-profit);">✓ Todas las configuraciones activas ya están suscritas a esta cuenta.</p>';
