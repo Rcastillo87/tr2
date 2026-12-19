@@ -157,26 +157,17 @@ class SavedBacktests
             $cfgs = $byBacktest->get($b->id, collect());
             $active = $cfgs->where('active', true);
             $m = $b->metrics ?? [];
-            $cp = $b->config_params ?? [];
-            $n = self::normalized($m);
-            $symbols = $b->symbols ?? [];
-            $tpm = collect($symbols)->mapWithKeys(fn ($s) => [$s => StrategyConfigSync::tradesPerMonth($m, $cp,
-                (int) $b->months, (string) $s, count($symbols))]);
-            // p155: lo que muestra «Resultados de búsqueda», desde lo guardado (BacktestBoard)
-            $months = BacktestBoard::months($m);
-            $tramos = BacktestBoard::tramos($months);
-            $rating = self::rating($m);
-            $summary = BacktestBoard::summary($m, $n, $rating, $months, (int) $b->months);
             $meta = is_array($b->origin_meta) ? $b->origin_meta : null;
+            // p168: la tarjeta sale de cardFor (la misma que muestra el resultado del backtest antes de guardarlo)
+            $card = self::cardFor($m, (array) ($b->config_params ?? []), (array) ($b->symbols ?? []), (int) $b->months, $meta);
             $age = BacktestBoard::age($b->origin === BacktestOrigin::SEARCH && ! empty($meta['search_at'])
                 ? (string) $meta['search_at'] : $b->updated_at?->toIso8601String(), $now);
 
-            return [
+            return $card + [
                 'id'          => $b->id,
                 'date'        => $b->updated_at,
                 'strategy'    => $b->strategy?->name ?? '—',
                 'strategy_id' => $b->strategy_id,
-                'symbols'     => $symbols,
                 'interval'    => $b->interval,
                 'months'      => (int) $b->months,
                 'origin'      => $b->origin,
@@ -185,31 +176,12 @@ class SavedBacktests
                 'run_exists'  => isset($runs[(int) ($b->origin_meta['run_id'] ?? 0)]),
                 'row_deleted' => $b->origin === BacktestOrigin::SEARCH && (! isset($runs[(int) ($b->origin_meta['run_id'] ?? 0)])
                     || isset($gone[(int) ($b->origin_meta['run_id'] ?? 0) . '|' . ($b->origin_meta['row_id'] ?? '')])),
-                'rating'      => $rating,
-                'wr'          => $n['wr'],
-                'sharpe'      => (float) ($m['sharpe_ratio'] ?? 0),
-                'ret_month'   => $n['ret'],
-                'consist'     => $n['consist'],
-                'pf'          => (float) ($m['profit_factor'] ?? 0),
-                'trades'      => (int) ($m['total_trades'] ?? 0),
-                'ret_total'   => $summary['total_return_pct'],
-                // p155: SL/TP/BE/trailing/filtros/duración van en 'cfg' (etiquetas de color de la búsqueda); aquí el riesgo
-                'params'      => ['risk' => $cp['risk_per_trade_pct'] ?? null],
-                'tpm'         => $tpm->all(),
                 'paper'       => $active->isNotEmpty() ? 'active' : ($cfgs->isNotEmpty() ? 'stopped' : 'none'),
                 'config_ids'  => ($active->isNotEmpty() ? $active : $cfgs)->pluck('id')->all(),
                 // p144 (D-85): monedas operando en Paper => ¿es la preferida de su moneda para Real?
                 'preferred'   => $active->mapWithKeys(fn ($c) => [$c->symbol => (bool) $c->preferred])->all(),
                 'paper_n'     => (int) $cfgs->sum(fn ($c) => $trades[$c->id]->n ?? 0),
                 'paper_pnl'   => round((float) $cfgs->sum(fn ($c) => $trades[$c->id]->pnl_pct ?? 0), 2),
-                // p155 (diseño de «Resultados de búsqueda»)
-                'summary'     => $summary,
-                'tramos'      => $tramos,
-                'labels'      => BacktestBoard::labels($summary, $tramos, $meta),
-                'loss_alert'  => SearchLabels::lossAlert($summary),
-                'edge'        => ['pct' => SearchLabels::edge($summary), 'level' => SearchLabels::edgeLevel(SearchLabels::edge($summary))],   // p158 (D-94)
-                'detail'      => BacktestBoard::bySymbol($m, array_map('strval', $symbols)),
-                'cfg'         => $cp,
                 'age'         => $age['age'],
                 'age_days'    => $age['days'],
             ];
@@ -221,6 +193,104 @@ class SavedBacktests
      * no es plausible. El retorno mensual NO se escala: siempre se guardó en % y un 0,71 % es un valor normal (escalarlo
      * lo mostraba como 71 %; ver bitácora p53).
      */
+    /** p168 (D-101): filas «guardado / ahora / cambio» del resultado del backtest. [etiqueta, decimales, sufijo, dirección]:
+     *  1 = más es mejor, -1 = menos es mejor (caída máxima), 0 = sin «mejor» (operaciones por mes). */
+    public const COMPARE_ROWS = [
+        'ret_total'  => ['Retorno', 1, ' %', 1],
+        'ret_month'  => ['Por mes', 2, ' %', 1],
+        'consist'    => ['Consistencia', 0, ' %', 1],
+        'pf'         => ['PF', 2, '', 1],
+        'wr'         => ['Win rate', 0, ' %', 1],
+        'sharpe'     => ['Sharpe', 2, '', 1],
+        'dd'         => ['DD máx', 1, ' %', -1],
+        'ops_month'  => ['Ops / mes', 1, '', 0],
+        'edge'       => ['Edge', 2, ' %', 1],
+        'rating'     => ['Estrellas', 1, '', 1],
+        'test'       => ['Prueba final', 1, ' %', 1],
+    ];
+
+    /** Valor de una fila de COMPARE_ROWS en una tarjeta de cardFor() (null = sin dato). */
+    public static function compareValue(array $card, string $key): ?float
+    {
+        $v = match ($key) {
+            'dd'        => $card['summary']['max_drawdown_floating_pct'] ?? $card['summary']['max_drawdown_pct'] ?? null,
+            'ops_month' => ($card['months'] ?? 0) > 0 ? ($card['trades'] ?? 0) / $card['months'] : null,
+            'edge'      => $card['edge']['pct'] ?? null,
+            'test'      => $card['tramos']['test']['ret'] ?? null,
+            default     => $card[$key] ?? null,
+        };
+
+        return is_numeric($v) ? (float) $v : null;
+    }
+
+    /** Comparación del backtest guardado ($prev) contra el resultado actual ($cur), ambos de cardFor().
+     *  Cada fila: label, prev, cur, delta (redondeado a sus decimales; null si falta un lado), dec, suf y
+     *  state: 'better' | 'worse' | 'same' | 'neutral' (sin dato o fila sin «mejor»). */
+    public static function compare(array $prev, array $cur): array
+    {
+        $rows = [];
+        foreach (self::COMPARE_ROWS as $key => [$label, $dec, $suf, $dir]) {
+            $a = self::compareValue($prev, $key);
+            $b = self::compareValue($cur, $key);
+            $delta = ($a === null || $b === null) ? null : round($b - $a, $dec);
+            if ($delta !== null && $delta == 0.0) {
+                $delta = 0.0;   // sin «-0»
+            }
+            $state = match (true) {
+                $delta === null || $dir === 0 => 'neutral',
+                $delta == 0.0                 => 'same',
+                $delta * $dir > 0             => 'better',
+                default                       => 'worse',
+            };
+            $rows[$key] = compact('label', 'dec', 'suf') + ['prev' => $a, 'cur' => $b, 'delta' => $delta, 'state' => $state];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * p168 (D-101): la tarjeta de un backtest (lo que muestran el Historial, «Resultados de búsqueda», Trading › Cuentas
+     * y ahora el resultado del backtest antes de guardarlo), desde sus métricas con el formato guardado. Pura: sin base.
+     * Así el resultado en pantalla y el guardado dan exactamente los mismos números.
+     */
+    public static function cardFor(array $m, array $cp, array $symbols, int $monthsCount, ?array $meta = null): array
+    {
+        $n = self::normalized($m);
+        $tpm = [];   // p168: PHP puro (sin collect): cardFor también arma la tarjeta del resultado sin base
+        foreach ($symbols as $s) {
+            $tpm[$s] = StrategyConfigSync::tradesPerMonth($m, $cp, $monthsCount, (string) $s, count($symbols));
+        }
+        // p155: lo que muestra «Resultados de búsqueda», desde lo guardado (BacktestBoard)
+        $months = BacktestBoard::months($m);
+        $tramos = BacktestBoard::tramos($months);
+        $rating = self::rating($m);
+        $summary = BacktestBoard::summary($m, $n, $rating, $months, $monthsCount);
+
+        return [
+            'symbols'     => $symbols,
+            'months'      => $monthsCount,
+            'rating'      => $rating,
+            'wr'          => $n['wr'],
+            'sharpe'      => (float) ($m['sharpe_ratio'] ?? 0),
+            'ret_month'   => $n['ret'],
+            'consist'     => $n['consist'],
+            'pf'          => (float) ($m['profit_factor'] ?? 0),
+            'trades'      => (int) ($m['total_trades'] ?? 0),
+            'ret_total'   => $summary['total_return_pct'],
+            // p155: SL/TP/BE/trailing/filtros/duración van en 'cfg' (etiquetas de color de la búsqueda); aquí el riesgo
+            'params'      => ['risk' => $cp['risk_per_trade_pct'] ?? null],
+            'tpm'         => $tpm,
+            // p155 (diseño de «Resultados de búsqueda»)
+            'summary'     => $summary,
+            'tramos'      => $tramos,
+            'labels'      => BacktestBoard::labels($summary, $tramos, $meta),
+            'loss_alert'  => SearchLabels::lossAlert($summary),
+            'edge'        => ['pct' => SearchLabels::edge($summary), 'level' => SearchLabels::edgeLevel(SearchLabels::edge($summary))],   // p158 (D-94)
+            'detail'      => BacktestBoard::bySymbol($m, array_map('strval', $symbols)),
+            'cfg'         => $cp,
+        ];
+    }
+
     public static function normalized(array $m): array
     {
         $pct = fn (float $v) => $v > 0 && $v <= 1 ? $v * 100 : $v;

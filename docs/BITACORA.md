@@ -7,7 +7,7 @@
 ---
 
 ## ▶ Próxima sesión (empezar aquí)
-**Estado al 19-dic:** p157 (documentación, `64ca52d`) y p159 («Resultados de búsqueda» con tarjetas, D-92, `e27d832`) y p158 (Edge, etiquetas con su umbral, sin filtro de pérdidas, D-94) instalados; y p160 (cierre manual en /trading, D-95) instalados: el requerimiento del 19-dic queda completo. p161 (Trading › Cuentas con las tarjetas del Historial, D-96) p162 (la cuenta no cambia el estado de sus suscripciones, D-97) y p163 (filtros, orden por moneda y prioridad, acordeón; D-98). p164 (calidad de señal) instalado, medido y retirado con su commit borrado (p165, D-99: no se implementa). p166 (D-100): backtests con velas de 1m para monedas nuevas, aviso «NO CONFIABLE» sin bloqueos, #134 pausada. **Pendientes (al 19-dic 16:10 UTC):** (1) del dueño: guardar los backtests #218 (#134, −28 %, sigue pausada) y #196 (#128, +56 %), ya vueltos a correr con velas de 1m; volver a correr las búsquedas de HYPE H4 (FSupertrend 72h para reemplazar a la #134; Cruce de Medias opcional); no implementar resultados viejos de búsqueda de HYPE (inflados); (2) antes de Real: medir topes de riesgo abierto de la cartera (script suelto); decidir qué hacer con las frágiles #131, #133, #118, #93 y #137 (los filtros BTC/macro no las mejoran); (3) opcional, con OK del dueño: mostrar el trailing en la línea «Configuración» del resultado del backtest. p160 aceptado (cierre manual probado en la Demo). Antes: 09-dic (22:45 UTC), `main` = `44d985a` (p155), instalado con TODO OK. p140–p154 revisados el 06-dic
+**Estado al 19-dic:** p157 (documentación, `64ca52d`) y p159 («Resultados de búsqueda» con tarjetas, D-92, `e27d832`) y p158 (Edge, etiquetas con su umbral, sin filtro de pérdidas, D-94) instalados; y p160 (cierre manual en /trading, D-95) instalados: el requerimiento del 19-dic queda completo. p161 (Trading › Cuentas con las tarjetas del Historial, D-96) p162 (la cuenta no cambia el estado de sus suscripciones, D-97) y p163 (filtros, orden por moneda y prioridad, acordeón; D-98). p164 (calidad de señal) instalado, medido y retirado con su commit borrado (p165, D-99: no se implementa). p166 (D-100): backtests con velas de 1m para monedas nuevas, aviso «NO CONFIABLE» sin bloqueos, #134 pausada. **Pendientes (al 19-dic 16:10 UTC):** (1) del dueño: guardar los backtests #218 (#134, −28 %, sigue pausada) y #196 (#128, +56 %), ya vueltos a correr con velas de 1m; volver a correr las búsquedas de HYPE H4 (FSupertrend 72h para reemplazar a la #134; Cruce de Medias opcional); no implementar resultados viejos de búsqueda de HYPE (inflados); (2) antes de Real: medir topes de riesgo abierto de la cartera (script suelto); decidir qué hacer con las frágiles #131, #133, #118, #93 y #137 (los filtros BTC/macro no las mejoran). p168 (D-101): resultado del backtest con la tarjeta del Historial, comparación guardado / ahora y trailing en las etiquetas. p160 aceptado (cierre manual probado en la Demo). Antes: 09-dic (22:45 UTC), `main` = `44d985a` (p155), instalado con TODO OK. p140–p154 revisados el 06-dic
 (`revisar_p140_153.sh`: commits, logs, estructura de la base y servicios OK); p155 (Historial con el diseño de
 «Resultados de búsqueda», D-91) instalado el 09-dic: 101 Python + 61 PHP, 117 vistas. Decisiones vigentes:
 `docs/DECISIONES_DUENO.md` (hasta D-91). Pendiente del dueño: revisar en pantalla el Historial nuevo.
@@ -47,6 +47,21 @@
 ## 2026-11-13 (Bogotá) — Validación del Informe Maestro de Auditoría (13-nov)
 
 ## Después del ciclo 6
+
+### Resultado del backtest con la tarjeta del Historial y comparación con lo guardado (p168) — 19-dic · D-101
+- **Pedido del dueño:** «Resultados» mostraba poca información frente al Historial y «Resultados de búsqueda»; maqueta
+  aprobada; luego pidió ver la comparación guardado / actual de lo más relevante. Con su OK, también el trailing.
+- **Cambio (solo pantalla):** el resumen usa la tarjeta del Historial (`trading.partials._config_card`) armada con
+  `SavedBacktests::cardFor`, la misma función que arma el Historial (se extrajo de `enrich`, sin base ni Laravel). Las
+  métricas que se guardan se calculan una vez (`$saveMetrics`) y alimentan el formulario y la tarjeta: lo que se ve antes
+  de guardar es lo que mostrará el Historial. Última columna: editando un guardado, 11 filas guardado / ahora / cambio
+  (`SavedBacktests::compare`: más es mejor salvo la caída; operaciones por mes sin «mejor»; sin «−0»); backtest nuevo,
+  sus operaciones por mes. La línea «Configuración» se reemplaza por las etiquetas de color (`SB.cfgTags`), dibujadas al
+  insertar el resultado; un trailing fijo de 1 % o menos va en ámbar. Tablas, filas GUARDADO / COMPARATIVO, guardado,
+  Paper y sincronización sin cambios.
+- **Pruebas:** nueva `backtest_result_card_test.php` (R1–R5; falla con el código anterior); mutaciones 13/13;
+  `levels_laravel_test` V3 y `rating_unified_test` E4 ajustadas (miraban la línea «Configuración» y el armado viejo de
+  las métricas). Render local con Blade real: escritorio y teléfono, con y sin backtest guardado. Regresión PHP (69).
 
 ### Verificación de p166 en pantalla y pendientes — 19-dic (sin cambios de código)
 - **#134 (backtest #218)** vuelto a correr en la pantalla: −27,96 %, 964 operaciones, 41,49 % ganadas, PF 0,72, sin aviso

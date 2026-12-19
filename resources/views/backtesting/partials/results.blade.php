@@ -48,6 +48,27 @@
     $sumRatings = array_sum(array_column($bySymbol, 'rating'));
     $countSymbols = count($bySymbol);
     $ratingGlobal = $countSymbols > 0 ? round($sumRatings / $countSymbols, 1) : 0;
+
+    // p168 (D-101): las métricas que se guardan (D-70) se arman UNA vez y alimentan el formulario de guardado y la
+    // tarjeta del resumen: lo que se ve antes de guardar es lo mismo que mostrará el Historial después.
+    $saveMetrics = array_merge((array) ($result['save_payload']['metrics'] ?? []), [
+        'total_trades' => $aggGlobal['total_trades'] ?? 0,
+        'win_rate' => $aggGlobal['win_rate'] ?? 0,
+        'sharpe_ratio' => $aggGlobal['sharpe_ratio'] ?? 0,
+        'profit_factor' => $aggGlobal['profit_factor'] ?? 0,
+        'total_return_pct' => $aggGlobal['total_return_pct'] ?? 0,
+        'avg_monthly_pnl' => $avgGlobal ?? 0,
+        'consist_pct' => $consistGlobal ?? 0,
+        'rating' => $ratingGlobal ?? 0,
+        'max_drawdown_pct' => $aggGlobal['max_drawdown_pct'] ?? null,
+        'max_drawdown_floating_pct' => $aggGlobal['max_drawdown_floating_pct'] ?? null,
+        'individual_results' => $result['individual_results'] ?? []
+    ]);
+    $runMonths = (int) ($result['save_payload']['months'] ?? 24);
+    $runCfg = (array) ($result['save_payload']['config_params'] ?? ($implementParams ?? []));
+    $card = \App\Services\SavedBacktests::cardFor($saveMetrics, $runCfg, $symbolsList, $runMonths);
+    $prevCard = $prevBacktest ? \App\Services\SavedBacktests::cardFor((array) ($prevBacktest->metrics ?? []),
+        (array) ($prevBacktest->config_params ?? []), (array) ($prevBacktest->symbols ?? []), (int) $prevBacktest->months) : null;
 @endphp
 
 <div class="mt-6 rounded-lg border overflow-hidden" style="background:var(--color-surface); border-color:var(--color-border-strong);">
@@ -74,19 +95,7 @@
                     $payload = $result['save_payload'];
                     $payload['backtest_id'] = request('backtest_id');
                     // D-70: se conservan las métricas del servidor (DD, trades por moneda…); antes se perdía el DD al guardar
-                    $payload['metrics'] = array_merge((array) ($result['save_payload']['metrics'] ?? []), [
-                        'total_trades' => $aggGlobal['total_trades'] ?? 0,
-                        'win_rate' => $aggGlobal['win_rate'] ?? 0,
-                        'sharpe_ratio' => $aggGlobal['sharpe_ratio'] ?? 0,
-                        'profit_factor' => $aggGlobal['profit_factor'] ?? 0,
-                        'total_return_pct' => $aggGlobal['total_return_pct'] ?? 0,
-                        'avg_monthly_pnl' => $avgGlobal ?? 0,
-                        'consist_pct' => $consistGlobal ?? 0,
-                        'rating' => $ratingGlobal ?? 0,
-                        'max_drawdown_pct' => $aggGlobal['max_drawdown_pct'] ?? null,
-                        'max_drawdown_floating_pct' => $aggGlobal['max_drawdown_floating_pct'] ?? null,
-                        'individual_results' => $result['individual_results'] ?? []
-                    ]);
+                    $payload['metrics'] = $saveMetrics;   // p168: las mismas que la tarjeta
                 @endphp
                 <input type="hidden" name="save_data" value="{{ base64_encode(json_encode($payload)) }}">
                 <button type="button" onclick="confirmSaveBacktest()" class="text-[12px] font-medium px-4 py-1.5 rounded transition-colors" style="background:var(--color-profit); color:#fff;">
@@ -105,25 +114,24 @@
         </div>
     </div>
 
-    {{-- Configuración --}}
-    @php
-        $cfg = $implementParams ?? [];
-        $cfgParts = [];
-        if(\App\Support\LevelsLabel::isAuto($cfg)) {   // D-45: SL/TP automáticos
-            $cfgParts[] = 'SL=' . \App\Support\LevelsLabel::sl($cfg);
-            $cfgParts[] = 'TP1=' . \App\Support\LevelsLabel::tp($cfg);
-            $cfgParts[] = 'BE=' . \App\Support\LevelsLabel::be($cfg);
-        } else {
-            if(isset($cfg['sl_pct'])) $cfgParts[] = "SL={$cfg['sl_pct']}%";
-            if(isset($cfg['tp_pct'])) $cfgParts[] = "TP1={$cfg['tp_pct']}%";
-            if(isset($cfg['be_pct'])) $cfgParts[] = "BE={$cfg['be_pct']}%";
-        }
-        if(isset($cfg['max_duration'])) $cfgParts[] = "Dur={$cfg['max_duration']} velas";
-        if(isset($cfg['risk_per_trade_pct'])) $cfgParts[] = "Riesgo={$cfg['risk_per_trade_pct']}%";
-    @endphp
-    <div class="px-4 py-2 border-b text-[11px] font-mono flex flex-wrap gap-3" style="border-color:var(--color-border-soft); color:var(--color-text-muted); background:#0D1117;">
-        <span class="font-bold" style="color:var(--color-text-primary);">Configuración:</span>
-        <span>{{ implode(' | ', $cfgParts) }}</span>
+    {{-- p168 (D-101): resumen con la tarjeta del Historial / «Resultados de búsqueda» (estilos de param-search._cards y
+         Trading › Cuentas) y la comparación con el backtest guardado. Reemplaza la línea «Configuración»: las etiquetas de
+         color de abajo muestran toda la configuración, incluido el trailing. --}}
+    @include('param-search._styles')
+    @include('param-search._cards')
+    @include('trading.partials._account_cards_css')
+    @include('backtesting.partials._result_card_css')
+    <div class="bt-res-card">
+        <div class="hb-grid acc-grid bt-res-grid hb-head"><span>Configuración</span><span>Retorno</span><span>Métricas</span><span>Tramos</span><span>{{ $prevCard ? 'Contra lo guardado' : 'Operaciones' }}</span></div>
+        @include('trading.partials._config_card', [
+            'r' => $card, 'anon' => false, 'title' => $result['strategy'],
+            'subtitle' => implode(', ', array_map(fn ($x) => str_replace('USDT', '', $x), $symbolsList)) . ' · '
+                . (\App\Support\StrategyLabel::INTERVAL_LABELS[$result['interval']] ?? $result['interval']) . ' · ' . $runMonths . ' m'
+                . (! empty($runCfg['start_date']) ? ' · ' . $runCfg['start_date'] . ' → ' . ($runCfg['end_date'] ?? '') : ''),
+            'rowClass' => 'bt-res-row',
+            'side' => 'backtesting.partials._result_compare',
+            'sideData' => ['cur' => $card, 'prev' => $prevCard, 'prevBacktest' => $prevBacktest],
+        ])
     </div>
 
     {{-- p130: sin operaciones en el periodo, se dice (y por qué, si se sabe) en vez de mostrar tablas en cero --}}

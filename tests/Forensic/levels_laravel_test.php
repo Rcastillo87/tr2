@@ -81,7 +81,9 @@ $check('V3: Real (cuentas), historial y resultados muestran cómo se calcula el 
     // p161 (D-96): Cuentas usa la tarjeta del Historial: SL/TP (automático incluido) con SB.cfgTags, solo para el admin
     str_contains($read('resources/views/trading/partials/_config_card.blade.php'), '@if(! $anon)<span class="hb-cfg" data-cfg="{{ json_encode($r[\'cfg\']) }}"></span>@endif')
     && str_contains($acc, "el.outerHTML = SB.cfgTags(JSON.parse(el.dataset.cfg || '{}'));") && str_contains($hist, "SB.cfgTags(JSON.parse(el.dataset.cfg || '{}'))")   // p155: etiquetas de «Resultados de búsqueda»
-    && str_contains($res, 'LevelsLabel::isAuto($cfg)'));
+    // p168 (D-101): el resultado del backtest también usa la tarjeta y sus etiquetas (SB.cfgTags tras insertar el HTML)
+    && str_contains($res, "@include('trading.partials._config_card'")
+    && str_contains($read('resources/views/backtesting/run.blade.php'), "box.innerHTML = SB.cfgTags(cfg);"));
 
 $svc = $read('app/Services/ParamSearchService.php');
 $pc = $read('app/Http/Controllers/ParamSearchController.php');

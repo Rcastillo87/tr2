@@ -145,7 +145,8 @@ $check('E2: el consolidado es la suma de los retornos de las monedas (ya no la s
 $res = $read('resources/views/backtesting/partials/results.blade.php');
 $check('E3: con una moneda no hay fila CONSOLIDADO', (bool) preg_match('/FILA DEL CONSOLIDADO ACTUAL[^\n]*\n\s*@if\(\$isMulti\)/', $res));
 $check('E4: al guardar se conservan las métricas del servidor y el DD', str_contains($res,
-    "\$payload['metrics'] = array_merge((array) (\$result['save_payload']['metrics'] ?? []), [")
+    "\$saveMetrics = array_merge((array) (\$result['save_payload']['metrics'] ?? []), [")   // p168: armadas una vez
+    && str_contains($res, "\$payload['metrics'] = \$saveMetrics;")
     && str_contains($res, "'max_drawdown_pct' => \$aggGlobal['max_drawdown_pct'] ?? null,"));
 $check('E5: las tablas usan los meses con retorno real (ningún % por operación sumado)', ! str_contains($res, "total_pnl_pct")
     && str_contains($res, "\$acum = \$found['acum'];") && str_contains($res, '$monthlyAcum[$month]'));

@@ -503,6 +503,8 @@
 
 {{-- RESULTADOS: fuera de la tarjeta del formulario --}}
 <div id="results-container" class="mt-4"></div>
+{{-- p168 (D-101): SB.cfgTags para las etiquetas de configuración de la tarjeta del resultado --}}
+@include('param-search._helpers')
 
 {{-- Guía de campos (se muestra en un modal con "? Guía de campos") --}}
 <template id="field-guide">
@@ -738,6 +740,7 @@ document.getElementById('backtestForm').addEventListener('submit', function (e) 
         Swal.close();
         if (data.success) {
             document.getElementById('results-container').innerHTML = data.html;
+            renderResultCfg(document.getElementById('results-container'));
             window.currentWarnings = data.warnings || [];
             document.getElementById('results-container').scrollIntoView({ behavior: 'smooth' });
         } else {
@@ -801,6 +804,25 @@ function confirmSaveBacktest() {
 // ═══════════════════════════════════════════════════════════
 // LOG DE ADVERTENCIAS (botón del panel de resultados)
 // ═══════════════════════════════════════════════════════════
+// p168 (D-101): configuración del resultado con las etiquetas de color del Historial (SB.cfgTags); un trailing fijo de
+// 1 % o menos se resalta (el resultado depende mucho de cómo se simula: #134, D-100)
+function renderResultCfg(root) {
+    root.querySelectorAll('.hb-cfg[data-cfg]').forEach(el => {
+        let cfg = {};
+        try { cfg = JSON.parse(el.dataset.cfg || '{}'); } catch (e) { el.remove(); return; }
+        const box = document.createElement('span');
+        box.innerHTML = SB.cfgTags(cfg);
+        const tight = cfg.trailing_mode === 'fixed' && parseFloat(cfg.trailing_distance_pct) <= 1;
+        box.querySelectorAll('.sb-tag').forEach(t => {
+            if (tight && t.textContent.startsWith('Trailing fijo')) {
+                t.classList.add('bt-tight');
+                t.title = 'Trailing de 1 % o menos: el resultado depende mucho de cómo se simula';
+            }
+        });
+        el.replaceWith(...box.childNodes);
+    });
+}
+
 window.showBacktestLog = function () {
     if (!window.currentWarnings || window.currentWarnings.length === 0) {
         Swal.fire({ ...SWAL_THEME, title: 'Sin advertencias', text: 'No hay advertencias para este backtest.', icon: 'info' });
