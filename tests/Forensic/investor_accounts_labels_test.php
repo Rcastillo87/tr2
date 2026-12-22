@@ -39,8 +39,9 @@ $acc = $read('resources/views/trading/accounts.blade.php');
 $check('M1: el modal «Agregar configuración» usa la etiqueta para el inversionista', str_contains($acc,
     "auth()->user()?->isInversionista() ? \\App\\Support\\StrategyLabel::anon(\$group['config_ids'], \$group['symbols'], (string) \$group['interval']) : \$group['display_name']"));
 $ctl = $read('app/Http/Controllers/RealStrategySubscriptionController.php');
-$check('C1: los mensajes de activar, pausar y eliminar usan la etiqueta para el inversionista',
-    substr_count($ctl, '$name = $this->label($subscription);') === 2 && ! str_contains($ctl, '"Estrategia \"{$subscription->strategy}\"')
+// p178: también el mensaje del riesgo en Real (D-109)
+$check('C1: los mensajes de activar, pausar, eliminar y riesgo usan la etiqueta para el inversionista',
+    substr_count($ctl, '$name = $this->label($subscription);') === 3 && ! str_contains($ctl, '"Estrategia \"{$subscription->strategy}\"')
     && str_contains($ctl, 'auth()->user()?->isInversionista()'));
 
 echo $fails === 0 ? "TODO OK\n" : "{$fails} FALLOS\n";

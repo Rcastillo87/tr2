@@ -7,7 +7,7 @@
 ---
 
 ## ▶ Próxima sesión (empezar aquí)
-**Estado al 22-dic: `main` = `1c6ed96` (p176).** p167 (bitácora, `2a6b1c8`), p168 (D-101, `fc55a6f`) y p169 (bitácora, `d69dc62`), p170 (sin filas CONSOLIDADO / GUARDADO / COMPARATIVO, `4f97da3`), p171 (D-102, `bc09c16`) y p172 (D-103, `fed7d88`) instalados. **22-dic:** p173 (consistencia sobre meses con operaciones D-105 y ventana ⚙ D-104) instalado (`4bdca7e`, 176 pruebas OK, Horizon reiniciado); p174 (ventana ⚙ rediseñada, D-106) instalado (`a79d570`, 72 PHP OK, sin reinicios); p175 (bitácora, `d5da31d`). El dueño revisó la ventana ⚙ en pantalla: OK. p176 (orden de la lista por Prueba final, D-107) instalado (`1c6ed96`, 176 pruebas OK, Horizon reiniciado). Pendientes del dueño del 19-dic hechos (guardar #218 y #196, rebuscar HYPE H4). **Antes:** p157 (documentación, `64ca52d`) y p159 («Resultados de búsqueda» con tarjetas, D-92, `e27d832`) y p158 (Edge, etiquetas con su umbral, sin filtro de pérdidas, D-94) instalados; y p160 (cierre manual en /trading, D-95) instalados: el requerimiento del 19-dic queda completo. p161 (Trading › Cuentas con las tarjetas del Historial, D-96) p162 (la cuenta no cambia el estado de sus suscripciones, D-97) y p163 (filtros, orden por moneda y prioridad, acordeón; D-98). p164 (calidad de señal) instalado, medido y retirado con su commit borrado (p165, D-99: no se implementa). p166 (D-100): backtests con velas de 1m para monedas nuevas, aviso «NO CONFIABLE» sin bloqueos, #134 pausada. **Pendientes (al 19-dic 16:10 UTC):** (1) del dueño: guardar los backtests #218 (#134, −28 %, sigue pausada) y #196 (#128, +56 %), ya vueltos a correr con velas de 1m; volver a correr las búsquedas de HYPE H4 (FSupertrend 72h para reemplazar a la #134; Cruce de Medias opcional); no implementar resultados viejos de búsqueda de HYPE (inflados); (2) antes de Real: medir topes de riesgo abierto de la cartera (script suelto); decidir qué hacer con las frágiles #131, #133, #118, #93 y #137 (los filtros BTC/macro no las mejoran). p168 (D-101, `fc55a6f`): resultado del backtest con la tarjeta del Historial, comparación guardado / ahora y trailing en las etiquetas; p170 quita las tres filas viejas de comparación. p160 aceptado (cierre manual probado en la Demo). Antes: 09-dic (22:45 UTC), `main` = `44d985a` (p155), instalado con TODO OK. p140–p154 revisados el 06-dic
+**Estado al 22-dic: `main` = `23305df` (p177, bitácora D-108); p178 (riesgo en Real por estrategia, D-109) al instalarse.** **Pendiente del dueño tras p178:** en Trading › Cuentas, «Riesgo de todas…» = 0,3 y luego Riesgo de ZEC · Cruce de Medias Móviles 4 h = 0,6 (D-109); el cambio rige desde la próxima operación. Investigación ML fase 2 (documento del dueño del 22-dic): hecha la parte D (protección); pendientes B (puntaje de robustez), A (Optuna) y C, en ese orden. p167 (bitácora, `2a6b1c8`), p168 (D-101, `fc55a6f`) y p169 (bitácora, `d69dc62`), p170 (sin filas CONSOLIDADO / GUARDADO / COMPARATIVO, `4f97da3`), p171 (D-102, `bc09c16`) y p172 (D-103, `fed7d88`) instalados. **22-dic:** p173 (consistencia sobre meses con operaciones D-105 y ventana ⚙ D-104) instalado (`4bdca7e`, 176 pruebas OK, Horizon reiniciado); p174 (ventana ⚙ rediseñada, D-106) instalado (`a79d570`, 72 PHP OK, sin reinicios); p175 (bitácora, `d5da31d`). El dueño revisó la ventana ⚙ en pantalla: OK. p176 (orden de la lista por Prueba final, D-107) instalado (`1c6ed96`, 176 pruebas OK, Horizon reiniciado). Pendientes del dueño del 19-dic hechos (guardar #218 y #196, rebuscar HYPE H4). **Antes:** p157 (documentación, `64ca52d`) y p159 («Resultados de búsqueda» con tarjetas, D-92, `e27d832`) y p158 (Edge, etiquetas con su umbral, sin filtro de pérdidas, D-94) instalados; y p160 (cierre manual en /trading, D-95) instalados: el requerimiento del 19-dic queda completo. p161 (Trading › Cuentas con las tarjetas del Historial, D-96) p162 (la cuenta no cambia el estado de sus suscripciones, D-97) y p163 (filtros, orden por moneda y prioridad, acordeón; D-98). p164 (calidad de señal) instalado, medido y retirado con su commit borrado (p165, D-99: no se implementa). p166 (D-100): backtests con velas de 1m para monedas nuevas, aviso «NO CONFIABLE» sin bloqueos, #134 pausada. **Pendientes (al 19-dic 16:10 UTC):** (1) del dueño: guardar los backtests #218 (#134, −28 %, sigue pausada) y #196 (#128, +56 %), ya vueltos a correr con velas de 1m; volver a correr las búsquedas de HYPE H4 (FSupertrend 72h para reemplazar a la #134; Cruce de Medias opcional); no implementar resultados viejos de búsqueda de HYPE (inflados); (2) antes de Real: medir topes de riesgo abierto de la cartera (script suelto); decidir qué hacer con las frágiles #131, #133, #118, #93 y #137 (los filtros BTC/macro no las mejoran). p168 (D-101, `fc55a6f`): resultado del backtest con la tarjeta del Historial, comparación guardado / ahora y trailing en las etiquetas; p170 quita las tres filas viejas de comparación. p160 aceptado (cierre manual probado en la Demo). Antes: 09-dic (22:45 UTC), `main` = `44d985a` (p155), instalado con TODO OK. p140–p154 revisados el 06-dic
 (`revisar_p140_153.sh`: commits, logs, estructura de la base y servicios OK); p155 (Historial con el diseño de
 «Resultados de búsqueda», D-91) instalado el 09-dic: 101 Python + 61 PHP, 117 vistas. Decisiones vigentes:
 `docs/DECISIONES_DUENO.md` (hasta D-91). Pendiente del dueño: revisar en pantalla el Historial nuevo.
@@ -47,6 +47,41 @@
 ## 2026-11-13 (Bogotá) — Validación del Informe Maestro de Auditoría (13-nov)
 
 ## Después del ciclo 6
+
+### Protección de la cartera: frenos medidos y descartados; riesgo en Real por estrategia — 22-dic · D-109 · p178
+Pedido del dueño (tras el −10 % de diciembre): «necesito mucha más protección y seguridad ante meses como estos»; antes,
+«¿y si un ML decide cuándo abrir y cerrar, sin las estrategias?». Todo medido con scripts aparte en `/root/ml_lab`
+(solo lectura), con el motor, los costos y las velas de 1m de la plataforma, simulando **una sola cuenta compartida como
+en Real** (cada operación arriesga el 1 % de la cuenta; resultados sumados, sin interés compuesto).
+- **ML que opera solo** (`velas_export.py`, `ml_opera.py`; 13 monedas, velas de 1 h, 12 h de tenencia, costos 0,21 %,
+  aprende hasta el 22-dic-2025 y se mide después): 8.996 operaciones, 47 % ganadoras, **−33,3 %** en 13 meses y pierde con
+  todos los umbrales; las estrategias, en el mismo periodo, +26,95 % (optimista); comprar y mantener −7,19 %. Descartado.
+- **Frenos** (`proteccion.py`, `proteccion2.py`): no abrir compras si BTC (o la moneda) cayó X % en 7 días; pausa de N días
+  si la cuenta perdió L % en 7 días (al reanudar cuenta de cero); mitad de tamaño con volatilidad 1,5×; tope de abiertas;
+  y combinaciones. Con las 22 de hoy (dic-2024 → ayer, optimista) «BTC 10 %» parecía ideal (peor mes −10,4 % → +0,1 %),
+  pero en la **prueba justa** (la primera de la lista de cada búsqueda hecha como el 1-jun-2026, medida jun → dic, meses
+  que no vio; 913 operaciones) ningún freno protege de forma confiable: sin frenos −18,3 % y caída máx. 87 %; «BTC 10 %»
+  queda igual (salva 7,5 en meses malos y cuesta 7,5 en buenos); las pausas casi todas empeoran (cortan los rebotes); el
+  plan que se iba a construir, «BTC 10 % + pausa 15 % · 7 días», es la peor fila (−72,9 %, caída 110,7 %); achicar con
+  volatilidad empeora en las dos. **El parche de frenos se canceló** (el dueño, 22-dic).
+- **Lo que sí protege es el tamaño:** con 21–22 estrategias en una cuenta y 1 % por operación (el riesgo actual), el peor
+  mes de la prueba justa fue −30,3 %; todo escala en proporción. El dueño acepta como máximo −10 % en un mes → **0,3 %**
+  (peor mes −9,1 % en la prueba justa; oct → dic +16 % en la justa y +61 % con las de hoy).
+- **Riesgo diferenciado** (`riesgo.py`; elige con jun → sep, comprueba con oct → dic contra un control con el mismo riesgo
+  total repartido igual): dar más a las más sólidas gana poco (+1 a +8 puntos en la justa, −1 a +3,5 con las de hoy) y
+  depende de una sola estrategia; el ranking cambia (la n.º 1 de la justa perdió −11 % después). La única sólida en las
+  dos: **Cruce de Medias Móviles · ZEC · 4 h** (+27 % y +17 % después). Decisión: todas 0,3 % y esa 0,6 %.
+- **p178:** no había pantalla para el riesgo propio de Real (`real_strategy_subscriptions.risk_override_pct`, que el motor
+  ya usaba: `RealTrader.subscription_risk`). Ahora en Trading › Cuentas cada moneda suscrita muestra «Riesgo X %» (o «(config.)»)
+  y se cambia con SweetAlert (0,05–2 %; vacío = el de la configuración); «Riesgo de todas…» lo aplica a toda la cuenta; arriba,
+  «Si todas abren a la vez: X % de la cuenta» (una posición por moneda; solo las activas). Rige desde la próxima operación
+  (el dueño eligió no achicar las abiertas). Paper y el motor no cambian. Regla en `App\Support\RealRisk` (la del motor),
+  rutas `trading.subscriptions.risk` / `risk-all`. Prueba nueva `real_risk_override_test` (29 casos; mutaciones 10/10);
+  `investor_accounts_labels_test` C1 cuenta también el mensaje de riesgo. Regresión 73 PHP (no cambia Python); sin reinicios.
+- **Instalador (lección):** si una prueba de la regresión fallaba sin escribir nada en su salida, el `grep` vacío del
+  resumen cortaba el instalador (`set -e`) **antes de volver atrás** y dejaba los archivos del parche sin commit. Venía de
+  los instaladores anteriores (nunca ocurrió: todas sus regresiones dieron TODO OK). Corregido en p178 (`|| true` en el
+  resumen) y probado en una copia: con una prueba rota restaura todo y no hace commit.
 
 ### Cerrar antes las operaciones que van ganando y se dan la vuelta: medido y descartado — 22-dic · D-108
 Pedido del dueño: «una vez abierta una operación, ¿se puede saber si va ganando y se va a revertir, para cerrarla antes de

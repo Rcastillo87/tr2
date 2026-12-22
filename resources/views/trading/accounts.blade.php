@@ -620,6 +620,46 @@ function confirmSubToggle(event, name, isActive, sharedWith) {
     return false;
 }
 
+// p178 (D-109): riesgo por operación en Real. Misma regla que App\Support\RealRisk::parse (el servidor vuelve a validar).
+const RISK_MIN = {{ \App\Support\RealRisk::MIN }}, RISK_MAX = {{ \App\Support\RealRisk::MAX }};
+function riskParse(v) {
+    const s = String(v ?? '').replace(/[%\s]/g, '').replace(',', '.');
+    if (s === '') return '';
+    if (!/^\d+(\.\d+)?$/.test(s)) return null;
+    const n = Math.round(parseFloat(s) * 100) / 100;
+    return n >= RISK_MIN && n <= RISK_MAX ? n : null;
+}
+function riskDialog(form, title, html, current, placeholder, confirmText) {
+    Swal.fire({
+        title: title, html: html, input: 'text', inputValue: current, inputPlaceholder: placeholder,
+        inputAttributes: { inputmode: 'decimal', 'aria-label': 'Riesgo por operación en %' },
+        showCancelButton: true, confirmButtonText: confirmText, cancelButtonText: 'Cancelar',
+        background: '#11161F', color: '#E5E9F0', confirmButtonColor: '#4C8DF6', cancelButtonColor: '#232B38',
+        inputValidator: v => riskParse(v) === null ? 'Escribe un número entre 0,05 y 2 (o déjalo vacío).' : undefined,
+    }).then(r => {
+        if (!r.isConfirmed) return;
+        const v = riskParse(r.value);
+        form.querySelector('input[name=risk_pct]').value = v === '' ? '' : String(v);
+        form.submit();
+    });
+}
+function confirmSubRisk(event, form, name, coin, current, cfgText) {
+    event.preventDefault();
+    const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+    riskDialog(form, `Riesgo en Real · ${esc(coin)}`,
+        `<b>${esc(name)}</b><br><small>Cuánto de la cuenta arriesga cada operación nueva (0,05 – 2 %). Vacío = el de la configuración (${esc(cfgText)}).<br>Solo Real · las operaciones abiertas no cambian · Paper sigue igual.</small>`,
+        current, 'vacío = ' + cfgText, 'Guardar');
+    return false;
+}
+function confirmRiskAll(event, form, label, n) {
+    event.preventDefault();
+    const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+    riskDialog(form, 'Riesgo de todas',
+        `Se aplica a las <b>${n}</b> estrategias de <b>${esc(label)}</b> (0,05 – 2 %). Vacío = cada una vuelve al de su configuración.<br><small>Solo Real · las operaciones abiertas no cambian · Paper sigue igual. Después puedes cambiar una sola tocando su «Riesgo».</small>`,
+        '', 'ej. 0,3', 'Aplicar a todas');
+    return false;
+}
+
 function confirmSubDelete(event, name) {
     event.preventDefault();
     const form = event.target;

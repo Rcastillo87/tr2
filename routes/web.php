@@ -100,6 +100,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('/accounts/{account}/subscriptions/all',                    [RealStrategySubscriptionController::class, 'storeAll'])->name('subscriptions.store-all');
         Route::patch('/accounts/{account}/subscriptions/{subscription}/toggle', [RealStrategySubscriptionController::class, 'toggle'])->name('subscriptions.toggle');
         Route::delete('/accounts/{account}/subscriptions/{subscription}',       [RealStrategySubscriptionController::class, 'destroy'])->name('subscriptions.destroy');
+        // p178 (D-109): riesgo por operación en Real, de una suscripción o de todas las de la cuenta
+        Route::patch('/accounts/{account}/subscriptions/risk',                  [RealStrategySubscriptionController::class, 'riskAll'])->name('subscriptions.risk-all');
+        Route::patch('/accounts/{account}/subscriptions/{subscription}/risk',   [RealStrategySubscriptionController::class, 'risk'])->name('subscriptions.risk');
     });
 
     // Perfil

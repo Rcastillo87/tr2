@@ -16,6 +16,9 @@
                 color: var(--color-text-primary); min-height: 28px; white-space: nowrap; }
     .acc-mini.del { border-color: #7F1D1D; color: #F87171; }
     .acc-mini[disabled] { opacity: .4; cursor: not-allowed; }   /* p162: 🗑️ con operación abierta */
+    .acc-mini.acc-risk.own { border-color: #1E3A5F; color: var(--color-info); }   /* p178: riesgo propio en Real */
+    .acc-risk-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; font-size: 11px;
+                    color: var(--color-text-secondary); padding: 6px 10px; margin-bottom: 8px; border: 1px solid var(--color-border-soft); border-radius: 6px; }
     .acc-paused-note { margin-bottom: 10px; font-size: 11px; }
     .acc-note { font-size: 10px; padding: 4px 8px; border-radius: 6px; background: #2A2410; color: #F5C518; margin-bottom: 4px; }
     .sb-tag.acc-risk { border-color: #4A3D1A; color: #E8C77A; background: #2A2213; }

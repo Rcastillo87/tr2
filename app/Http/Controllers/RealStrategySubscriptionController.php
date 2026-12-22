@@ -7,6 +7,7 @@ use App\Models\PaperStrategyConfig;
 use App\Models\RealStrategySubscription;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use App\Support\RealRisk;
 
 class RealStrategySubscriptionController extends Controller
 {
@@ -130,6 +131,52 @@ class RealStrategySubscriptionController extends Controller
         return back()->with('status', $subscription->status === 'active'
             ? "Estrategia \"{$name}\" activada."
             : "Estrategia \"{$name}\" pausada.");
+    }
+
+    /**
+     * p178 (D-109): riesgo por operación de esta suscripción en Real (risk_override_pct). Vacío = el de la configuración.
+     * Rige desde la próxima operación: las abiertas no cambian. Paper no se toca.
+     */
+    public function risk(Request $request, BrokerAccount $account, RealStrategySubscription $subscription)
+    {
+        Gate::authorize('viewRealTrading');
+
+        if ($account->user_id !== auth()->id() || $subscription->broker_account_id !== $account->id) {
+            abort(403);
+        }
+
+        $pct = RealRisk::parse($request->input('risk_pct'));
+        if ($pct === false) {
+            return back()->withErrors(['subscription' => 'Riesgo inválido: escribe un número entre ' . RealRisk::rangeText() . ' (o déjalo vacío para usar el de la configuración).']);
+        }
+        $subscription->risk_override_pct = $pct;
+        $subscription->save();
+
+        $name = $this->label($subscription);
+        $eff = RealRisk::effective($subscription->risk_override_pct, $subscription->paperStrategyConfig?->params);
+
+        return back()->with('status', "Riesgo de \"{$name}\" en Real: " . RealRisk::fmt($eff['pct'])
+            . ($pct === null ? ' (el de la configuración)' : '') . '. Rige desde la próxima operación.');
+    }
+
+    /** p178 (D-109): el mismo riesgo para todas las suscripciones de la cuenta (una sola consulta). */
+    public function riskAll(Request $request, BrokerAccount $account)
+    {
+        Gate::authorize('viewRealTrading');
+
+        if ($account->user_id !== auth()->id()) {
+            abort(403);
+        }
+
+        $pct = RealRisk::parse($request->input('risk_pct'));
+        if ($pct === false) {
+            return back()->withErrors(['subscription' => 'Riesgo inválido: escribe un número entre ' . RealRisk::rangeText() . ' (o déjalo vacío para usar el de cada configuración).']);
+        }
+        $n = RealStrategySubscription::where('broker_account_id', $account->id)->update(['risk_override_pct' => $pct]);
+
+        return back()->with('status', $pct === null
+            ? "{$n} estrategia(s) de \"{$account->label}\" vuelven al riesgo de su configuración. Rige desde la próxima operación."
+            : "{$n} estrategia(s) de \"{$account->label}\" con riesgo " . RealRisk::fmt($pct) . ' en Real. Rige desde la próxima operación.');
     }
 
     /**

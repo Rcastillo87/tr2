@@ -29,11 +29,27 @@
         $liveSubs = \App\Models\RealTrade::query()->whereIn('subscription_id', $account->subscriptions->pluck('id'))
             ->whereIn('status', \App\Models\RealTrade::RECONCILE_STATUSES)->distinct()->pluck('subscription_id')
             ->map(fn ($id) => (int) $id)->flip()->all();
+        // p178 (D-109): riesgo por operación en Real de cada suscripción (la regla del motor) y cuánto suma si todas abren
+        $riskOf = fn ($s) => \App\Support\RealRisk::effective($s->risk_override_pct, $s->paperStrategyConfig?->params);
+        $ifAll = \App\Support\RealRisk::ifAllOpen($account->subscriptions->map(fn ($s) => [
+            'symbol' => (string) $s->symbol, 'status' => $s->retire_on_close ? 'retiring' : (string) $s->status, 'pct' => $riskOf($s)['pct'],
+        ]));
     @endphp
     @if ($account->status !== 'active')
         {{-- p162 (D-97): la cuenta pausada es el interruptor general; cada suscripción conserva su estado --}}
         <div class="acc-note acc-paused-note">⏸️ Cuenta pausada: ninguna suscripción abre operaciones nuevas y las abiertas se siguen gestionando. Al reanudar la cuenta operan las que están «Activa».</div>
     @endif
+    {{-- p178 (D-109): riesgo en Real de toda la cuenta --}}
+    <div class="acc-risk-bar">
+        <span>Si todas abren a la vez: <b class="font-mono">{{ \App\Support\RealRisk::fmt($ifAll) }}</b> de la cuenta
+            <span class="sb-sub">riesgo por operación en Real · una posición por moneda · Paper no cambia</span></span>
+        <form method="POST" action="{{ route('trading.subscriptions.risk-all', $account) }}" class="inline"
+              onsubmit="return confirmRiskAll(event, this, @js((string) $account->label), {{ $account->subscriptions->count() }})">
+            @csrf @method('PATCH')
+            <input type="hidden" name="risk_pct" value="">
+            <button type="submit" class="acc-mini">Riesgo de todas…</button>
+        </form>
+    </div>
     <div class="hb-grid acc-grid hb-head"><span>Configuración</span><span>Retorno</span><span>Métricas</span><span>Tramos</span><span>Monedas en esta cuenta</span></div>
     <div class="flex flex-col">
         @foreach($groupedSubs as $groupKey => $subs)
@@ -58,7 +74,7 @@
                 'filter' => ['acc' => $account->id, 'coins' => $subs->pluck('symbol')->unique()->values()->all(), 'iv' => (string) $interval,
                              'labels' => $r['labels'] ?? [], 'sid' => $anon ? null : $baseName],
                 'side' => 'trading.partials._sub_coins',
-                'sideData' => ['subs' => $subs, 'rows' => $rows, 'account' => $account, 'subName' => $subName, 'liveSubs' => $liveSubs],
+                'sideData' => ['subs' => $subs, 'rows' => $rows, 'account' => $account, 'subName' => $subName, 'liveSubs' => $liveSubs, 'riskOf' => $riskOf],
             ])
         @endforeach
     </div>
