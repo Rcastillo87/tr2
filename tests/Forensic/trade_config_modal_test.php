@@ -8,6 +8,10 @@
  * T4 un botón ⚙ por operación, abiertas y cerradas, en Paper y en Trading (antes: dos en abiertas de Trading, ninguno
  *    en cerradas); solo con @can; un solo JavaScript para las dos páginas
  * T5 sin copia congelada se muestra la config viva y se dice; la tarjeta (estrellas, etiquetas, Edge) es la del Historial
+ * T6 p174 (D-106): PnL flotante, lugar en la barra SL → TP (largos y cortos), precio del mejor / peor punto, duración y
+ *    SL original (Real lo guarda; Paper lo calcula, salvo SL ensanchado por volatilidad)
+ * T7 p174: abierta y cerrada se ven distintas (insignia, PnL flotante / resultado neto, «hasta ahora» / dinero final);
+ *    las cuentas se leen sin sus claves; el mejor / peor punto solo en Paper; el error de la orden en Real
  * PHP puro. Uso: php tests/Forensic/trade_config_modal_test.php (desde la raíz)
  */
 declare(strict_types=1);
@@ -76,9 +80,38 @@ $modal = $read('resources/views/trades/_config_modal.blade.php');
 $check('T5 sin copia: config viva y se avisa; tarjeta del Historial (cardFor); responsive',
     str_contains($svc, '$missing = $snapshot === [];') && str_contains($svc, "'diff' => \$missing ? [] : self::diff(\$snapshot, \$current),")
     && str_contains($svc, '$card = SavedBacktests::cardFor(')
-    && str_contains($modal, "{{ \$snapshot_missing ? 'sin copia congelada: config actual del Historial' : 'copia congelada' }}")
+    && str_contains($modal, "{{ \$snapshot_missing ? 'Configuración (sin copia congelada: la actual del Historial)' : 'Configuración congelada al abrir' }}")
     && str_contains($modal, "\$rating = \$card['rating'] ?? null;") && str_contains($modal, '@media (max-width: 640px)')
     && ! str_contains($modal, 'implode(\', \', $v)'));
+
+$f = $V::floating('long', 100.0, 103.0, 2.0);
+$fs = $V::floating('short', 100.0, 103.0, 2.0);
+$o = fn (array $a) => (object) $a;
+$check('T6 flotante, barra (largo y corto), mejor/peor, duración y SL original',
+    $f === ['price' => 103.0, 'pct' => 3.0, 'usdt' => 6.0] && $fs === ['price' => 103.0, 'pct' => -3.0, 'usdt' => -6.0]
+    && $V::floating('long', 100.0, null, 2.0) === null
+    && $V::trackPos(97.0, 109.0, 100.0) === 25.0 && $V::trackPos(103.0, 91.0, 100.0) === 25.0   // corto: SL arriba, TP abajo
+    && $V::trackPos(97.0, 109.0, 120.0) === 100.0 && $V::trackPos(97.0, 109.0, 90.0) === 0.0 && $V::trackPos(null, 109.0, 100.0) === null
+    && abs($V::priceAt('long', 100.0, 7.4) - 107.4) < 1e-9 && abs($V::priceAt('short', 100.0, -0.9) - 100.9) < 1e-9
+    && $V::duration('2026-12-20 14:00:00', '2026-12-21 02:05:00') === '12 h 05 m' && $V::duration('2026-12-20 14:00:00', '2026-12-22 17:30:00') === '2 d 3 h'
+    && $V::duration('2026-12-20 14:00:00', '2026-12-20 14:45:59') === '45 m' && $V::duration(null) === null
+    && $V::originalSl('real', $o(['sl' => 100.0, 'original_sl' => 97.0]), []) === 97.0
+    && $V::originalSl('real', $o(['sl' => 97.0, 'original_sl' => 97.0]), []) === null
+    && abs($V::originalSl('paper', $o(['sl' => 100.0, 'entry_price' => 100.0, 'side' => 'long']), ['sl_pct' => 3]) - 97.0) < 1e-9
+    && abs($V::originalSl('paper', $o(['sl' => 100.0, 'entry_price' => 100.0, 'side' => 'short']), ['sl_pct' => 3]) - 103.0) < 1e-9
+    && $V::originalSl('paper', $o(['sl' => 100.0, 'entry_price' => 100.0, 'side' => 'long', 'vol_widened' => true]), ['sl_pct' => 3]) === null
+    && $V::originalSl('paper', $o(['sl' => 97.0, 'entry_price' => 100.0, 'side' => 'long']), ['sl_pct' => 3]) === null,
+    [$f, $fs, $V::duration('2026-12-20 14:00:00', '2026-12-21 02:05:00')]);
+
+$check('T7 abierta y cerrada distintas; cuentas sin claves; mejor/peor solo Paper; error de la orden en Real',
+    str_contains($modal, '<span class="st open"><i></i>') && str_contains($modal, '<span class="st closed">CERRADA{{ $duration ? \' · duró \' . $duration : \'\' }}</span>')
+    && str_contains($modal, 'PnL flotante (precio actual, sin costos)') && str_contains($modal, '<div class="lbl">Resultado neto</div>')
+    && str_contains($modal, "{{ \$open ? 'Dinero hasta ahora' : 'Dinero' }}") && str_contains($modal, "{{ \$open ? 'Niveles ahora' : 'Niveles' }}")
+    && str_contains($svc, "->first(['id', 'broker', 'account_type', 'label'])") && ! preg_match('/->api_(key|secret)\b|[\'"]api_(key|secret)[\'"]/', $svc . $modal)
+    && str_contains($modal, '$best = $isReal ? null : $num($t->max_profit_pct ?? null);')
+    && str_contains($modal, "@if(\$isReal && ! empty(\$t->error_message))")
+    && str_contains($svc, "'live' => self::floating((string) \$trade->side, (float) \$trade->entry_price, \$price, (float) (\$trade->size ?? 0)),")
+    && str_contains($svc, '$price = $isOpen ? self::livePrice((string) $trade->symbol) : null;'));
 
 echo $fails === 0 ? "TODO OK\n" : "{$fails} FALLOS\n";
 exit($fails === 0 ? 0 : 1);

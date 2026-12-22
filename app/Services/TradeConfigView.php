@@ -4,12 +4,17 @@ namespace App\Services;
 
 use App\Models\Backtest;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Redis;
 
 /**
  * p173 (dueño 20-dic, D-104): datos de la ventana «Configuración usada al abrir» de una operación de Paper o de Real
  * (solo admin; la autorización la hace el controlador). Solo lectura: la operación, su copia congelada
  * (config_snapshot), la config viva del Historial (para mostrar qué cambió después) y la tarjeta del backtest de origen
  * (estrellas, etiquetas, Edge, racha: SavedBacktests::cardFor, la misma del Historial).
+ * p174 (D-106): diseño compacto que separa abierta (precio actual, PnL flotante, niveles de ahora, dinero hasta ahora)
+ * de cerrada (resultado neto, recorrido, dinero final); niveles en precio, TP1 parcial, duración y, en Real, cuenta,
+ * deslizamiento, orden y saldo. Las cuentas se leen sin sus claves (solo id, broker, tipo y nombre).
  */
 final class TradeConfigView
 {
@@ -17,6 +22,9 @@ final class TradeConfigView
 
     /** Claves de la copia que no se comparan: el código y los niveles de la señal cambian sin que cambie la config. */
     public const DIFF_SKIP = ['strategy_code', 'signal_be_pct', 'signal_sl_pct', 'signal_tp_pct', 'strategy_config'];
+
+    /** Estados de una operación que todavía está en el mercado. */
+    public const OPEN_STATUSES = ['open', 'pending_open', 'orphaned', 'pending_close'];
 
     /** @return array{trade: object, module: string, snapshot: array, snapshot_missing: bool, config: ?object, card: ?array, backtest_id: ?int, diff: array}|null */
     public static function load(string $module, int $tradeId): ?array
@@ -45,11 +53,107 @@ final class TradeConfigView
                 (array) ($backtest->symbols ?? []), (int) ($backtest->months ?? 24), (array) ($backtest->origin_meta ?? []));
         }
 
+        $isOpen = in_array($trade->status ?? 'open', self::OPEN_STATUSES, true);
+        $price = $isOpen ? self::livePrice((string) $trade->symbol) : null;
+        $account = $module === 'real' && ! empty($trade->broker_account_id)
+            ? DB::table('broker_accounts')->where('id', $trade->broker_account_id)->first(['id', 'broker', 'account_type', 'label'])
+            : null;
+
         return [
             'trade' => $trade, 'module' => $module, 'snapshot' => $snapshot, 'snapshot_missing' => $missing,
             'config' => $config, 'card' => $card, 'backtest_id' => $backtest?->id,
             'diff' => $missing ? [] : self::diff($snapshot, $current),
+            'is_open' => $isOpen, 'account' => $account,
+            'live' => self::floating((string) $trade->side, (float) $trade->entry_price, $price, (float) ($trade->size ?? 0)),
+            'original_sl' => self::originalSl($module, $trade, $snapshot),
+            'duration' => self::duration($trade->entry_time ?? null, $isOpen ? null : ($trade->exit_time ?? null)),
         ];
+    }
+
+    /** Precio actual: el que publica el motor en Redis (price:SÍMBOLO); si no está, el endpoint de precios (3 s). */
+    public static function livePrice(string $symbol): ?float
+    {
+        try {
+            $p = Redis::get("price:{$symbol}");
+            if (is_numeric($p) && (float) $p > 0) {
+                return (float) $p;
+            }
+        } catch (\Throwable) {
+        }
+        try {
+            $r = Http::withHeaders(['X-Internal-API-Key' => config('trading.python_internal_api_key')])->timeout(3)
+                ->get(config('trading.python_engine_url') . '/v1/prices', ['symbols' => $symbol]);
+            $p = $r->successful() ? ($r->json('prices')[$symbol] ?? null) : null;
+
+            return is_numeric($p) && (float) $p > 0 ? (float) $p : null;
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /** PnL flotante a un precio (bruto, sin comisiones). Puro. @return array{price: float, pct: float, usdt: float}|null */
+    public static function floating(string $side, float $entry, ?float $price, float $size): ?array
+    {
+        if ($price === null || $entry <= 0) {
+            return null;
+        }
+        $dir = $side === 'short' ? -1 : 1;
+
+        return ['price' => $price, 'pct' => round($dir * ($price - $entry) / $entry * 100, 2), 'usdt' => round($dir * ($price - $entry) * $size, 2)];
+    }
+
+    /**
+     * SL con que abrió, si después se movió (BE o trailing): Real lo guarda (original_sl); Paper se calcula con el SL % de
+     * la copia, salvo que el SL se haya ensanchado por volatilidad al abrir (vol_widened: ahí no se sabe). null si no se movió.
+     */
+    public static function originalSl(string $module, object $t, array $snapshot): ?float
+    {
+        $sl = is_numeric($t->sl ?? null) ? (float) $t->sl : null;
+        if ($module === 'real') {
+            $o = is_numeric($t->original_sl ?? null) ? (float) $t->original_sl : null;
+        } elseif (! empty($t->vol_widened) || ! is_numeric($snapshot['sl_pct'] ?? null) || (float) $snapshot['sl_pct'] <= 0) {
+            $o = null;
+        } else {
+            $e = (float) $t->entry_price;
+            $o = ($t->side ?? 'long') === 'short' ? $e * (1 + $snapshot['sl_pct'] / 100) : $e * (1 - $snapshot['sl_pct'] / 100);
+        }
+
+        return ($o !== null && $sl !== null && abs($o - $sl) > max(1e-9, abs($sl) * 1e-6)) ? $o : null;
+    }
+
+    /**
+     * Lugar (0 = SL, 100 = TP) de cada precio en la barra, para largos y cortos. Puro; null si no hay SL/TP o el precio no
+     * existe. Se limita a 0–100 (un precio más allá del TP o del SL queda en el borde).
+     */
+    public static function trackPos(?float $sl, ?float $tp, ?float $price): ?float
+    {
+        if ($sl === null || $tp === null || $price === null || abs($tp - $sl) < 1e-12) {
+            return null;
+        }
+
+        return round(max(0.0, min(100.0, ($price - $sl) / ($tp - $sl) * 100)), 1);
+    }
+
+    /** Precio que corresponde a un % a favor (positivo) o en contra (negativo) desde la entrada. Puro. */
+    public static function priceAt(string $side, float $entry, ?float $pct): ?float
+    {
+        return $pct === null ? null : $entry * (1 + ($side === 'short' ? -1 : 1) * $pct / 100);
+    }
+
+    /** «12 h 05 m», «2 d 3 h», «45 m»; hasta ahora si sigue abierta. Puro salvo «ahora». */
+    public static function duration(mixed $from, mixed $to = null): ?string
+    {
+        if (! $from) {
+            return null;
+        }
+        $utc = new \DateTimeZone('UTC');
+        $ts = fn ($v) => (new \DateTimeImmutable((string) $v, $utc))->getTimestamp();
+        $mins = max(0, intdiv($ts($to ?? 'now') - $ts($from), 60));
+        $d = intdiv($mins, 1440);
+        $h = intdiv($mins % 1440, 60);
+        $m = $mins % 60;
+
+        return $d > 0 ? "{$d} d {$h} h" : ($h > 0 ? sprintf('%d h %02d m', $h, $m) : "{$m} m");
     }
 
     /** jsonb de la base (texto o arreglo) → arreglo. */
