@@ -333,6 +333,20 @@ def refine(bases: list[dict]) -> list[dict]:
 
 # ─────────────────────────────── puntuación ───────────────────────────────
 
+def active_months(f: dict) -> list[bool]:
+    """p173 (D-105): meses con operaciones de una moneda. Sin 'mn' (resultados viejos): retorno distinto de 0."""
+    if f.get('mn') is not None:
+        return [int(x or 0) > 0 for x in f['mn']]
+    return [abs(x or 0.0) > 1e-9 for x in f['m']]
+
+
+def consistency(months: list[float], active: list[bool]) -> float:
+    """% de meses positivos sobre los meses con operaciones (D-105); 0 si no operó ningún mes."""
+    act = [v for v, a in zip(months, active) if a]
+    return round(sum(1 for v in act if v > 0) / len(act) * 100, 1) if act else 0.0
+
+
+
 def choose_stats(entries: list[tuple], split_idx: int) -> dict:
     """«Elegir» sumado de una o varias monedas. entries: (elegir, validar, completo, prueba final) por moneda;
     split_idx: cuántos meses del periodo caen en «elegir» (para la consistencia)."""
@@ -341,14 +355,15 @@ def choose_stats(entries: list[tuple], split_idx: int) -> dict:
     gp = sum(e[0]['gp'] for e in entries)
     gl = sum(e[0]['gl'] for e in entries)
     pnl = sum(e[0]['pnl'] for e in entries)
-    months = None
+    months, active = None, None
     for e in entries:
         m = [x or 0.0 for x in e[2]['m'][:split_idx]]
+        act = active_months(e[2])[:split_idx]
         months = m if months is None else [a + b for a, b in zip(months, m)]
-    months = months or []
+        active = act if active is None else [a or b for a, b in zip(active, act)]
     return dict(n=n, k=len(entries), wins=wins, pf=(gp / gl) if gl > 0 else (99.0 if gp > 0 else 0.0),
                 ret=pnl / (10000.0 * max(1, len(entries))) * 100,
-                pos=(sum(1 for x in months if x > 0) / len(months) * 100) if months else 0.0)
+                pos=consistency(months or [], active or []))   # p173 (D-105): sobre los meses con operaciones
 
 
 def value(st: dict, focus: str) -> float:

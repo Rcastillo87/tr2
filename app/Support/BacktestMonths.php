@@ -37,20 +37,52 @@ final class BacktestMonths
                 'losses' => (int) ($m['losses'] ?? 0),
                 'pct'    => $pct,
                 'acum'   => ($balance / $initial - 1) * 100,
+                'active' => self::isActive($m),   // p173 (D-105): cuenta para la consistencia
             ];
         }
 
         return $out;
     }
 
-    /** % de meses positivos y promedio mensual (para guardar y para las estrellas). */
+    /**
+     * p173 (dueño, D-105): un mes cuenta para la consistencia si tuvo operaciones. Un mes del motor sin el dato
+     * (guardados viejos sin total_trades) cuenta, como antes: si no, la consistencia de esos backtests caería a 0.
+     */
+    public static function isActive(array $rawMonth): bool
+    {
+        return ! array_key_exists('total_trades', $rawMonth) || (int) $rawMonth['total_trades'] > 0;
+    }
+
+    /** % de meses positivos sobre los meses con operaciones (D-105) y promedio mensual sobre todos (para guardar y para las estrellas). */
     public static function stats(array $months): array
     {
         $p = array_column($months, 'pct');
+        $c = self::activeConsistency([$months], array_column($months, 'pct', 'month'));
 
         return [
-            'consist' => $p ? round(count(array_filter($p, fn ($v) => $v > 0)) / count($p) * 100, 1) : 0.0,
+            'consist' => $c['pct'],
             'avg'     => $p ? array_sum($p) / count($p) : 0.0,
         ];
+    }
+
+    /**
+     * Consistencia de varias monedas (D-105): un mes cuenta si ALGUNA moneda operó; es positivo si la suma de las monedas
+     * ese mes es > 0 (como la fila del consolidado). $builtList = salidas de build() de cada moneda; $totals = mes → suma %.
+     * @return array{pct: float, active: int, positive: int}
+     */
+    public static function activeConsistency(array $builtList, array $totals): array
+    {
+        $active = [];
+        foreach ($builtList as $built) {
+            foreach ((array) $built as $k => $mm) {
+                if ($mm['active'] ?? (($mm['trades'] ?? 0) > 0)) {
+                    $active[(string) $k] = true;
+                }
+            }
+        }
+        $positive = count(array_filter(array_keys($active), fn ($k) => (float) ($totals[$k] ?? 0) > 0));
+        $n = count($active);
+
+        return ['pct' => $n > 0 ? round($positive / $n * 100, 1) : 0.0, 'active' => $n, 'positive' => $positive];
     }
 }

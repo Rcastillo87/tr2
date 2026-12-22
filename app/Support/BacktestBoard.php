@@ -97,11 +97,22 @@ final class BacktestBoard
         $ret = $approx ? ($months !== [] ? array_sum($months) : (float) $n['ret'] * $monthsCount) : (float) $m['total_return_pct'];
         $ddf = $m['max_drawdown_floating_pct'] ?? null;
         $dd = $m['max_drawdown_pct'] ?? null;
+        // p173 (D-105): consistencia sobre los meses con operaciones, recalculada de los meses guardados (así también los
+        // backtests guardados antes del cambio la muestran con la regla nueva); sin meses, la guardada
+        $built = [];
+        foreach ((array) ($m['individual_results'] ?? []) as $ind) {
+            if (is_array($ind) && is_array($ind['monthly_breakdown'] ?? null)) {
+                $built[] = BacktestMonths::build($ind['monthly_breakdown'], (float) ($ind['aggregate_metrics']['initial_balance'] ?? 10000));
+            }
+        }
+        $c = BacktestMonths::activeConsistency($built, $months);
+        $activeMonths = $c['active'];
+        $positiveActive = $c['positive'];
 
         return [
             'total_return_pct'          => round($ret, 2),
             'ret_approx'                => $approx,
-            'consist_pct'               => (float) $n['consist'],
+            'consist_pct'               => $activeMonths > 0 ? $c['pct'] : (float) $n['consist'],
             'profit_factor'             => (float) ($m['profit_factor'] ?? 0),
             'max_drawdown_floating_pct' => is_numeric($ddf) ? (float) $ddf : null,
             'max_drawdown_pct'          => is_numeric($dd) ? (float) $dd : null,
@@ -111,6 +122,8 @@ final class BacktestBoard
             'loss_streak'               => $months === [] ? null : SearchLabels::lossStreak($months),
             'positive_months'           => $months === [] ? null : count(array_filter($months, fn ($x) => $x > 0)),
             'months_count'              => $months === [] ? null : count($months),
+            'active_months'             => $activeMonths,
+            'positive_active_months'    => $positiveActive,
         ];
     }
 

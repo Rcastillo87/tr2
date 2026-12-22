@@ -7,7 +7,7 @@
 ---
 
 ## ▶ Próxima sesión (empezar aquí)
-**Estado al 19-dic (16:45 UTC): `main` = `d69dc62` (p169).** p167 (bitácora, `2a6b1c8`), p168 (D-101, `fc55a6f`) y p169 (bitácora, `d69dc62`) instalados con TODO OK; p170 (quita las filas CONSOLIDADO / GUARDADO / COMPARATIVO, D-101) entregado. **Antes:** p157 (documentación, `64ca52d`) y p159 («Resultados de búsqueda» con tarjetas, D-92, `e27d832`) y p158 (Edge, etiquetas con su umbral, sin filtro de pérdidas, D-94) instalados; y p160 (cierre manual en /trading, D-95) instalados: el requerimiento del 19-dic queda completo. p161 (Trading › Cuentas con las tarjetas del Historial, D-96) p162 (la cuenta no cambia el estado de sus suscripciones, D-97) y p163 (filtros, orden por moneda y prioridad, acordeón; D-98). p164 (calidad de señal) instalado, medido y retirado con su commit borrado (p165, D-99: no se implementa). p166 (D-100): backtests con velas de 1m para monedas nuevas, aviso «NO CONFIABLE» sin bloqueos, #134 pausada. **Pendientes (al 19-dic 16:10 UTC):** (1) del dueño: guardar los backtests #218 (#134, −28 %, sigue pausada) y #196 (#128, +56 %), ya vueltos a correr con velas de 1m; volver a correr las búsquedas de HYPE H4 (FSupertrend 72h para reemplazar a la #134; Cruce de Medias opcional); no implementar resultados viejos de búsqueda de HYPE (inflados); (2) antes de Real: medir topes de riesgo abierto de la cartera (script suelto); decidir qué hacer con las frágiles #131, #133, #118, #93 y #137 (los filtros BTC/macro no las mejoran). p168 (D-101, `fc55a6f`): resultado del backtest con la tarjeta del Historial, comparación guardado / ahora y trailing en las etiquetas; p170 quita las tres filas viejas de comparación. p160 aceptado (cierre manual probado en la Demo). Antes: 09-dic (22:45 UTC), `main` = `44d985a` (p155), instalado con TODO OK. p140–p154 revisados el 06-dic
+**Estado al 22-dic: `main` = `fed7d88` (p172).** p167 (bitácora, `2a6b1c8`), p168 (D-101, `fc55a6f`) y p169 (bitácora, `d69dc62`), p170 (sin filas CONSOLIDADO / GUARDADO / COMPARATIVO, `4f97da3`), p171 (D-102, `bc09c16`) y p172 (D-103, `fed7d88`) instalados. **22-dic:** p173 (consistencia sobre meses con operaciones D-105 y ventana ⚙ D-104) entregado. Pendientes del dueño del 19-dic hechos (guardar #218 y #196, rebuscar HYPE H4). **Antes:** p157 (documentación, `64ca52d`) y p159 («Resultados de búsqueda» con tarjetas, D-92, `e27d832`) y p158 (Edge, etiquetas con su umbral, sin filtro de pérdidas, D-94) instalados; y p160 (cierre manual en /trading, D-95) instalados: el requerimiento del 19-dic queda completo. p161 (Trading › Cuentas con las tarjetas del Historial, D-96) p162 (la cuenta no cambia el estado de sus suscripciones, D-97) y p163 (filtros, orden por moneda y prioridad, acordeón; D-98). p164 (calidad de señal) instalado, medido y retirado con su commit borrado (p165, D-99: no se implementa). p166 (D-100): backtests con velas de 1m para monedas nuevas, aviso «NO CONFIABLE» sin bloqueos, #134 pausada. **Pendientes (al 19-dic 16:10 UTC):** (1) del dueño: guardar los backtests #218 (#134, −28 %, sigue pausada) y #196 (#128, +56 %), ya vueltos a correr con velas de 1m; volver a correr las búsquedas de HYPE H4 (FSupertrend 72h para reemplazar a la #134; Cruce de Medias opcional); no implementar resultados viejos de búsqueda de HYPE (inflados); (2) antes de Real: medir topes de riesgo abierto de la cartera (script suelto); decidir qué hacer con las frágiles #131, #133, #118, #93 y #137 (los filtros BTC/macro no las mejoran). p168 (D-101, `fc55a6f`): resultado del backtest con la tarjeta del Historial, comparación guardado / ahora y trailing en las etiquetas; p170 quita las tres filas viejas de comparación. p160 aceptado (cierre manual probado en la Demo). Antes: 09-dic (22:45 UTC), `main` = `44d985a` (p155), instalado con TODO OK. p140–p154 revisados el 06-dic
 (`revisar_p140_153.sh`: commits, logs, estructura de la base y servicios OK); p155 (Historial con el diseño de
 «Resultados de búsqueda», D-91) instalado el 09-dic: 101 Python + 61 PHP, 117 vistas. Decisiones vigentes:
 `docs/DECISIONES_DUENO.md` (hasta D-91). Pendiente del dueño: revisar en pantalla el Historial nuevo.
@@ -47,6 +47,39 @@
 ## 2026-11-13 (Bogotá) — Validación del Informe Maestro de Auditoría (13-nov)
 
 ## Después del ciclo 6
+
+### Consistencia sobre los meses con operaciones y ventana «Configuración usada al abrir» (p173) — 20/22-dic · D-105 · D-104
+Los dos cambios los empezó el dueño en el VPS (20-dic, sin commit) y se terminaron y empaquetaron el 22-dic.
+- **Consistencia (D-105).** Pedido: «un mes sin operaciones no se debe contar: 24 meses con 3 sin operar son 21»; las
+  estrellas dependen de ella. Ya estaba en pantallas, estrellas y guardado (versión del VPS); se completó:
+  - **Una sola regla** (`BacktestMonths::isActive` / `activeConsistency`): un mes cuenta si operó alguna moneda; es
+    positivo si la suma de las monedas es > 0. La usan el controlador (lo que se guarda), el resultado del backtest, el
+    Historial / tarjetas (`BacktestBoard::summary`) y la búsqueda; las estrellas (`RatingHelper`) llevan la misma regla
+    escrita (no depende de otras clases). Antes había cuatro copias del cálculo.
+  - **Guardados viejos:** la tarjeta y la comparación tomaban la consistencia **guardada** (regla vieja) mientras el
+    Historial mostraba la nueva; ahora `cardFor` usa la recalculada desde los meses (sin meses: la guardada). Un mes
+    sin el dato de operaciones (backtests muy viejos) cuenta, como antes: si no, su consistencia caía a 0.
+  - **Tarjeta compartida** (`_config_card`: Trading › Cuentas, resultado del backtest) mostraba el % nuevo con el conteo
+    viejo («88 % · 15/24»); ahora «positivos/activos», como el Historial y la búsqueda.
+  - **Búsqueda (con OK del dueño):** guarda las operaciones de cada mes (`mn`) junto al retorno (`m`); la consistencia
+    de cada fila y la que decide qué pasa de etapa (`choose_stats`, objetivo «consistencia») usan la regla nueva
+    (`staged_search.active_months` / `consistency`). Búsquedas anteriores sin `mn`: un mes con retorno 0 = sin operar.
+  - **Lo que no cambia:** el promedio mensual sigue sobre todos los meses; la consistencia guardada en
+    `paper_strategy_configs.consistency_pct` se actualiza al volver a sincronizar cada config (las pantallas ya la
+    recalculan al leer).
+- **Ventana «Configuración usada al abrir» (D-104).** Botón ⚙ en cada operación de Paper y de Trading (solo admin) con la
+  copia congelada al abrir, estrellas, ★ Preferida, etiquetas, Edge, niveles, parámetros y qué cambió después en el
+  Historial. Correcciones sobre la versión del VPS: **Paper daba error 500** (`Gate` sin importar en
+  `PaperTradingController`); en Trading las abiertas tenían **dos** ⚙ y las **cerradas ninguno**; listas anidadas en los
+  parámetros rompían la vista; `null == 0` en PHP ocultaba cambios (p. ej. BE vacío → 0); sin copia congelada se mostraba
+  vacío (ahora la config viva, avisado). La lógica quedó en `App\Services\TradeConfigView` (antes duplicada en los dos
+  controladores), la tarjeta es la del Historial (`cardFor`), y el botón y el JavaScript en un parcial cada uno.
+- **Pruebas:** nuevas `consistency_active_months_test.php` (C1–C5), `search_consistency_active_test.py` (S1–S5) y
+  `trade_config_modal_test.php` reescrita (T1–T5, antes solo buscaba textos); las tres fallan con la versión del VPS;
+  mutaciones 17/17. Ajustadas: `rating_unified_test` (cargaba solo RatingHelper), `investor_hides_strategies_test` (celda
+  con ⚙). Se suma a la regresión `search_label_order_static_test` (p172, no estaba en la lista). Render local de la
+  ventana en escritorio y teléfono. **El instalador reinicia Horizon** (toca clases que usan sus trabajos, lección del
+  19-dic) si no hay una búsqueda corriendo.
 
 ### Orden por etiqueta en orden de clic en «Resultados de búsqueda» (p172) — 19-dic · D-103
 - **Pedido del dueño:** al filtrar por una etiqueta, que ordene por esa etiqueta; si se pulsan varias, la primera pulsada = criterio primario.

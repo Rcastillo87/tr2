@@ -237,6 +237,24 @@ class ParamSearchService
      * backtest (partials/results.blade.php) y lo que guarda el historial: estrellas = promedio de RatingHelper por
      * moneda; retorno y consistencia sobre la suma mensual de todas las monedas; PF global por gp/gl.
      */
+    /** p173 (D-105): meses con operaciones de una moneda de la búsqueda (por índice de mes). */
+    public static function activeMonths(array $s, array $months): array
+    {
+        $mn = $s['mn'] ?? null;
+
+        return array_map(fn ($k) => is_array($mn) ? (int) ($mn[$k] ?? 0) > 0 : abs((float) $months[$k]) > 1e-9,
+            array_combine(array_keys($months), array_keys($months)));
+    }
+
+    /** % de meses positivos sobre los meses con operaciones (D-105). */
+    public static function consistency(array $months, array $active): float
+    {
+        $act = array_keys(array_filter($active));
+        $pos = count(array_filter($act, fn ($k) => (float) ($months[$k] ?? 0) > 0));
+
+        return $act ? round($pos / count($act) * 100, 1) : 0.0;
+    }
+
     public function summarize(array $row, ?array $symbols = null): array
     {
         $bySymbol = $row['symbols'] ?? [];
@@ -247,12 +265,18 @@ class ParamSearchService
         $trades = $wins = 0;
         $gp = $gl = 0.0;
         $dd = $ddf = 0.0;
-        $monthly = [];
+        $monthly = $activeAll = [];
         foreach ($symbols as $sym) {
             $s = $bySymbol[$sym];
             $months = array_map(fn ($v) => (float) ($v ?? 0), $s['m'] ?? []);
             $avg = count($months) ? array_sum($months) / count($months) : 0.0;
-            $consist = count($months) ? round(count(array_filter($months, fn ($v) => $v > 0)) / count($months) * 100, 1) : 0.0;
+            // p173 (D-105): consistencia sobre los meses con operaciones ('mn' = operaciones por mes, desde p173;
+            // búsquedas anteriores: un mes con retorno 0 se toma como sin operaciones)
+            $active = self::activeMonths($s, $months);
+            $consist = self::consistency($months, $active);
+            foreach ($active as $k => $a) {
+                $activeAll[$k] = ($activeAll[$k] ?? false) || $a;
+            }
             // D-70: fórmula única (PF, retorno ÷ caída, meses positivos, caída máxima; topes por pocas operaciones)
             $pfS = isset($s['pf']) && is_numeric($s['pf']) && (float) $s['pf'] < 999 ? (float) $s['pf'] : null;
             $ratings[] = RatingHelper::calculate($pfS, (float) ($s['ret'] ?? 0),
@@ -270,7 +294,11 @@ class ParamSearchService
             }
         }
         $n = count($symbols);
-        $positive = count(array_filter($monthly, fn ($v) => $v > 0));
+        // p173 (D-105): un mes cuenta si operó alguna moneda; es positivo si la suma de las monedas es > 0
+        $activeKeys = array_keys(array_filter($activeAll));
+        $positive = count(array_filter($activeKeys, fn ($k) => ($monthly[$k] ?? 0) > 0));
+        $activeMonthsCount = count($activeKeys);
+
         ksort($monthly);   // p139: en orden de mes para la racha de meses en negativo
 
         return [
@@ -282,7 +310,9 @@ class ParamSearchService
             'profit_factor'    => $gl > 0 ? round($gp / $gl, 2) : ($gp > 0 ? 999.99 : 0.0),
             'total_return_pct' => round(array_sum($monthly), 2),
             'avg_monthly_pnl'  => $monthly ? round(array_sum($monthly) / count($monthly), 2) : 0.0,
-            'consist_pct'      => $monthly ? round($positive / count($monthly) * 100, 1) : 0.0,
+            'consist_pct'      => $activeMonthsCount ? round($positive / $activeMonthsCount * 100, 1) : 0.0,
+            'active_months'    => $activeMonthsCount,
+            'positive_active_months' => $positive,
             'max_drawdown_pct' => round($dd, 2),
             'max_drawdown_floating_pct' => round($ddf, 2),
             // p139 (D-80): racha más larga de meses seguidos en negativo (suma de las monedas), para la alerta

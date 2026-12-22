@@ -164,7 +164,7 @@
             </div>
             {{-- Métricas --}}
             <div class="hb-kv">
-                <span>Consistencia</span><span>{{ number_format($m['consist_pct'], 0) }}%@if($m['months_count']) · {{ $m['positive_months'] }}/{{ $m['months_count'] }}@endif</span>
+                <span>Consistencia</span><span>{{ number_format($m['consist_pct'], 0) }}%@if($m['active_months'] ?? null) · {{ $m['positive_active_months'] ?? 0 }}/{{ $m['active_months'] }}@elseif($m['months_count']) · {{ $m['positive_months'] }}/{{ $m['months_count'] }}@endif</span>
                 <span>PF</span><span class="{{ $m['profit_factor'] >= 1 ? 'sb-pos' : 'sb-neg' }}">{{ number_format($m['profit_factor'], 2) }}</span>
                 <span>DD máx</span><span>{{ $dd === null ? '—' : number_format($dd, 1) . '%' }}</span>
                 <span>Trades</span><span>{{ number_format($m['total_trades']) }} · {{ $fmtTpm($r['tpm']) }}/mes</span>

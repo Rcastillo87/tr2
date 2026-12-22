@@ -6,6 +6,7 @@ use App\Support\StrategyLabel;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use App\Models\PaperTrade;
@@ -237,5 +238,15 @@ class PaperTradingController extends Controller
             $cursor->subMonth();
         }
         return $months;
+    }
+
+    /** p173 (D-104): ventana «Configuración usada al abrir» de una operación (solo admin; datos en TradeConfigView) */
+    public function tradeConfig(int $trade)
+    {
+        Gate::authorize('viewAnalysisTools');
+        $data = \App\Services\TradeConfigView::load('paper', $trade);
+        abort_if($data === null, 404);
+
+        return response()->json(['html' => view('trades._config_modal', $data)->render()]);
     }
 }

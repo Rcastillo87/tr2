@@ -447,4 +447,14 @@ class TradingController extends Controller
 
         return response()->json($result);
     }
+
+    /** p173 (D-104): ventana «Configuración usada al abrir» de una operación (solo admin; datos en TradeConfigView) */
+    public function tradeConfig(int $trade)
+    {
+        Gate::authorize('viewAnalysisTools');
+        $data = \App\Services\TradeConfigView::load('real', $trade);
+        abort_if($data === null, 404);
+
+        return response()->json(['html' => view('trades._config_modal', $data)->render()]);
+    }
 }

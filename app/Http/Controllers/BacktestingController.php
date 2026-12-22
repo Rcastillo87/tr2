@@ -259,15 +259,17 @@ class BacktestingController extends Controller
         // monedas mes a mes (igual que results.blade.php). El retorno consolidado es la suma de los retornos de las
         // monedas ($totalPnl): el mismo número que muestra cada fila (antes, la suma de los % de cada operación).
         $monthlyTotals = [];
+        $builtList = [];
         foreach ($resultsData as $ind) {
             $initial = (float) ($ind['aggregate_metrics']['initial_balance'] ?? 10000);
-            foreach (\App\Support\BacktestMonths::build($ind['monthly_breakdown'] ?? [], $initial) as $k => $mm) {
+            $builtList[] = $built = \App\Support\BacktestMonths::build($ind['monthly_breakdown'] ?? [], $initial);
+            foreach ($built as $k => $mm) {
                 $monthlyTotals[$k] = ($monthlyTotals[$k] ?? 0) + $mm['pct'];
             }
         }
         $avgGlobal = count($monthlyTotals) > 0 ? array_sum($monthlyTotals) / count($monthlyTotals) : 0;
-        $positiveGlobal = count(array_filter($monthlyTotals, fn($v) => $v > 0));
-        $consistGlobal = count($monthlyTotals) > 0 ? round($positiveGlobal / count($monthlyTotals) * 100, 1) : 0;
+        // p173 (D-105): consistencia = meses positivos / meses con operaciones (la misma función que la pantalla)
+        $consistGlobal = \App\Support\BacktestMonths::activeConsistency($builtList, $monthlyTotals)['pct'];
 
         $result = [
             'strategy' => $strategy->name,

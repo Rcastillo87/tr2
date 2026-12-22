@@ -386,7 +386,11 @@ En `tests/Forensic/`. Las `.py` se corren desde `python-engine/` (`venv/bin/pyth
 | `accounts_cards_test.php` | Trading › Cuentas con las tarjetas del Historial: una pasada de datos, inversionista sin configuración (sí riesgo), mismas funciones, estado de monedas y del botón de agregar (D-96) |
 | `account_pause_subs_test.php` | Pausar o reanudar la cuenta no cambia el estado de sus suscripciones; 🗑️ deshabilitado con operación abierta (D-97) |
 | `accounts_filters_test.php` | Trading › Cuentas: orden por moneda y prioridad, filtros (afuera para todas las cuentas y en el modal) sin nombres para el inversionista, acordeón por cuenta (D-98) |
+| `search_consistency_active_test.py` | La búsqueda cuenta la consistencia sobre los meses con operaciones (guarda las operaciones por mes) (D-105) |
 | `listing_minute_test.py` | Moneda nueva: el backtest opera desde la primera vela con velas de 1m; sin 1m completas, aviso «NO CONFIABLE» y la búsqueda no la prueba (D-100) |
+| `consistency_active_months_test.php` | Consistencia sobre los meses con operaciones, la misma en todos lados (D-105) |
+| `trade_config_modal_test.php` | Ventana «Configuración usada al abrir»: cambios, formato, solo admin, un ⚙ por operación (D-104) |
+| `search_label_order_static_test.php` | Orden por etiqueta en el orden de clic (D-103) |
 | `backtest_result_card_test.php` | El resultado del backtest usa la tarjeta del Historial y compara guardado / ahora; trailing en las etiquetas (D-101) |
 | `untrusted_backtest_view_test.php` | El botón del Log de Errores avisa «resultado NO CONFIABLE»; nada se bloquea (D-100) |
 | `search_edge_labels_test.php` | Edge por operación (cálculo, bordes, color, etiqueta y filtro «Edge alto»), etiquetas con su umbral y sin filtro de pérdidas prolongadas (D-94) |
@@ -395,7 +399,7 @@ En `tests/Forensic/`. Las `.py` se corren desde `python-engine/` (`venv/bin/pyth
 
 \* Integración: Laravel + base real dentro de una transacción que se revierte; corren al instalar su parche.
 
-Regresión oficial (103 Python + 69 PHP, al 19-dic): lista en `docs/CERTIFICACION_AUDITORIA.md`.
+Regresión oficial (104 Python + 72 PHP, al 22-dic): lista en `docs/CERTIFICACION_AUDITORIA.md`.
 
 ---
 

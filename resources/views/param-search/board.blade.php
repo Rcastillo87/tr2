@@ -280,7 +280,7 @@
                 <div><b class="${SB.cls(m.total_return_pct)}" style="font-size:17px">${SB.pct(m.total_return_pct)}</b>
                   <span class="sb-sub">${SB.pct(m.avg_monthly_pnl, 2)} / mes · ${r.months} meses</span></div>
                 <div class="hb-kv">
-                  <span>Consistencia</span><span>${SB.num(m.consist_pct, 0)}% · ${Math.round(m.consist_pct * r.months / 100)}/${r.months}</span>
+                  <span>Consistencia</span><span>${SB.num(m.consist_pct, 0)}%${m.active_months ? ` · ${m.positive_active_months ?? 0}/${m.active_months}` : ''}</span>
                   <span>PF</span><span class="${SB.pfCls(m.profit_factor)}">${SB.num(m.profit_factor)}</span>
                   <span title="Caída máxima con la operación abierta (la peor del periodo)">DD máx</span><span>${SB.num(m.max_drawdown_floating_pct ?? m.max_drawdown_pct, 1)}%</span>
                   <span>Trades</span><span>${m.total_trades.toLocaleString('es-CO')}</span>

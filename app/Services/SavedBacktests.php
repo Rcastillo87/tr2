@@ -273,7 +273,7 @@ class SavedBacktests
             'wr'          => $n['wr'],
             'sharpe'      => (float) ($m['sharpe_ratio'] ?? 0),
             'ret_month'   => $n['ret'],
-            'consist'     => $n['consist'],
+            'consist'     => $summary['consist_pct'],   // p173 (D-105): la recalculada (la guardada puede ser de la regla vieja)
             'pf'          => (float) ($m['profit_factor'] ?? 0),
             'trades'      => (int) ($m['total_trades'] ?? 0),
             'ret_total'   => $summary['total_return_pct'],

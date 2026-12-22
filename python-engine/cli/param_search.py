@@ -42,6 +42,7 @@ from api.v1.backtest import (  # noqa: E402
 )
 from backtesting.engine import BacktestEngine  # noqa: E402
 from backtesting.metrics import counted_trades  # noqa: E402
+from cli.staged_search import active_months, consistency  # noqa: E402  (p173, D-105)
 
 INITIAL = 10000.0
 RISK_PCT = 1.0
@@ -299,14 +300,18 @@ def evaluate_segments(name, code, scfg, sym, iv, configs, start, cuts, end, tick
                              minute_df=data.minute_df, trade_from=max(start, data.trade_from) if data.trade_from else start,
                              funding=data.funding).run()
         trades, m = res['trades'], res['metrics']
-        by_month = {x['month']: x['total_pnl_pct'] for x in build_monthly_breakdown(trades, INITIAL, start, end)}
+        breakdown = build_monthly_breakdown(trades, INITIAL, start, end)
+        by_month = {x['month']: x['total_pnl_pct'] for x in breakdown}
+        n_month = {x['month']: int(x.get('total_trades', 0)) for x in breakdown}   # p173 (D-105)
         full = dict(n=int(m['total_trades']), wins=int(m['winning_trades']), wr=finite(m['win_rate'], 2),
                     sharpe=finite(m['sharpe_ratio'], 2), pf=finite(m['profit_factor'], 2),
                     ret=finite(m['total_return_pct'], 2), dd=finite(m['max_drawdown_pct'], 2),
                     # p141 (D-2): caída con la operación abierta (flotante); la de cierres sola la subestima
                     ddf=finite(m.get('max_drawdown_floating_pct', m['max_drawdown_pct']), 2),
                     gp=finite(m.get('gross_profit', 0.0)), gl=finite(m.get('gross_loss', 0.0)),
-                    m=[finite(by_month.get(k, 0.0)) for k in month_keys(start, end)])
+                    m=[finite(by_month.get(k, 0.0)) for k in month_keys(start, end)],
+                    # p173 (D-105): operaciones de cada mes (la consistencia solo cuenta los meses con operaciones)
+                    mn=[n_month.get(k, 0) for k in month_keys(start, end)])
         segs = [segment_stats(trades, a, b, last=(k == len(edges) - 2)) for k, (a, b) in enumerate(zip(edges, edges[1:]))]
         out.append((i, segs, full))
         if tick:
@@ -315,14 +320,17 @@ def evaluate_segments(name, code, scfg, sym, iv, configs, start, cuts, end, tick
 
 
 def totals(symbols_full: dict) -> tuple[float, float]:
-    """Retorno total y consistencia como la pantalla: suma mensual de todas las monedas; % de meses > 0."""
-    months = None
+    """Retorno total y consistencia como la pantalla: suma mensual de todas las monedas; % de meses > 0 entre los
+    meses en que operó alguna moneda (D-105)."""
+    months, active = None, None
     for f in symbols_full.values():
         arr = np.array([x or 0.0 for x in f['m']], dtype=float)
+        act = active_months(f)
         months = arr if months is None else months + arr
+        active = act if active is None else [a or b for a, b in zip(active, act)]
     if months is None or not len(months):
         return 0.0, 0.0
-    return round(float(months.sum()), 2), round(float((months > 0).sum() / len(months) * 100), 1)
+    return round(float(months.sum()), 2), consistency([float(x) for x in months], active)
 
 
 # ─────────────────────────────── modo --run-id (módulo Estrategias) ───────────────────────────────

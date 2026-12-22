@@ -42,8 +42,8 @@
         }
     }
     $avgGlobal = count($monthlyTotals) > 0 ? array_sum($monthlyTotals) / count($monthlyTotals) : 0;
-    $positiveGlobal = count(array_filter($monthlyTotals, fn($v) => $v > 0));
-    $consistGlobal = count($monthlyTotals) > 0 ? round($positiveGlobal / count($monthlyTotals) * 100, 1) : 0;
+    // p173 (D-105): consistencia = meses positivos / meses con operaciones (la misma función que el controlador)
+    $consistGlobal = \App\Support\BacktestMonths::activeConsistency(array_column($bySymbol, 'months'), $monthlyTotals)['pct'];
     $pnlsGlobal = array_values($monthlyTotals); // Para el conteo en la tabla
     $sumRatings = array_sum(array_column($bySymbol, 'rating'));
     $countSymbols = count($bySymbol);

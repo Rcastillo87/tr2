@@ -34,7 +34,8 @@ $check('T1: el filtro de estrategia no se muestra al inversionista', (bool) preg
     '/@unless \(\$hideStrategy \?\? false\)\s*<select name="strategy".*?<\/select>\s*@endunless/s', $tr));
 $check('T2: la columna «Estrategia» no se muestra al inversionista en las dos tablas (encabezado y celda)',
     substr_count($tr, '@unless ($hideStrategy ?? false)<th class="py-2 px-3 text-left font-normal">Estrategia</th>@endunless') === 2
-    && substr_count($tr, "@unless (\$hideStrategy ?? false)<td class=\"py-2 px-3\" style=\"color:var(--color-text-primary);\">{{ trim(explode('—', \$trade->strategy)[0]) }}</td>@endunless") === 2);
+    // p173 (D-104): la celda lleva el ⚙ de admin (trades._config_button), dentro del mismo @unless
+    && substr_count($tr, "@unless (\$hideStrategy ?? false)<td class=\"py-2 px-3\" style=\"color:var(--color-text-primary);\">{{ trim(explode('—', \$trade->strategy)[0]) }} @include('trades._config_button', ['id' => \$trade->id, 'module' => 'real'])</td>@endunless") === 2);
 $user = $read('app/Models/User.php');
 $check('U1: el rol existe y es el de «inversionista»', str_contains($user, "return \$this->role === 'inversionista';"));
 

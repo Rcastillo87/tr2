@@ -79,8 +79,12 @@ class RatingHelper
             $pf = null;   // «sin pérdidas» guardado como 999.99
         }
         if ($monthly !== []) {
-            $vals = array_map(fn ($x) => (float) ($x['total_pnl'] ?? $x['total_pnl_pct'] ?? 0), $monthly);
-            $consist = count(array_filter($vals, fn ($v) => $v > 0)) / count($vals) * 100;
+            // p173 (D-105): solo los meses con operaciones; un mes sin el dato cuenta, como antes (la misma regla que
+            // BacktestMonths::isActive; aquí escrita para que RatingHelper no dependa de otras clases)
+            $active = array_values(array_filter($monthly,
+                fn ($x) => ! array_key_exists('total_trades', (array) $x) || (int) $x['total_trades'] > 0));
+            $vals = array_map(fn ($x) => (float) ($x['total_pnl'] ?? $x['total_pnl_pct'] ?? 0), $active);
+            $consist = count($vals) ? count(array_filter($vals, fn ($v) => $v > 0)) / count($vals) * 100 : 0.0;
         } else {
             $consist = (float) ($m['consist_pct'] ?? 0);
             if ($consist > 0 && $consist <= 1) {

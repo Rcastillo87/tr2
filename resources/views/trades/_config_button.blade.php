@@ -1,0 +1,2 @@
+{{-- p173 (D-104): botón ⚙ «Configuración usada al abrir» (solo admin). Parámetros: id, module ('paper' | 'real'). --}}
+@can('viewAnalysisTools')<button type="button" class="trade-cfg-btn" onclick="showTradeConfig({{ (int) $id }}, '{{ $module === 'real' ? 'real' : 'paper' }}')" title="Ver configuración usada al abrir" aria-label="Ver configuración usada al abrir" style="font-size:10px;margin-left:4px;padding:1px 4px;border-radius:3px;background:transparent;border:1px solid var(--color-border-strong);color:var(--color-text-muted);cursor:pointer;">⚙</button>@endcan
