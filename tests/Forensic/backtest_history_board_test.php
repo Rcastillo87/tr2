@@ -95,8 +95,8 @@ if ($ok) {
     $row = fn (float $test, float $ret, float $rating) => ['tramos' => ['test' => ['ret' => $test]], 'summary' => ['total_return_pct' => $ret, 'rating' => $rating, 'consist_pct' => 50, 'max_drawdown_pct' => 5]];
     $list = ['a' => $row(-1, 90, 5), 'b' => $row(2, 20, 3), 'c' => $row(3, 40, 2), 'd' => ['tramos' => null, 'summary' => ['total_return_pct' => 95, 'rating' => 5]]];
     uasort($list, [$B, 'compare']);
-    $check('A11: orden de «Resultados de búsqueda»: primero los que ganan la prueba final, luego retorno ↓ (sin tramos = no gana)',
-        array_keys($list) === ['c', 'b', 'd', 'a'], array_keys($list));
+    $check('A11: orden de «Resultados de búsqueda» (p176, D-107): más ganancia en la prueba final ↓ (c +3, b +2, a −1); sin tramos, al final',
+        array_keys($list) === ['c', 'b', 'a', 'd'], array_keys($list));
     $r1 = ['labels' => ['gain', 'pf'], 'loss_alert' => false];
     $check('A12: filtro: cumple TODAS las etiquetas elegidas (p158, D-94: sin filtro de pérdidas prolongadas)',
         $B::passes($r1, ['gain', 'pf']) && ! $B::passes($r1, ['gain', 'wr']) && $B::passes($r1, []));

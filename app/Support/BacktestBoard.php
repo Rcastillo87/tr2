@@ -154,7 +154,7 @@ final class BacktestBoard
         return ['days' => $days, 'age' => $days < self::FRESH_DAYS ? 'fresh' : ($days <= self::STALE_DAYS ? 'aging' : 'stale')];
     }
 
-    /** Orden de «Resultados de búsqueda» (SearchResultSummary::compareRows): gana la prueba final → retorno → estrellas → consistencia → menor caída. */
+    /** Orden de «Resultados de búsqueda» (SearchResultSummary::compareRows, D-107): más ganancia en la Prueba final → retorno → estrellas → consistencia → menor caída. */
     public static function compare(array $a, array $b): int
     {
         return SearchResultSummary::compareRows(['test' => $a['tramos']['test'] ?? null, 'summary' => $a['summary']],

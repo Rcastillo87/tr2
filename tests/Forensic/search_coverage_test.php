@@ -42,8 +42,10 @@ $check('E5: sorteo reproducible por búsqueda y unidad', str_contains($ps, 'int(
     && str_contains($ps, 'salt=run_id'));
 
 $sum = $read('app/Support/SearchResultSummary.php');
-$check('O1: orden: gana la prueba final, retorno, estrellas, consistencia, menor caída',
-    str_contains($sum, "(float) (\$r['test']['ret'] ?? 0) > 0 ? 1 : 0,\n            (float) (\$r['summary']['total_return_pct'] ?? -INF),\n            (float) (\$r['summary']['rating'] ?? -INF),\n            (float) (\$r['summary']['consist_pct'] ?? -INF),"));
+$check('O1b: la auditoría de cobertura (cli/search_audit.py) ordena igual que la pantalla',
+    str_contains($read('python-engine/cli/search_audit.py'), "key=lambda r: (r['final'], r['total']), reverse=True)"));
+$check('O1: orden (p176, D-107): más ganancia en la prueba final, retorno, estrellas, consistencia, menor caída',
+    str_contains($sum, "is_numeric(\$r['test']['ret'] ?? null) ? (float) \$r['test']['ret'] : -INF,\n            (float) (\$r['summary']['total_return_pct'] ?? -INF),\n            (float) (\$r['summary']['rating'] ?? -INF),\n            (float) (\$r['summary']['consist_pct'] ?? -INF),"));
 
 $svc = $read('app/Services/ParamSearchService.php');
 $mod = $read('resources/views/param-search/_modal.blade.php');

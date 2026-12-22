@@ -7,7 +7,7 @@
 ---
 
 ## ▶ Próxima sesión (empezar aquí)
-**Estado al 22-dic: `main` = `a79d570` (p174).** p167 (bitácora, `2a6b1c8`), p168 (D-101, `fc55a6f`) y p169 (bitácora, `d69dc62`), p170 (sin filas CONSOLIDADO / GUARDADO / COMPARATIVO, `4f97da3`), p171 (D-102, `bc09c16`) y p172 (D-103, `fed7d88`) instalados. **22-dic:** p173 (consistencia sobre meses con operaciones D-105 y ventana ⚙ D-104) instalado (`4bdca7e`, 176 pruebas OK, Horizon reiniciado); p174 (ventana ⚙ rediseñada, D-106) instalado (`a79d570`, 72 PHP OK, sin reinicios). Pendientes del dueño del 19-dic hechos (guardar #218 y #196, rebuscar HYPE H4). **Antes:** p157 (documentación, `64ca52d`) y p159 («Resultados de búsqueda» con tarjetas, D-92, `e27d832`) y p158 (Edge, etiquetas con su umbral, sin filtro de pérdidas, D-94) instalados; y p160 (cierre manual en /trading, D-95) instalados: el requerimiento del 19-dic queda completo. p161 (Trading › Cuentas con las tarjetas del Historial, D-96) p162 (la cuenta no cambia el estado de sus suscripciones, D-97) y p163 (filtros, orden por moneda y prioridad, acordeón; D-98). p164 (calidad de señal) instalado, medido y retirado con su commit borrado (p165, D-99: no se implementa). p166 (D-100): backtests con velas de 1m para monedas nuevas, aviso «NO CONFIABLE» sin bloqueos, #134 pausada. **Pendientes (al 19-dic 16:10 UTC):** (1) del dueño: guardar los backtests #218 (#134, −28 %, sigue pausada) y #196 (#128, +56 %), ya vueltos a correr con velas de 1m; volver a correr las búsquedas de HYPE H4 (FSupertrend 72h para reemplazar a la #134; Cruce de Medias opcional); no implementar resultados viejos de búsqueda de HYPE (inflados); (2) antes de Real: medir topes de riesgo abierto de la cartera (script suelto); decidir qué hacer con las frágiles #131, #133, #118, #93 y #137 (los filtros BTC/macro no las mejoran). p168 (D-101, `fc55a6f`): resultado del backtest con la tarjeta del Historial, comparación guardado / ahora y trailing en las etiquetas; p170 quita las tres filas viejas de comparación. p160 aceptado (cierre manual probado en la Demo). Antes: 09-dic (22:45 UTC), `main` = `44d985a` (p155), instalado con TODO OK. p140–p154 revisados el 06-dic
+**Estado al 22-dic: `main` = `d5da31d` (p175).** p167 (bitácora, `2a6b1c8`), p168 (D-101, `fc55a6f`) y p169 (bitácora, `d69dc62`), p170 (sin filas CONSOLIDADO / GUARDADO / COMPARATIVO, `4f97da3`), p171 (D-102, `bc09c16`) y p172 (D-103, `fed7d88`) instalados. **22-dic:** p173 (consistencia sobre meses con operaciones D-105 y ventana ⚙ D-104) instalado (`4bdca7e`, 176 pruebas OK, Horizon reiniciado); p174 (ventana ⚙ rediseñada, D-106) instalado (`a79d570`, 72 PHP OK, sin reinicios); p175 (bitácora, `d5da31d`). El dueño revisó la ventana ⚙ en pantalla: OK. p176 (orden de la lista por Prueba final, D-107) entregado. Pendientes del dueño del 19-dic hechos (guardar #218 y #196, rebuscar HYPE H4). **Antes:** p157 (documentación, `64ca52d`) y p159 («Resultados de búsqueda» con tarjetas, D-92, `e27d832`) y p158 (Edge, etiquetas con su umbral, sin filtro de pérdidas, D-94) instalados; y p160 (cierre manual en /trading, D-95) instalados: el requerimiento del 19-dic queda completo. p161 (Trading › Cuentas con las tarjetas del Historial, D-96) p162 (la cuenta no cambia el estado de sus suscripciones, D-97) y p163 (filtros, orden por moneda y prioridad, acordeón; D-98). p164 (calidad de señal) instalado, medido y retirado con su commit borrado (p165, D-99: no se implementa). p166 (D-100): backtests con velas de 1m para monedas nuevas, aviso «NO CONFIABLE» sin bloqueos, #134 pausada. **Pendientes (al 19-dic 16:10 UTC):** (1) del dueño: guardar los backtests #218 (#134, −28 %, sigue pausada) y #196 (#128, +56 %), ya vueltos a correr con velas de 1m; volver a correr las búsquedas de HYPE H4 (FSupertrend 72h para reemplazar a la #134; Cruce de Medias opcional); no implementar resultados viejos de búsqueda de HYPE (inflados); (2) antes de Real: medir topes de riesgo abierto de la cartera (script suelto); decidir qué hacer con las frágiles #131, #133, #118, #93 y #137 (los filtros BTC/macro no las mejoran). p168 (D-101, `fc55a6f`): resultado del backtest con la tarjeta del Historial, comparación guardado / ahora y trailing en las etiquetas; p170 quita las tres filas viejas de comparación. p160 aceptado (cierre manual probado en la Demo). Antes: 09-dic (22:45 UTC), `main` = `44d985a` (p155), instalado con TODO OK. p140–p154 revisados el 06-dic
 (`revisar_p140_153.sh`: commits, logs, estructura de la base y servicios OK); p155 (Historial con el diseño de
 «Resultados de búsqueda», D-91) instalado el 09-dic: 101 Python + 61 PHP, 117 vistas. Decisiones vigentes:
 `docs/DECISIONES_DUENO.md` (hasta D-91). Pendiente del dueño: revisar en pantalla el Historial nuevo.
@@ -47,6 +47,33 @@
 ## 2026-11-13 (Bogotá) — Validación del Informe Maestro de Auditoría (13-nov)
 
 ## Después del ciclo 6
+
+### Investigación de ML y nuevo orden de la lista (p176) — 22-dic · D-107
+Todo con scripts aparte en `/root` y `/root/ml_lab` (solo lectura; herramientas de ML instaladas aparte, en
+`/root/ml_lab/venv`: scikit-learn 1.5.2), sin tocar la plataforma. El dueño trajo un plan para integrar ML (evaluador
+de estrategias, Optuna, filtro de entradas, cierres, aprendizaje continuo). Se revisó: el documento decía ~500.000
+configuraciones por moneda (son ~1.000 por moneda y temporalidad, p150); filtro de entradas y cierres por ML
+descartados (D-99 ya mostró que «predecir» entradas no funcionó); se propuso medir primero.
+- **Revisión de las frágiles (`/root/fragiles.php`):** #131 ya no existe; #133, #118, #93 y #137 reoptimizadas por el dueño
+  y pausadas, sanas frente a las otras 22 activas; solo #93 va de más a menos (1.ª mitad +67 %, 2.ª +25 %). Sin cambios.
+- **¿Lo que la búsqueda ve al elegir anticipa la Prueba final? (`/root/medir_seleccion.php`, 170 búsquedas, 18.795
+  aceptadas):** solo el 52 % siguió ganando; las 5 primeras por «Elegir + Validación» el 37 %; cuanto más ganó en
+  «Elegir», menos siguió ganando (63 % → 40 %): premia a las suertudas.
+- **Experimento de ML (HistGradientBoosting, entradas = lo que se sabe al elegir):** 80 % en búsquedas que no vio, pero
+  inflado (lo que más mira es moneda y estrategia: todas las Pruebas finales caen en meses parecidos); con monedas que no
+  vio, 59–65 %.
+- **Diciembre (futuro real de todas las búsquedas; `diciembre.py`, 152 búsquedas, 3.588 corridas):** todo perdió (~−1 %);
+  ML +0,46 y Prueba final +0,37 puntos sobre el azar; la lista de entonces −0,18.
+- **Datos viejos (`pasado.py`: la búsqueda de la pantalla repetida como el 1-jun-2026, 24 meses o 18 si no hay 1m desde
+  jun-2024; 21 de 22 combinaciones, 1.973 aceptadas; futuro jun → 21-dic):** las 5 de arriba por Prueba final 67 %
+  (+5,1 %); orden de entonces 56 % (+3,3 %); ML 56 % (+2,5 %); al azar 54 % (+0,7 %); todas 44 % (−1,3 %).
+- **Fallas propias en el camino (corregidas):** pedir velas hasta hoy (las de 1m de hoy están incompletas: la regla p166
+  no corre nada) → hasta ayer; reusar señales guardadas de otro periodo (`SIGNAL_CACHE`) → `ps.drop_data`.
+- **Decisión (D-107):** la lista (y el Historial) ordenan por ganancia en la Prueba final; el ML no se implementa por
+  ahora. Para repetir: `/root/ml_lab/prueba_pasado.sh` y `prueba_diciembre.sh` (solo lectura).
+- **p176:** `SearchResultSummary::compareRows` (Prueba final ↓; sin Prueba final al final), texto del orden en la pantalla,
+  `cli/search_audit.py` ordena igual. Pruebas: `search_board_test` O1/O1b/W11, `backtest_history_board_test` A11,
+  `search_coverage_test` O1/O1b (fallan con la regla anterior). Regresión 72 PHP + 104 Python (cambia un archivo Python).
 
 ### Ventana ⚙ de la operación rediseñada: compacta, abierta ≠ cerrada, más información (p174) — 22-dic · D-106
 - **Pedido del dueño (tras instalar p173):** más compacta, mejor diseño, más información y que se distinga bien una

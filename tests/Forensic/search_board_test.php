@@ -27,12 +27,15 @@ if (method_exists($S, 'compareRows')) {
     $r = fn ($id, $ret, $cons, $pf, $dd, $rt = 3.0) => ['id' => $id, 'summary' => ['total_return_pct' => $ret, 'consist_pct' => $cons,
         'profit_factor' => $pf, 'max_drawdown_floating_pct' => $dd, 'rating' => $rt]];
     $t = fn (array $row, float $test) => $row + ['test' => ['ret' => $test]];
-    // p150 (dueño 06-dic: «prioriza ganancia»): gana la prueba final → retorno ↓ → estrellas ↓ → consistencia ↓ → menor caída
+    // p176 (D-107): más ganancia en la prueba final ↓ → retorno ↓ → estrellas ↓ → consistencia ↓ → menor caída
     $list = [$t($r('a', 20, 70, 1.3, 10), 2), $t($r('b', 30, 95, 1.1, 20, 3.0), 1), $t($r('c', 30, 80, 1.1, 20, 4.0), 1),
              $t($r('d', 30, 90, 1.5, 20, 4.0), 1), $t($r('e', 30, 90, 1.5, 12, 4.0), 1), $t($r('g', 90, 90, 3.0, 5, 5.0), -4)];
     usort($list, [$S, 'compareRows']);
-    $check('O1: gana la prueba final primero; luego retorno ↓, estrellas ↓, consistencia ↓ y menor caída ↑',
-        array_column($list, 'id') === ['e', 'd', 'c', 'b', 'a', 'g'], array_column($list, 'id'));
+    $check('O1: la que más ganó en la prueba final primero (a: +2 aunque su retorno total sea menor); empates: retorno ↓, estrellas ↓, consistencia ↓, menor caída ↑',
+        array_column($list, 'id') === ['a', 'e', 'd', 'c', 'b', 'g'], array_column($list, 'id'));
+    $noTest = [['id' => 'sin', 'summary' => ['total_return_pct' => 99, 'rating' => 5]] , $t($r('neg', 10, 50, 1.0, 9), -0.5)];
+    usort($noTest, [$S, 'compareRows']);
+    $check('O1b: sin prueba final va al final, incluso detrás de una que perdió en ella', array_column($noTest, 'id') === ['neg', 'sin'], array_column($noTest, 'id'));
     $old = [['id' => 'x', 'summary' => ['total_return_pct' => 10, 'consist_pct' => 50, 'profit_factor' => 1.2, 'max_drawdown_pct' => 5, 'rating' => 3]],
             ['id' => 'y', 'summary' => ['total_return_pct' => 10, 'consist_pct' => 50, 'profit_factor' => 1.2, 'max_drawdown_pct' => 9, 'rating' => 3]]];
     usort($old, [$S, 'compareRows']);
@@ -128,7 +131,7 @@ $check('W9: crear en el historial: una petición por búsqueda con sus filas', s
     && str_contains($v, "URL_CREATE.replace('__RUN__', run)") && str_contains($v, 'rows: list.map(r => r.id)'));
 $check('W10: fila de varias monedas: detalle por moneda desplegable', str_contains($v, '▸') && str_contains($v, 'detalle por moneda')
     && str_contains($v, "Object.entries(r.detail || {}).filter(([s]) => r.coins.includes(s))"));
-$check('W11: el orden se explica en la pantalla', str_contains($v, 'Orden: primero las que <b>ganan en la prueba final</b> · luego <b>retorno total ↓</b> · estrellas · consistencia · menor caída.'));
+$check('W11: el orden se explica en la pantalla', str_contains($v, 'Orden: primero las que <b>más ganaron en la prueba final</b> (los meses más recientes) · luego retorno total · estrellas · consistencia · menor caída.'));
 
 echo "\nRESULTADO: " . ($fails === 0 ? 'TODO OK' : "{$fails} FALLA(N)") . "\n";
 exit($fails === 0 ? 0 : 1);

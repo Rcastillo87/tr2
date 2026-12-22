@@ -54,7 +54,7 @@
     </div>
 </div>
 <p class="sb-muted" style="font-size:11px;margin:10px 0 0">
-    Orden: primero las que <b>ganan en la prueba final</b> · luego <b>retorno total ↓</b> · estrellas · consistencia · menor caída.
+    Orden: primero las que <b>más ganaron en la prueba final</b> (los meses más recientes) · luego retorno total · estrellas · consistencia · menor caída.
     Bandera de la búsqueda: <span class="sb-age fresh"></span>menos de 1 mes · <span class="sb-age aging"></span>de 1 a 3 meses · <span class="sb-age stale"></span>más de 3 meses.
     Desde 1 mes se habilita «↻ Rebuscar»: vuelve a lanzar la búsqueda completa y la reemplaza al terminar.
     Solo se guardan y aparecen las que ganan al elegir y en la validación, con <b>{{ \App\Services\ParamSearchService::MIN_TRADES }} o más operaciones</b> en cada moneda ganadora y <b>+{{ \App\Services\ParamSearchService::MIN_TOTAL_RETURN_PCT }} % o más</b> en el total de 24 meses.

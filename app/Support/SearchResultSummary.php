@@ -19,15 +19,18 @@ final class SearchResultSummary
     private const NOT_PARAMS = ['strategy_code', 'symbol', 'interval', 'start_date', 'end_date'];
 
     /**
-     * Un solo orden para los resultados de búsqueda. p150 (dueño 06-dic: «prioriza ganancia»): primero las que ganan
-     * también en la prueba final (los meses que no eligieron ni validaron), y entre ellas retorno total ↓, estrellas ↓,
-     * consistencia ↓, caída máxima ↑ (flotante). Antes (p145): retorno, consistencia, PF, caída, estrellas.
+     * Un solo orden para los resultados de búsqueda (y el Historial). p176 (D-107, dueño 22-dic): primero la que MÁS
+     * ganó en la Prueba final (los meses más recientes, que no eligieron ni validaron); empates: retorno total ↓,
+     * estrellas ↓, consistencia ↓, caída máxima ↑ (flotante). Medido el 22-dic: eligiendo como el 1-jun-2026, las 5 de
+     * arriba por Prueba final siguieron ganando el 67 % de las veces (+5,1 % típico jun→dic) contra 56 % (+3,3 %) del
+     * orden anterior (gana la Prueba final → retorno total: el retorno total premia a las suertudas del pasado lejano).
+     * Sin Prueba final (búsquedas muy viejas): al final. Antes: p150 (gana la Prueba final → retorno), p145.
      * Para usort con filas que traen 'summary' (y 'test' de la búsqueda).
      */
     public static function compareRows(array $a, array $b): int
     {
         $k = fn (array $r) => [
-            (float) ($r['test']['ret'] ?? 0) > 0 ? 1 : 0,
+            is_numeric($r['test']['ret'] ?? null) ? (float) $r['test']['ret'] : -INF,
             (float) ($r['summary']['total_return_pct'] ?? -INF),
             (float) ($r['summary']['rating'] ?? -INF),
             (float) ($r['summary']['consist_pct'] ?? -INF),

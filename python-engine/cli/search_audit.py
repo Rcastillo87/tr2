@@ -103,8 +103,8 @@ def rows_of(lab: Lab, keys) -> list[dict]:
 
 
 def board_order(rows: list[dict]) -> list[dict]:
-    """El orden de la pantalla (p150): gana la prueba final → retorno total (las que la pantalla mostraría)."""
-    return sorted([r for r in rows if r['shown']], key=lambda r: (r['final'] > 0, r['total']), reverse=True)
+    """El orden de la pantalla (p176, D-107): más ganancia en la prueba final → retorno total (las que mostraría)."""
+    return sorted([r for r in rows if r['shown']], key=lambda r: (r['final'], r['total']), reverse=True)
 
 
 def choose_order(rows: list[dict]) -> list[dict]:
