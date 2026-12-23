@@ -7,7 +7,7 @@
 ---
 
 ## ▶ Próxima sesión (empezar aquí)
-**Estado al 23-dic: `main` = `e66fced` (p180, Edge/etiquetas/estrellas por 1 % de riesgo, D-111); p181 (bitácora: cierre de la investigación ML fase 2) al instalarse.** Riesgo vigente (D-110): 0,3 % en la configuración de los 40 backtests y 0,6 % en Cruce de Medias Móviles · ZEC · 4 h (#203). Pendiente a decidir por el dueño: aviso de deterioro en vivo (regla simple, sin ML). Informe final de la fase 2: el dueño pidió solo la bitácora (23-dic).
+**Estado al 23-dic: `main` = `b4afcc6` (p181, cierre de la investigación ML fase 2); p182 (bitácora) al instalarse.** Riesgo vigente (D-110): 0,3 % en la configuración de los 40 backtests y 0,6 % en Cruce de Medias Móviles · ZEC · 4 h (#203). Sin pendientes.
 (`revisar_p140_153.sh`: commits, logs, estructura de la base y servicios OK); p155 (Historial con el diseño de
 «Resultados de búsqueda», D-91) instalado el 09-dic: 101 Python + 61 PHP, 117 vistas. Decisiones vigentes:
 `docs/DECISIONES_DUENO.md` (hasta D-91). Pendiente del dueño: revisar en pantalla el Historial nuevo.
@@ -59,7 +59,6 @@ ventaja medible; si las reglas sencillas siguen siendo mejores, se conservan):
   backtests nuevos y no se ve rentable (D-110).
 - **2C. Modelos especializados:** no se hicieron. Cambio de régimen: ya probado con reglas (freno de BTC) sin ventaja;
   riesgo de cartera: resuelto por tamaño (0,3 %); configs robustas: el ML ya falló y sin información nueva no se repite.
-  Queda solo una regla simple, a decidir: aviso cuando una estrategia en vivo pierde más que lo peor de su backtest.
 - **2D. Protección de la cartera:** hecho; los frenos no protegen de forma confiable en la prueba justa; protege el tamaño:
   0,3 % aplicado (D-109, D-110).
 - **3. Metodología:** meses que la elección no vio y costos reales en todo; falta validar con varios periodos (las velas de
@@ -120,7 +119,7 @@ ventaja medible; si las reglas sencillas siguen siendo mejores, se conservan):
   58 min): 5 primeras que siguen ganando: búsqueda actual **76 %** (típico +6,0 %), Optuna 69 % (+3,6 %), Optuna con la
   mitad 68 % (+1,8 %), al azar 69 % (+2,0 %). Optuna encuentra más «Elegir» (+37 % frente a +33 %) y 3× más aceptadas pero
   rinden menos después (configuraciones de suerte); ahorra poco tiempo (2,1 frente a 2,8 min). No se adopta.
-- **C:** de los modelos especializados solo queda una regla simple a decidir (aviso de deterioro en vivo). Sin ML.
+- **C:** los modelos especializados no se hacen (ver el cierre de la fase 2).
 
 ### Protección de la cartera: frenos medidos y descartados; riesgo en Real por estrategia — 22-dic · D-109 · p178
 Pedido del dueño (tras el −10 % de diciembre): «necesito mucha más protección y seguridad ante meses como estos»; antes,
