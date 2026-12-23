@@ -399,7 +399,7 @@ En `tests/Forensic/`. Las `.py` se corren desde `python-engine/` (`venv/bin/pyth
 
 \* Integración: Laravel + base real dentro de una transacción que se revierte; corren al instalar su parche.
 
-Regresión oficial (104 Python + 74 PHP, al 23-dic, desde p180): lista en `docs/CERTIFICACION_AUDITORIA.md`.
+Regresión oficial (105 Python + 74 PHP, al 23-dic, desde p183): lista en `docs/CERTIFICACION_AUDITORIA.md`.
 
 ---
 

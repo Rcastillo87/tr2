@@ -1,0 +1,6 @@
+{
+  "lookback_days": 30,
+  "band_pct": 0.0,
+  "allow_short": true,
+  "close_on_opposite": true
+}

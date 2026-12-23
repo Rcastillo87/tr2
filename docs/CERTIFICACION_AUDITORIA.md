@@ -140,7 +140,7 @@ contabilidad muestra NUEVO-04/05 como categoría propia: **35 + 14 + 2 + 1 + 2 =
 
 ## Pruebas de la regresión (todas en TODO OK en el servidor; lista al 19-dic, p160)
 
-104 Python: `search_consistency_active_test listing_minute_test real_manual_close_test search_min_reason_migration_test search_audit_test search_cleanup_migration_test search_engine_v5_test
+105 Python: `tendencia_cortos_test search_consistency_active_test listing_minute_test real_manual_close_test search_min_reason_migration_test search_audit_test search_cleanup_migration_test search_engine_v5_test
 search_rerun_migration_test search_deletions_migration_test preferred_config_test paper_pause_test audit_p141_test
 binhv45_ichimoku_test signal_freshness_test staged_search_test tp1_partial_live_test d73_datafix_test partial_tp_test
 compare_partial_test compare_exits_test schema_sync_test compare_levels_test ohlcv_rewrite_chunk_test

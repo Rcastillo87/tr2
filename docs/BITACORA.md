@@ -7,7 +7,7 @@
 ---
 
 ## ▶ Próxima sesión (empezar aquí)
-**Estado al 23-dic: `main` = `b4afcc6` (p181, cierre de la investigación ML fase 2); p182 (bitácora) al instalarse.** Riesgo vigente (D-110): 0,3 % en la configuración de los 40 backtests y 0,6 % en Cruce de Medias Móviles · ZEC · 4 h (#203). Sin pendientes.
+**Estado al 23-dic: `main` = `eab5ec3` (p182); p183 (estrategia «Tendencia con cortos», D-112) al instalarse.** Riesgo vigente (D-110): 0,3 % en la configuración de los 40 backtests y 0,6 % en Cruce de Medias Móviles · ZEC · 4 h (#203). **Pendiente del dueño tras p183:** cargar la estrategia en Estrategias → Nueva Estrategia (código y JSON de `docs/estrategias/tendencia_cortos.*`), backtest en 1D en sus monedas, y si convence, Paper y luego Real con riesgo bajo.
 (`revisar_p140_153.sh`: commits, logs, estructura de la base y servicios OK); p155 (Historial con el diseño de
 «Resultados de búsqueda», D-91) instalado el 09-dic: 101 Python + 61 PHP, 117 vistas. Decisiones vigentes:
 `docs/DECISIONES_DUENO.md` (hasta D-91). Pendiente del dueño: revisar en pantalla el Historial nuevo.
@@ -47,6 +47,38 @@
 ## 2026-11-13 (Bogotá) — Validación del Informe Maestro de Auditoría (13-nov)
 
 ## Después del ciclo 6
+
+### Estrategias que ganen cuando la cartera pierde; nueva «Tendencia con cortos» — 23-dic · D-112 · p183
+Pedido del dueño: «no encuentro una forma de ganar en rachas malas como diciembre… hoy tengo 10/10 pérdidas».
+Scripts aparte en `/root/ml_lab` (solo lectura).
+- **Prueba 1 (`defensa.py`):** las 22 configs activas casi no se parecen mes a mes (correlación 0,08), pero en diciembre
+  14 de 22 perdieron juntas: las compras dejaron −41 % y los cortos +8 % (con 1 % por operación). Defendieron FSupertrend
+  (+1,4 %) y EMA/Donchian (+1,2 %); las que más perdieron, Cruce de Medias (−20,6 %) y VWAP (−11,7 %); la mejor,
+  FSupertrend · ETH · 1D (+15,5 %). Tendencia con cortos (30/60/90 días, 13 monedas): ganó en diciembre y se parece poco
+  a la cartera; con 60 días elegidos antes de junio ganó ~+31 % de junio a diciembre. (La prueba justa con la cartera del
+  1-jun no se pudo hacer: `pasado.jsonl` se borró en la limpieza.)
+- **Revisión de las 5 recomendaciones del dueño:** reversión a la media (ya es la familia más grande y la que más se parece
+  a la cartera: no compensa), rotación y rupturas (medir), continuación por retrocesos y selección dinámica (baja: no
+  atacan diciembre / ya probado sin ventaja).
+- **Prueba larga (`diarias.py`):** velas diarias públicas de Bybit 2020→2026, 13 monedas, costos y funding (las compras
+  pagan, los cortos no cobran), sin apalancamiento; en cada semestre desde 2022 los parámetros se eligen SOLO con lo
+  anterior. Tendencia: +230 % (+27 %/año), 7/10 semestres, 2022 +8,9 %, dic-26 +8,4 %, parecido 0,00 a BTC y 0,12 a la
+  cartera, eligió 30 días los 10 semestres, peor caída 51 %. Rotación: +213 %, 8/10, 2022 +37 %, pero dic-26 −5,9 %.
+  Ruptura tras compresión: +130 %. Reversión de corto plazo: −79 % (descartada). BTC comprado y mantenido: +4 %.
+  Mezclada con la cartera (jun → dic): la tendencia baja el peor mes de −9,9 % a −6,5 % y diciembre a −1,2 %.
+  Sesgos a tener en cuenta: solo las 13 monedas que existen hoy (supervivencia); la tendencia es nerviosa (usar con poco
+  tamaño). **Corrección de medida:** en estos estudios el % de la cartera se calculó dividiendo entre la cuenta inicial
+  cada resultado de configuraciones que en su backtest crecían con interés compuesto: los % de la cartera (p. ej. el −10 %
+  de diciembre y los de protección del 22-dic) salen inflados; no afecta a las candidatas ni a las comparaciones de un
+  mismo estudio. Corregir en la próxima medición.
+- **p183:** estrategia nueva **«Tendencia con cortos»** en `docs/estrategias/tendencia_cortos.py` + `.config.json` (se
+  carga desde Estrategias → Nueva Estrategia, como BNF y Triángulo; el motor no cambia): señal continua = signo del
+  retorno de `lookback_days` días (30) con banda muerta opcional; con `close_on_opposite` da vuelta la posición en cada
+  cambio de tendencia y vuelve a entrar tras un stop mientras la tendencia siga. 1D (probado), 4h y 2h; en 1h/15m no da
+  señales (más de 450 velas). Recomendado: SL de catástrofe amplio, TP amplio, sin BE, sin trailing, sin cierre por
+  tiempo, sin filtros, riesgo bajo. La rotación no encaja en el diseño por moneda de TR2 (proyecto aparte).
+  Prueba nueva `tendencia_cortos_test` (15 casos, motor real incluido; mutaciones 8/8). Regresión 105 Python + 74 PHP;
+  sin reinicios.
 
 ### Investigación ML fase 2: cierre (documento del dueño del 22-dic) — 23-dic · p181
 Estado de cada punto del pedido «Nueva fase de investigación ML» (criterio del dueño: solo se implementa lo que demuestre
