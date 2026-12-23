@@ -8,6 +8,7 @@ use App\Models\Strategy;
 use App\Services\ParamSearchService;
 use App\Services\SearchResultsBoard;
 use App\Services\SearchResultsCleaner;
+use App\Support\SearchFocuses;
 use App\Support\SearchLabels;
 use App\Support\SearchResultSummary;
 use DomainException;
@@ -42,6 +43,7 @@ class ParamSearchController extends Controller
         return view('param-search.board', [
             'filters'   => $this->boardFilters($request),
             'labelDefs' => SearchLabels::defs(),   // p158 (D-94): con el umbral de cada etiqueta
+            'focusDefs' => SearchFocuses::forView(ParamSearchService::MIN_TOTAL_RETURN_PCT),   // p185 (D-114)
             'labels'    => ['15' => '15m', '60' => '1h', '120' => '2h', '240' => '4h', 'D' => '1D'],
         ]);
     }
@@ -104,6 +106,10 @@ class ParamSearchController extends Controller
             'symbols'           => $byInterval,
             'minutes_per_coin'  => ParamSearchService::MINUTES_PER_COIN,   // p140: estimación por moneda y temporalidad
             'tests_per_unit'    => ParamSearchService::TESTS_PER_UNIT,
+            // p185 (D-114): enfoques (icono, nombre, qué escoge, regla) y los marcados al abrir
+            'focuses'           => SearchFocuses::forView(ParamSearchService::MIN_TOTAL_RETURN_PCT),
+            'focus_default'     => SearchFocuses::DEFAULT,
+            'focus_top'         => SearchFocuses::TOP,
             'limits'            => ['max_symbols_symbol_mode' => ParamSearchService::MAX_SYMBOLS_SYMBOL_MODE,
                                     'months' => ParamSearchService::MONTHS, 'min_trades' => ParamSearchService::MIN_TRADES],
             'fixed'             => ['commission_pct' => 0.055, 'slippage_pct' => 0.05, 'risk_pct' => 1.0],
@@ -116,7 +122,7 @@ class ParamSearchController extends Controller
         $data = $this->validateStart($request);
         try {
             $run = $this->service->start($strategy, $data['mode'], $data['intervals'] ?? [], $data['symbols'], $request->user()?->id,
-                $data['sltp']);
+                $data['sltp'], null, $data['focuses']);
         } catch (DomainException $e) {
             return response()->json(['success' => false, 'error' => $e->getMessage()], 422);
         }
@@ -180,7 +186,7 @@ class ParamSearchController extends Controller
     {
         $data = $this->validateStart($request);
         $out = $this->service->startAll($data['mode'], $data['intervals'] ?? [], $data['symbols'], $request->user()?->id,
-            $data['sltp']);
+            $data['sltp'], $data['focuses']);
         if ($data['delete_previous']) {   // p146: solo de las estrategias cuya búsqueda se encoló
             foreach (ParamSearchRun::whereIn('id', array_keys($out['created']))->get() as $run) {
                 $this->deletePrevious($cleaner, [$run->strategy_id], $run, $request);
@@ -192,7 +198,8 @@ class ParamSearchController extends Controller
     }
 
     /**
-     * mode: interval (una temporalidad, 1..N monedas) | symbol (1..5 monedas, todas las temporalidades).
+     * mode: interval (monedas en grupo) | symbol (monedas separadas, 1..5); en los dos, una o varias temporalidades.
+     * p185 (D-114): focuses = enfoques marcados (al menos uno).
      */
     private function validateStart(Request $request): array
     {
@@ -203,6 +210,8 @@ class ParamSearchController extends Controller
             'symbols'     => ['required', 'array', 'min:1', 'max:50'],
             'symbols.*'   => ['string', 'max:30'],
             'delete_previous' => ['sometimes', 'boolean'],   // p146 (D-86): «Sí, borrar y ejecutar»
+            'focuses'     => ['required', 'array', 'min:1', 'max:' . count(SearchFocuses::DEFS)],
+            'focuses.*'   => ['string', 'in:' . implode(',', array_keys(SearchFocuses::DEFS))],
         ]);
         $data['delete_previous'] = (bool) ($data['delete_previous'] ?? false);
         $data['sltp'] = 'both';   // p132: la búsqueda por etapas prueba fijos y automáticos (ya no se elige)

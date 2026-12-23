@@ -280,14 +280,16 @@ Detalle en `docs/BITACORA.md` («Sesión del 30-nov», «Sesión del 02-dic» y 
   En backtest, Paper y Real (orden límite «solo reducir»); 6 configs al 50 % (las sólidas en las dos mitades).
 - **Real no abre señales vencidas** (D-76, p133): más de 10 min tras el cierre de la vela o el precio ya recorrió más
   del 25 % del camino al TP (`stale_signal_reason`, «señal vencida» en engine.log).
-- **Búsqueda** (D-74, D-75, D-79–D-81, D-86, D-87, D-89): por etapas (p132) y unificada, sin «¿Qué buscas?», con todas
+- **Búsqueda** (D-74, D-75, D-79–D-81, D-86, D-87, D-89, D-114): por etapas (p132) y unificada, con todas
   las herramientas del formulario (p140); etapa 1 con y sin trailing, configuraciones del **historial**, **sorteo** de
   200 completas y **refinamiento** (≈ 1.000 pruebas por moneda y temporalidad, p150); guarda los parámetros propios de
   la estrategia (`strategy_config`, p130); etiquetas y alerta de pérdidas prolongadas (p139); ya no se borran solas
   (p138); pantalla única «Resultados de búsqueda» con borrado auditado (`param_search_deletions`), ↻ Rebuscar desde 1
   mes y limpieza con respaldo (`search:limpiar`) (p145–p149, de ~60 s a < 1 s en p148); auditoría de cobertura contra
   una búsqueda completa de ≈ 9.300 configuraciones (`ops/search_audit.sh`, p151); mínimos fijos **+16 % en 24 meses y
-  45 operaciones** por moneda ganadora: lo que no llega no se guarda (D-89, p153).
+  45 operaciones** por moneda ganadora: lo que no llega no se guarda (D-89, p153). **Enfoques** (D-114, p185): la
+  búsqueda es la misma; cada enfoque marcado (Edge, Consistencia, Ganancia, Win rate, Drawdown bajo) guarda sus 10
+  mejores; Win rate y Drawdown bajo sin el +16 %, con PF ≥ 1,2; monedas en grupo o separadas y una o varias temporalidades.
 - **Auditoría de instrumentos** (D-82, p141; `docs/VALIDACION_AUDITORIA_INSTRUMENTOS.md`): el backtest no infla de forma
   importante; arreglos en Real (trailing fijo del resto armado al llenarse el parcial; trailing ATR con la mecha de 1m),
   1m también en 15m/30m y «Drawdown bajo» con la caída flotante.
@@ -303,7 +305,7 @@ Detalle en `docs/BITACORA.md` («Sesión del 30-nov», «Sesión del 02-dic» y 
 - **Limpieza general (D-88, p152):** fuera código, rutas, vistas, comandos y endpoints del motor sin uso, la exportación
   a Excel (`phpoffice/phpspreadsheet` sigue en composer.json: quitarlo pide `composer remove`) y los documentos cerrados.
 - **Funding en pantalla:** pospuesto hasta que el dueño lo pida (D-90).
-- **Regresión vigente:** 106 Python + 74 PHP (desde p184) (lista en `docs/CERTIFICACION_AUDITORIA.md`).
+- **Regresión vigente:** 107 Python + 75 PHP (desde p185) (lista en `docs/CERTIFICACION_AUDITORIA.md`).
 
 ---
 

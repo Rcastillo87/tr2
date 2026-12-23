@@ -7,6 +7,7 @@ use App\Jobs\RunParamSearchJob;
 use App\Models\CollectorConfig;
 use App\Models\ParamSearchRun;
 use App\Models\Strategy;
+use App\Support\SearchFocuses;
 use App\Support\SearchLabels;
 use DomainException;
 use Illuminate\Database\QueryException;
@@ -61,28 +62,33 @@ class ParamSearchService
     }
 
     /**
-     * Crea la búsqueda y la encola (cola research: corren de a una, en orden de llegada).
-     *  - mode "interval": UNA temporalidad y de 1 a todas las monedas con datos en ella.
-     *  - mode "symbol":   de 1 a MAX_SYMBOLS_SYMBOL_MODE monedas y TODAS las temporalidades con datos para ellas.
+     * Temporalidades que va a probar una búsqueda. p185 (D-114): en los dos modos, las elegidas (una o varias); en
+     * «separadas» (symbol) solo las elegidas donde TODAS las monedas tienen datos (sin elegir ninguna: todas las que
+     * tienen datos, como antes). p146: también para avisar de los resultados anteriores antes de ejecutar.
+     */
+    public function plannedIntervals(string $mode, array $intervals, array $symbols): array
+    {
+        $intervals = array_values(array_unique(array_map('strval', $intervals)));
+        if ($mode === 'interval') {
+            return $intervals;
+        }
+        $pool = $intervals === [] ? self::INTERVALS : array_values(array_intersect(self::INTERVALS, $intervals));
+
+        return array_values(array_filter($pool, fn ($iv) => ! array_diff($symbols, $this->availableSymbols([$iv]))));
+    }
+
+    /**
+     * Crea la búsqueda y la encola (cola research: corren de a una, en orden de llegada). p185 (D-114):
+     *  - mode "interval" (monedas en grupo): una o varias temporalidades; las monedas, con datos en todas ellas.
+     *  - mode "symbol" (monedas separadas): de 1 a MAX_SYMBOLS_SYMBOL_MODE monedas, en las temporalidades elegidas
+     *    donde todas tienen datos.
+     *  - focuses: enfoques marcados (SearchFocuses); cada uno guarda sus 10 mejores con su regla.
      * Una sola búsqueda en cola o corriendo por estrategia (índice único en la base).
      *
      * @throws DomainException con un mensaje para el usuario
      */
-    /**
-     * Temporalidades que va a probar una búsqueda: la elegida (por temporalidad) o todas donde TODAS las monedas elegidas
-     * tienen datos (por moneda). p146: también para avisar de los resultados anteriores antes de ejecutar.
-     */
-    public function plannedIntervals(string $mode, array $intervals, array $symbols): array
-    {
-        if ($mode === 'interval') {
-            return array_values(array_unique(array_map('strval', $intervals)));
-        }
-
-        return array_values(array_filter(self::INTERVALS, fn ($iv) => ! array_diff($symbols, $this->availableSymbols([$iv]))));
-    }
-
     public function start(Strategy $strategy, string $mode, array $intervals, array $symbols, ?int $userId,
-                          string $sltp = 'fixed', ?int $replacesRunId = null): ParamSearchRun
+                          string $sltp = 'fixed', ?int $replacesRunId = null, array $focuses = SearchFocuses::DEFAULT): ParamSearchRun
     {
         if (! $strategy->active) {
             throw new DomainException("«{$strategy->name}» está pausada: actívala en Estrategias para buscar.");
@@ -98,12 +104,21 @@ class ParamSearchService
         if ($symbols === []) {
             throw new DomainException('Elige al menos una moneda.');
         }
+        $clean = SearchFocuses::clean($focuses);
+        if ($clean === [] || count($clean) !== count(array_unique($focuses))) {
+            throw new DomainException('Marca al menos un enfoque (Edge, Consistencia, Ganancia, Win rate o Drawdown bajo).');
+        }
+        $focuses = $clean;
+        if (array_diff($intervals, self::INTERVALS)) {
+            throw new DomainException('Temporalidad no válida (15m, 1h, 2h, 4h o 1D).');
+        }
         if ($mode === 'interval') {
-            if (count($intervals) !== 1 || array_diff($intervals, self::INTERVALS)) {
-                throw new DomainException('Elige una temporalidad (15m, 1h, 2h, 4h o 1D).');
+            if ($intervals === []) {
+                throw new DomainException('Elige al menos una temporalidad (15m, 1h, 2h, 4h o 1D).');
             }
             if ($missing = array_diff($symbols, $this->availableSymbols($intervals))) {
-                throw new DomainException('Sin datos en esa temporalidad: ' . implode(', ', $missing) . '.');
+                throw new DomainException('Sin datos en ' . (count($intervals) > 1 ? 'todas esas temporalidades' : 'esa temporalidad')
+                    . ': ' . implode(', ', $missing) . '.');
             }
         } else {
             if (count($symbols) > self::MAX_SYMBOLS_SYMBOL_MODE) {
@@ -111,7 +126,7 @@ class ParamSearchService
             }
             $intervals = $this->plannedIntervals($mode, $intervals, $symbols);
             if ($intervals === []) {
-                throw new DomainException('Esas monedas no tienen datos en ninguna temporalidad común.');
+                throw new DomainException('Esas monedas no tienen datos en ninguna de las temporalidades elegidas.');
             }
         }
         if (! trim((string) $strategy->code)) {
@@ -130,6 +145,7 @@ class ParamSearchService
                 'search_symbols'     => $symbols,
                 'months'             => self::MONTHS,
                 'replaces_run_id'    => $replacesRunId,              // p147: rebúsqueda de esa búsqueda
+                'focuses'            => $focuses,                    // p185 (D-114)
             ]);
         } catch (QueryException $e) {
             if (($e->errorInfo[0] ?? null) === '23505') {
@@ -148,12 +164,13 @@ class ParamSearchService
      *
      * @return array{created: array<int, string>, skipped: array<string, string>}
      */
-    public function startAll(string $mode, array $intervals, array $symbols, ?int $userId, string $sltp = 'fixed'): array
+    public function startAll(string $mode, array $intervals, array $symbols, ?int $userId, string $sltp = 'fixed',
+                             array $focuses = SearchFocuses::DEFAULT): array
     {
         $created = $skipped = [];
         foreach (Strategy::where('active', true)->orderBy('name')->get() as $s) {
             try {
-                $created[$this->start($s, $mode, $intervals, $symbols, $userId, $sltp)->id] = $s->name;
+                $created[$this->start($s, $mode, $intervals, $symbols, $userId, $sltp, null, $focuses)->id] = $s->name;
             } catch (DomainException $e) {
                 $skipped[$s->name] = $e->getMessage();
             }
@@ -186,8 +203,9 @@ class ParamSearchService
             throw new DomainException("La búsqueda #{$old->id} ya se está rebuscando.");
         }
 
+        // p185 (D-114): con sus enfoques; las de antes (sin enfoques) con los de siempre (Edge, Consistencia, Ganancia)
         return $this->start($old->strategy, (string) $old->mode, (array) $old->intervals, (array) $old->search_symbols, $userId,
-            (string) ($old->sltp ?: 'fixed'), $old->id);
+            (string) ($old->sltp ?: 'fixed'), $old->id, (array) ($old->focuses ?: SearchFocuses::DEFAULT));
     }
 
     /** ¿Se puede rebuscar? null = sí; si no, el motivo (pura: se prueba sin base). */
@@ -345,7 +363,10 @@ class ParamSearchService
     /** D-89: retorno mínimo (resumen con las monedas con que se muestra) y operaciones mínimas de cada moneda ganadora. */
     public function meetsMinimums(array $row): bool
     {
-        return self::passesMinReturn($this->summarize($row, self::rowSymbols($row))) && self::passesMinTrades($row);
+        // p185 (D-114): las que escogió Win rate o Drawdown bajo no piden el +16 % (sí PF ≥ 1,2)
+        $summary = $this->summarize($row, self::rowSymbols($row));
+
+        return (self::passesMinReturn($summary) || SearchFocuses::relaxed($summary, $row)) && self::passesMinTrades($row);
     }
 
     /**
@@ -391,7 +412,8 @@ class ParamSearchService
         $rows = [];
         foreach ((is_array($results) ? $results['rows'] ?? [] : []) as $row) {
             $summary = $this->summarize($row, self::rowSymbols($row));
-            if (! self::passesMinReturn($summary) || ! self::passesMinTrades($row)) {   // D-89: bajo los mínimos: no se muestra
+            // D-89: bajo los mínimos: no se muestra. p185 (D-114): Win rate y Drawdown bajo, sin el +16 % y con PF ≥ 1,2
+            if (! (self::passesMinReturn($summary) || SearchFocuses::relaxed($summary, $row)) || ! self::passesMinTrades($row)) {
                 continue;
             }
             $rows[] = [
@@ -413,6 +435,8 @@ class ParamSearchService
                 // p139 (D-80): etiquetas (varias a la vez) y alerta de pérdidas prolongadas, calculadas con lo guardado
                 'labels'     => SearchLabels::for($summary, $row),
                 'loss_alert' => SearchLabels::lossAlert($summary),
+                // p185 (D-114): enfoques que la escogieron (vacío: búsqueda de antes, sin enfoques)
+                'focuses'    => SearchFocuses::clean((array) ($row['focos'] ?? [])),
                 // p158 (D-94): Edge por operación y su nivel (color del número; «Edge alto» va en las etiquetas)
                 'edge'       => ['pct' => SearchLabels::edge($summary), 'level' => SearchLabels::edgeLevel(SearchLabels::edge($summary))],
                 // detalle por moneda (filas de varias monedas)

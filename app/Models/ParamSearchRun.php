@@ -17,12 +17,13 @@ class ParamSearchRun extends Model
 
     protected $fillable = [
         'strategy_id', 'user_id', 'status', 'intervals', 'search_symbols',
-        'months', 'cancel_requested', 'error', 'sltp', 'mode', 'replaces_run_id',
+        'months', 'cancel_requested', 'error', 'sltp', 'mode', 'replaces_run_id', 'focuses',
     ];
 
     protected $casts = [
         'intervals'          => 'array',
         'search_symbols'     => 'array',
+        'focuses'            => 'array',   // p185 (D-114): null = búsqueda de antes (sin enfoques)
         'results'            => 'array',
         'strategy_config'    => 'array',   // p130: parámetros de la estrategia con los que corrió
         'cancel_requested'   => 'boolean',

@@ -48,6 +48,7 @@ namespace {
 
     require "{$root}/app/Helpers/RatingHelper.php";
     require "{$root}/app/Support/SearchLabels.php";
+    require "{$root}/app/Support/SearchFocuses.php";   // p185 (D-114)
     require "{$root}/app/Services/ParamSearchService.php";
     $S = \App\Services\ParamSearchService::class;
     $svc = (new ReflectionClass($S))->newInstanceWithoutConstructor();

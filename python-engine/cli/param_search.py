@@ -15,6 +15,9 @@ operaciones y gana al elegir Y en la validación. Por moneda: cada moneda con su
 acepta si gana en ≥ 3/4 de las monedas, con métricas de TODAS (ninguna se descarta después de ver el resultado).
   venv/bin/python cli/param_search.py --run-id N
 p149: sin modos de consola, enfoques ni compatibilidad con resultados anteriores a v5.
+p185 (D-114): ENFOQUES (columna focuses de la búsqueda). Si la búsqueda los trae, de lo que gana en los dos tramos cada
+enfoque marcado guarda sus 10 mejores con su regla (staged_search.pick_by_focus) y cada fila lleva 'focos'. Sin enfoques
+(búsquedas de antes): como siempre, todo lo que llega a +16 %.
 """
 import argparse
 import asyncio
@@ -404,6 +407,44 @@ def keep_min_return(rows: list) -> tuple[list, int]:
     return kept, len(rows) - len(kept)
 
 
+def focus_candidates(rows: list, per_cfg: dict, mode: str, split_idx: int) -> list[dict]:
+    """p185 (D-114): las filas que ganan en los dos tramos, con lo que necesita pick_by_focus: unidad (moneda y
+    temporalidad, o temporalidad del grupo), «elegir» sumado (choose_stats), retorno y PF de los 24 meses."""
+    from cli import staged_search as ss
+    out = []
+    for r in rows:
+        iv, i = r['interval'], int(str(r['id']).rsplit('-', 1)[1])
+        by_sym = per_cfg[(iv, i)]
+        if mode == 'symbol':
+            ents, unit = [parts(by_sym[r['symbol']])], (r['symbol'], iv)
+        else:
+            ents, unit = [parts(v) for v in by_sym.values()], (iv,)
+        gp, gl = sum(float(e[2].get('gp') or 0) for e in ents), sum(float(e[2].get('gl') or 0) for e in ents)
+        out.append(dict(unit=unit, choose=ss.choose_stats(ents, split_idx), ret_total=float(r['ret_total']),
+                        pf_total=pf(gp, gl), row=r))
+    return out
+
+
+def keep_by_focus(rows: list, per_cfg: dict, mode: str, split_idx: int, focuses: list) -> tuple[list, int]:
+    """p185 (D-114): lo que se guarda con enfoques. Devuelve (filas con 'focos', cuántas ganaron en los dos tramos pero
+    no quedaron en ningún enfoque)."""
+    from cli import staged_search as ss
+    kept = ss.pick_by_focus(focus_candidates(rows, per_cfg, mode, split_idx), focuses, MIN_TOTAL_RETURN_PCT)
+    return kept, len(rows) - len(kept)
+
+
+def run_focuses(raw) -> list | None:
+    """p185: enfoques de la fila de la búsqueda (jsonb o texto); None = búsqueda sin enfoques (de antes de p185)."""
+    from cli import staged_search as ss
+    if raw is None:
+        return None
+    vals = json.loads(raw) if isinstance(raw, str) else raw
+    out = [f for f in ss.FOCUSES if f in (vals or [])]
+    if not out:
+        raise ValueError(f"Enfoques inválidos: {vals}.")
+    return out
+
+
 def closeness(is_: dict, oos: dict) -> float:
     """Para "las que más se acercaron": el peor de los dos tramos (cuanto más alto, más cerca de ganar en ambos)."""
     return min(seg_view(is_)['ret'], seg_view(oos)['ret'])
@@ -591,6 +632,7 @@ def run_mode(run_id: int, max_minutes: float) -> int:
         search = [str(x) for x in json.loads(row['search_symbols'])]
         sltp = row.get('sltp') if row.get('sltp') in SLTP_CHOICES else 'fixed'   # D-45 (columna de p93)
         mode = row['mode'] if row['mode'] in ('interval', 'symbol') else 'interval'
+        focuses = run_focuses(row.get('focuses'))   # p185 (D-114)
         bad = [iv for iv in intervals if iv not in ALLOWED_INTERVALS]
         if bad or not intervals or not search:
             raise ValueError(f"Parámetros inválidos (intervalos {intervals}, monedas {search}).")
@@ -701,7 +743,10 @@ def run_mode(run_id: int, max_minutes: float) -> int:
         else:
             rows, near, need = interval_mode_rows(per_cfg, configs, search)
         passed_both = len(rows)
-        rows, below_min = keep_min_return(rows)   # p136: lo que no llega a +5 % en 24 meses no se guarda
+        if focuses:   # p185 (D-114): cada enfoque marcado guarda sus 10 mejores con su regla
+            rows, below_min = keep_by_focus(rows, per_cfg, mode, split_idx, focuses)
+        else:
+            rows, below_min = keep_min_return(rows)   # p136: lo que no llega a +16 % en 24 meses no se guarda
         rows.sort(key=lambda r: (-r['ret_total'], -r['consist']))   # Laravel reordena (SearchResultSummary::compareRows)
         key_of = {(iv, i): k for (iv, k), i in index.items()}
         units_by_iv: dict = {}
@@ -722,7 +767,7 @@ def run_mode(run_id: int, max_minutes: float) -> int:
                        period=dict(start=f"{start_n:%Y-%m-%d}", split=f"{split:%Y-%m-%d}", test=f"{test_start:%Y-%m-%d}",
                                    end=f"{end_n:%Y-%m-%d}"),
                        shares=dict(choose=CHOOSE_SHARE, accept=ACCEPT_SHARE),
-                       intervals=intervals, search_symbols=search, min_trades=MIN_TRADES,
+                       intervals=intervals, search_symbols=search, min_trades=MIN_TRADES, focuses=focuses,
                        tested=len(per_cfg), candidates=passed_both, survivors=len(rows),
                        passed_both=passed_both, below_min_return=below_min, min_total_return_pct=MIN_TOTAL_RETURN_PCT,
                        test_ok=sum(1 for r in rows if (r.get('test') or {}).get('ret', 0) > 0),
@@ -733,7 +778,7 @@ def run_mode(run_id: int, max_minutes: float) -> int:
         rep.phase, rep.note, rep.done, rep.total = 'fin', 'Terminada', rep.total, rep.total   # 100 %
         finish('done', results)
         print(f"Búsqueda #{run_id} ({mode}): {len(per_cfg)} configuraciones · {passed_both} pasan la "
-              f"validación · {len(rows)} con +{MIN_TOTAL_RETURN_PCT:g} % (guardadas) · {results['test_ok']} ganan también en la prueba final · {results['elapsed_s']} s · "
+              f"validación · {len(rows)} guardadas ({'enfoques ' + ', '.join(focuses) if focuses else f'+{MIN_TOTAL_RETURN_PCT:g} %'}) · {results['test_ok']} ganan también en la prueba final · {results['elapsed_s']} s · "
               f"{results['peak_mem_mb']} MB")
         return 0
     except Cancelled:

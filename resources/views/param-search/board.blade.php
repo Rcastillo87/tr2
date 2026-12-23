@@ -75,10 +75,11 @@
     const RERUN_DAYS = {{ \App\Services\ParamSearchService::RERUN_AFTER_DAYS }};
     const FILTERS = @json($filters);
     const LABELS = @json($labelDefs);   // p139 (D-80): clave => [icono, nombre]
+    const FOCUS = @json($focusDefs);    // p185 (D-114): enfoque => [icono, nombre, qué escoge, regla]
     const PER_PAGE = 50;
     const CREATE_MAX = {{ \App\Http\Controllers\ParamSearchController::CREATE_MAX_ROWS }};   // p149: el servidor acepta hasta 5 por pedido
     const $ = id => document.getElementById(id);
-    let data = null, rows = [], page = 1, labOn = new Set(), selected = new Map(), pending = new Set(), timer = null, open = new Set();
+    let data = null, rows = [], page = 1, labOn = new Set(), focOn = '', selected = new Map(), pending = new Set(), timer = null, open = new Set();
     let active = [], activeTimer = null;
 
     const short = a => (a || []).map(x => SB.esc(String(x).replace('USDT', ''))).join(', ');
@@ -171,18 +172,27 @@
     }
 
     // p158 (D-94): cumple TODAS las etiquetas elegidas; sin filtro de pérdidas prolongadas (la alerta sigue en la tarjeta)
-    const passes = r => [...labOn].every(k => (r.labels || []).includes(k));
+    // p185 (D-114): y, si hay un enfoque elegido, que ese enfoque la haya escogido (las de antes no tienen enfoque)
+    const passes = r => (!focOn || (r.focuses || []).includes(focOn)) && [...labOn].every(k => (r.labels || []).includes(k));
     function labelBar(shown) {
         const btn = (on, attr, txt) => `<button type="button" class="sb-coin${on ? ' on' : ''}" ${attr} style="border-style:solid">${txt}</button>`;
         $('sbBoardLabels').style.display = rows.length ? '' : 'none';
-        $('sbBoardLabels').innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:12px">
+        $('sbBoardLabels').innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:12px;margin-bottom:8px">
+            <span class="sb-muted" title="Qué enfoque de la búsqueda la escogió. Las búsquedas de antes no tienen enfoque: se ven en «Todos».">Enfoque:</span>
+            ${btn(!focOn, 'data-foc=""', 'Todos')}
+            ${Object.entries(FOCUS).map(([k, [ic, nm, what]]) => btn(focOn === k, `data-foc="${k}" title="${SB.esc(what)}"`, `${ic} ${SB.esc(nm)}`)).join('')}</div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:12px">
             <span class="sb-muted">Etiquetas (cumple todas):</span>
             ${Object.entries(LABELS).map(([k, [ic, nm, th]]) => btn(labOn.has(k), `data-lab="${k}"`, `${ic} ${SB.esc(nm)} (${SB.esc(th)})`)).join('')}
             <span class="sb-muted" style="margin-left:auto">${labOn.size ? 'ordenado: ' + [...labOn].map(k => LABELS[k] ? LABELS[k][1] : k).join(' → ') + ' · ' : ''}Mostrando ${shown.length} de ${rows.length}</span></div>`;
+        document.querySelectorAll('#sbBoardLabels [data-foc]').forEach(b => b.onclick = () => { focOn = b.dataset.foc; page = 1; render(); });
         document.querySelectorAll('#sbBoardLabels [data-lab]').forEach(b => b.onclick = () => {
             labOn.has(b.dataset.lab) ? labOn.delete(b.dataset.lab) : labOn.add(b.dataset.lab); page = 1; render(); });
     }
     // p159: etiquetas y alerta en la línea de abajo de la tarjeta, como el Historial
+    // p185 (D-114): «Encontrada por» los enfoques que la escogieron
+    const focChips = r => (r.focuses || []).length ? `<span class="sb-muted" style="font-size:11px">Encontrada por:</span>`
+        + r.focuses.map(k => FOCUS[k] ? `<span class="hb-lab on">${FOCUS[k][0]} ${SB.esc(FOCUS[k][1])}</span>` : '').join('') : '';
     const labChips = r => (r.labels || []).map(k => LABELS[k] ? `<span class="hb-lab">${LABELS[k][0]} ${SB.esc(LABELS[k][1])}</span>` : '').join('')
         + (r.loss_alert ? `<span class="hb-lab warn">⚠️ ${SB.num(r.summary.loss_streak, 0)} meses seguidos perdiendo</span>` : '');
     const dupNote = r => r.dups.length ? `<span class="sb-dup">≡ también ${r.dups.map(SB.esc).join(', ')} (mismo resultado)</span>` : '';
@@ -261,7 +271,9 @@
         page = Math.min(page, pages);
         const list = shown.slice((page - 1) * PER_PAGE, page * PER_PAGE);
         $('sbBoardEmpty').style.display = list.length ? 'none' : 'block';
-        $('sbBoardEmpty').innerHTML = rows.length ? '<b>Ninguna configuración cumple las etiquetas elegidas.</b> Quita alguna para ver más.'
+        $('sbBoardEmpty').innerHTML = rows.length ? (focOn && !rows.some(r => (r.focuses || []).includes(focOn))
+                ? `<b>Ningún resultado de ${SB.esc(FOCUS[focOn] ? FOCUS[focOn][1] : focOn)}.</b> Las búsquedas de antes no tienen enfoque (se ven en «Todos»); lanza una búsqueda con ese enfoque marcado.`
+                : '<b>Ninguna configuración cumple el enfoque y las etiquetas elegidas.</b> Quita alguno para ver más.')
             : '<b>No hay resultados con estos filtros.</b> Prueba con otra estrategia, moneda o temporalidad, o lanza una búsqueda desde Estrategias.';
         $('sbBoardList').style.display = list.length ? '' : 'none';
         $('sbBoardFoot').style.display = rows.length ? '' : 'none';
@@ -292,7 +304,7 @@
                 <div style="font-size:11px">${runCell(r)}</div>
                 <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">${createdBadge(r)}${rerunBtn(r)}</div>
               </div>
-              <div class="hb-bot">${SB.cfgTags(r.cfg)}${SB.metaTags(r)}${dupNote(r)}<span style="flex:1"></span>${labChips(r)}</div>
+              <div class="hb-bot">${SB.cfgTags(r.cfg)}${SB.metaTags(r)}${dupNote(r)}<span style="flex:1"></span>${focChips(r)}${labChips(r)}</div>
             </div>`;
         }).join('');
         $('sbBoardPager').innerHTML = pages > 1 ? `<button type="button" class="sb-btn gray sm" data-pg="${page - 1}" ${page <= 1 ? 'disabled' : ''}>« Anterior</button>

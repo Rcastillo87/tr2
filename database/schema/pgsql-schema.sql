@@ -688,6 +688,7 @@ CREATE TABLE public.param_search_runs (
     sltp character varying(8) DEFAULT 'fixed'::character varying NOT NULL,
     strategy_config jsonb,
     replaces_run_id bigint,
+    focuses jsonb,
     CONSTRAINT param_search_runs_mode_chk CHECK (((mode)::text = ANY ((ARRAY['interval'::character varying, 'symbol'::character varying])::text[]))),
     CONSTRAINT param_search_runs_months_check CHECK (((months >= 6) AND (months <= 36))),
     CONSTRAINT param_search_runs_sltp_chk CHECK (((sltp)::text = ANY ((ARRAY['fixed'::character varying, 'auto'::character varying, 'both'::character varying])::text[]))),

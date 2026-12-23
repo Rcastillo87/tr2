@@ -26,7 +26,12 @@ p150 (dueño 06-dic: «que abarque al menos lo que hacía bien la búsqueda viej
       como la búsqueda vieja pero con las opciones de esta: encuentran combinaciones que las etapas no arman.
   refinamiento  REFINE rondas: a las mejores de TODO lo probado (etapas, historial y sorteo) se les prueban los
       vecinos de SL / TP (un paso), los trailing vecinos y los cuatro break-even, sin perder el resto.
-Puro (sin base ni motor): tests/Forensic/staged_search_test.py.
+p185 (D-114, dueño 23-dic): ENFOQUES. La búsqueda no cambia (prueba todo lo de arriba); al terminar, cada enfoque
+marcado se queda con sus FOCUS_TOP mejores, escogidas con su propia medida en «elegir» (value) y que pasen su regla
+(focus_ok): Edge, Consistencia y Ganancia piden el +16 % en 24 meses; Win rate y Drawdown bajo no, pero sí PF ≥ 1,2.
+Medido el 23-dic (ml_lab/enfoques.py, 10 configuraciones activas): cada enfoque escoge configuraciones distintas y
+cumple lo suyo en los meses que no vio; buscar por separado con un enfoque no encuentra nada mejor.
+Puro (sin base ni motor): tests/Forensic/staged_search_test.py, tests/Forensic/search_focuses_test.py.
 """
 from __future__ import annotations
 import json
@@ -34,6 +39,12 @@ import random
 
 TOP = 5                        # p140: las 5 mejores de cada objetivo (antes 3 del enfoque)
 OBJECTIVES = ('gain', 'wr', 'cons')
+# p185 (D-114): enfoques que se pueden marcar (en este orden se muestran) y su regla para guardarse
+FOCUSES = ('edge', 'cons', 'gain', 'wr', 'dd')
+FOCUS_DEFAULT = ('edge', 'cons', 'gain')
+FOCUS_NEEDS_MIN_RETURN = ('edge', 'cons', 'gain')   # los demás: sin el +16 %, con PF ≥ FOCUS_MIN_PF
+FOCUS_MIN_PF = 1.2
+FOCUS_TOP = 10                 # mejores que guarda cada enfoque por moneda y temporalidad (o por grupo y temporalidad)
 STAGE_MIN_TRADES = 27          # mínimo en «elegir» (60 % de las 45 operaciones de 24 meses, D-89) para poder ordenar
 WR_MIN_PF = 1.2
 SL_GRID = (0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0)     # SL fijo (%)
@@ -363,16 +374,52 @@ def choose_stats(entries: list[tuple], split_idx: int) -> dict:
         active = act if active is None else [a or b for a, b in zip(active, act)]
     return dict(n=n, k=len(entries), wins=wins, pf=(gp / gl) if gl > 0 else (99.0 if gp > 0 else 0.0),
                 ret=pnl / (10000.0 * max(1, len(entries))) * 100,
-                pos=consistency(months or [], active or []))   # p173 (D-105): sobre los meses con operaciones
+                pos=consistency(months or [], active or []),   # p173 (D-105): sobre los meses con operaciones
+                dd=max((float(e[0].get('dd') or 0.0) for e in entries), default=0.0))   # p185: la peor moneda
 
 
 def value(st: dict, focus: str) -> float:
-    """Lo que ordena cada objetivo (más es mejor). Win rate: con PF < 1,2 queda por debajo de cualquiera que lo cumpla."""
+    """Lo que ordena cada objetivo (más es mejor). Win rate: con PF < 1,2 queda por debajo de cualquiera que lo cumpla.
+    p185: 'dd' = menor caída entre las que ganan (una que pierde queda por debajo de todas); 'edge' = ganancia por
+    operación."""
+    if focus == 'dd':
+        return -float(st.get('dd') or 0.0) if st['ret'] > 0 else -1000.0 + st['ret']
+    if focus == 'edge':
+        return st['ret'] / st['n'] if st['n'] else -1000.0
     if focus == 'wr':
         return (st['wins'] / st['n'] * 100) if st['n'] and st['pf'] >= WR_MIN_PF else st['pf'] - 100
     if focus == 'cons':
         return st['pos'] + st['ret'] / 1000   # desempate por retorno
     return st['ret']
+
+
+def focus_ok(focus: str, ret_total: float, pf_total: float, min_return: float) -> bool:
+    """p185 (D-114, opción b): regla de guardado de cada enfoque, ADEMÁS de ganar al elegir y en la validación con las
+    operaciones mínimas (accept). Edge, Consistencia y Ganancia: +min_return % en 24 meses; Win rate y Drawdown bajo:
+    PF ≥ FOCUS_MIN_PF (ganan plata, aunque poco)."""
+    if focus in FOCUS_NEEDS_MIN_RETURN:
+        return ret_total >= min_return
+    return pf_total >= FOCUS_MIN_PF
+
+
+def pick_by_focus(cands: list[dict], focuses: list[str], min_return: float, top: int = FOCUS_TOP) -> list[dict]:
+    """
+    p185 (D-114): de las candidatas (cada una: {'unit', 'choose' (stats de «elegir» de choose_stats), 'ret_total',
+    'pf_total', 'row'}), cada enfoque marcado escoge sus `top` mejores por unidad (moneda y temporalidad, o grupo y
+    temporalidad) con su propia medida en «elegir» entre las que pasan su regla. Devuelve las filas escogidas, una vez
+    cada una, con 'focos' = los enfoques que la escogieron (en el orden de FOCUSES). Puro.
+    """
+    chosen: dict[int, list[str]] = {}
+    units: dict = {}
+    for i, c in enumerate(cands):
+        units.setdefault(c['unit'], []).append(i)
+    for f in [x for x in FOCUSES if x in focuses]:
+        for idx in units.values():
+            ok = [i for i in idx if focus_ok(f, cands[i]['ret_total'], cands[i]['pf_total'], min_return)]
+            ok.sort(key=lambda i: -value(cands[i]['choose'], f))
+            for i in ok[:top]:
+                chosen.setdefault(i, []).append(f)
+    return [dict(cands[i]['row'], focos=chosen[i]) for i in sorted(chosen)]
 
 
 def valid(st: dict) -> bool:

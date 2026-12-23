@@ -83,8 +83,9 @@ foreach (glob("{$root}/resources/views/param-search/*.blade.php") as $f) {
 $svc = $read('app/Services/ParamSearchService.php');
 $ctl = $read('app/Http/Controllers/ParamSearchController.php');
 $web = $read('routes/web.php');
-$check('O1: sin enfoque ni validación en otras monedas ni pid/samples/seed en Laravel',
-    ! preg_match('/FOCUSES|FOCUS_SORT|validation_symbols|->focus\b|\'focus\'|\'samples\'|\'seed\'|SAMPLES\b/', $app));
+// p185 (D-114): los enfoques vuelven como «focuses» (App\Support\SearchFocuses); la columna vieja «focus» sigue sin usarse
+$check('O1: sin la columna vieja focus ni validación en otras monedas ni pid/samples/seed en Laravel',
+    ! preg_match('/FOCUS_SORT|validation_symbols|->focus\b|\'focus\'|\'samples\'|\'seed\'|SAMPLES\b/', $app));
 $check('O2: sin compatibilidad con resultados anteriores a v5 (robusta/validada, ramas por versión)',
     ! preg_match("/robusta|validada|\\['version'\\] \\?\\? 1\\) >=|versionOf/", $svc . $ctl));
 $check('O3: sin endpoints de la página vieja (resultados de una búsqueda, eliminar búsqueda entera) ni estimateMinutes',
@@ -99,7 +100,7 @@ $check('O6: la ventana ya no manda SL/TP ni enfoque; el modo es obligatorio',
     ! str_contains($views, 'sltp') && str_contains($ctl, "'mode'        => ['required', 'in:interval,symbol'],"));
 $py = $read('python-engine/cli/param_search.py');
 $check('O7: motor: sin modos de consola, enfoques, pid ni compatibilidad v3',
-    ! preg_match('/def (validate|console_search|other_symbols|aggregate|sample_configs|with_auto_levels|evaluate)\(|FOCUSES|SPACES|WR_MIN_PF|MAX_VALIDATE|pid = \$2|row\[\'focus\'\]|row\[\'samples\'\]|oos_ok=|discarded=|m1=/', $py)
+    ! preg_match('/def (validate|console_search|other_symbols|aggregate|sample_configs|with_auto_levels|evaluate)\(|SPACES|WR_MIN_PF|MAX_VALIDATE|pid = \$2|row\[\'focus\'\]|row\[\'samples\'\]|oos_ok=|discarded=|m1=/', $py)
     && str_contains($py, "ap.add_argument('--run-id', type=int, required=True"));
 
 // ── U: pantalla ──

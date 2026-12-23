@@ -7,7 +7,7 @@
 ---
 
 ## ▶ Próxima sesión (empezar aquí)
-**Estado al 23-dic: `main` = `9bc4eea` (p183); p184 (estrategia «Ruptura tras compresión», D-113) al instalarse.** Riesgo vigente (D-110): 0,3 % en la configuración de los 40 backtests y 0,6 % en Cruce de Medias Móviles · ZEC · 4 h (#203). Estrategias nuevas: «Tendencia con cortos» (#14, creada el 23-dic; decisión del dueño sobre Paper con el backtest de enero, que ya incluye diciembre: PF ≥ 1,2, diciembre en positivo en la mayoría de las monedas y ganancia en el total) y «Ruptura tras compresión» (cargar desde Estrategias → Nueva Estrategia).
+**Estado al 23-dic: `main` = `5082409` (p184); p185 (enfoques en la búsqueda, D-114) al instalarse.** Riesgo vigente (D-110): 0,3 % en la configuración de los 40 backtests y 0,6 % en Cruce de Medias Móviles · ZEC · 4 h (#203). Estrategias nuevas: «Tendencia con cortos» (#14, creada el 23-dic; decisión del dueño sobre Paper con el backtest de enero, que ya incluye diciembre: PF ≥ 1,2, diciembre en positivo en la mayoría de las monedas y ganancia en el total) y «Ruptura tras compresión» (#15, creada el 23-dic con un script por pedido del dueño). Búsqueda (D-114): marcar los enfoques en la ventana; las búsquedas de antes no tienen enfoque.
 (`revisar_p140_153.sh`: commits, logs, estructura de la base y servicios OK); p155 (Historial con el diseño de
 «Resultados de búsqueda», D-91) instalado el 09-dic: 101 Python + 61 PHP, 117 vistas. Decisiones vigentes:
 `docs/DECISIONES_DUENO.md` (hasta D-91). Pendiente del dueño: revisar en pantalla el Historial nuevo.
@@ -47,6 +47,38 @@
 ## 2026-11-13 (Bogotá) — Validación del Informe Maestro de Auditoría (13-nov)
 
 ## Después del ciclo 6
+
+### Enfoques en la búsqueda — 23-dic · D-114 · p185
+- **Pedido:** volver a «máxima ganancia, mayor consistencia, máximo win rate, drawdown bajo» y que la búsqueda se
+  concentre en los marcados; temporalidades una o varias; «¿Cómo quieres buscar?» → «en grupo o separadas». El dueño:
+  antes «las de alto winrate no estaban acá sino en alta ganancia».
+- **Por qué fallaban antes (código e historial):** desde D-75 el enfoque solo cambiaba el orden de las etapas (mismas
+  pruebas); la regla de guardado era de ganancia (+16 %) y botaba a los especialistas; con SL fijo el TP nunca es menor que
+  el SL; la lista no decía qué enfoque encontró cada una.
+- **Prueba** (`/root/ml_lab/enfoques.py`, solo lectura, por línea de comandos; la misma búsqueda de TR2 en 10 configuraciones
+  activas, una vez como hoy, una por enfoque y win rate con TP < SL; las 3 mejores medidas en los 10 meses que no vio;
+  38 min): cada enfoque escoge configuraciones distintas (0 % en común entre win rate, drawdown y el resto; 30 % ganancia–
+  consistencia) y cumple lo suyo: win rate 59,5 % (contra 23,5 % del de ganancia), caída 3,2 % (contra 11,7 %), Edge 0,16
+  y +3,5 %; consistencia a medias (50 %). **Máxima ganancia fue la peor después (−0,7 %)**: lo que más gana al principio
+  no se repite. Buscar por separado ≈ igual o peor que escoger dentro de la búsqueda de hoy (consistencia +1,4 % contra
+  +5,0 %; edge 0,16 contra 0,22). TP < SL: win rate 66,9 % pero −0,5 % y PF 1,06 (no se agrega). Con el +16 % se
+  guardaban 0/30 de drawdown bajo y 7/30 de win rate. ML para buscar: ya probado (Optuna 69 % contra 76 %), no se usa.
+- **p185:** una sola búsqueda (la de siempre); al terminar, cada enfoque marcado guarda sus 10 mejores por moneda y
+  temporalidad (o grupo y temporalidad) con su medida en «elegir» (`staged_search.pick_by_focus`; `value` gana 'dd' y
+  'edge'; `choose_stats` trae la caída). Regla opción b (`focus_ok` / `SearchFocuses::relaxed`): Edge, Consistencia y
+  Ganancia con +16 %; Win rate y Drawdown bajo sin él, con PF ≥ 1,2; todos con 45 operaciones y ganar en los dos tramos.
+  Columna `param_search_runs.focuses` (jsonb; NULL = de antes: guarda como siempre). Ventana: enfoques a marcar (Edge,
+  Consistencia y Ganancia por defecto), «Monedas: en grupo / separadas», temporalidades una o varias en los dos (separadas:
+  solo las elegidas con datos de todas las monedas). «Resultados de búsqueda»: filtro por enfoque y «Encontrada por».
+  ↻ Rebuscar: con sus enfoques (las de antes, con los de por defecto). El tiempo no cambia con los enfoques. Pruebas
+  nuevas `search_focuses_test` (15 casos) y `search_focuses_laravel_test` (21 casos); mutaciones 12/12; actualizadas
+  `search_unified`, `search_rerun`, `search_cleanup`, `search_labels`, `search_board_cards`, `search_min_return`,
+  `search_speed` (D-81 «sin enfoque» queda reemplazada). Regresión 107 Python + 75 PHP; Horizon reiniciado.
+- **También del 23-dic (sin parche):** #15 «Ruptura tras compresión» creada con un script (`crear_ruptura.sh`, mismo camino
+  que Nueva Estrategia). Prueba `estrategias_dic.py`: las monedas que más caen cuando cae BTC son 1000PEPE, NEAR, SUI y
+  SOL (1,3 a 1,6 veces BTC); las que menos, HYPE, ZEC y BNB; NEAR −28,8 % en diciembre. Ninguna estrategia deshabilitada
+  ayuda en meses de caída (con su configuración por defecto); Ruptura floja en diciembre (2 de 13 monedas); Tendencia
+  +2,1 % en diciembre, 12 de 13 monedas, parecido −0,35 con la cartera.
 
 ### «Tendencia con cortos» en el motor de TR2; nueva «Ruptura tras compresión» — 23-dic · D-113 · p184
 - **#14 creada con un script** (`crear_estrategia.sh`: llama a `StrategyController::store`, el mismo camino del botón

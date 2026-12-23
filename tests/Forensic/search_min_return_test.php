@@ -20,6 +20,7 @@ $check = function (string $name, bool $ok, $d = '') use (&$fails): void {
 
 require "{$root}/app/Helpers/RatingHelper.php";
 require "{$root}/app/Support/SearchLabels.php";   // p139: summarize() da la racha de meses en negativo
+require "{$root}/app/Support/SearchFocuses.php";   // p185 (D-114): Win rate y Drawdown bajo sin el +16 %
 require "{$root}/app/Services/ParamSearchService.php";
 $S = 'App\Services\ParamSearchService';
 $ok = defined("{$S}::MIN_TOTAL_RETURN_PCT") && defined("{$S}::MIN_TRADES") && method_exists($S, 'passesMinReturn')
@@ -63,11 +64,11 @@ $svcSrc = (string) file_get_contents("{$root}/app/Services/ParamSearchService.ph
 $ctl = (string) file_get_contents("{$root}/app/Http/Controllers/ParamSearchController.php");
 $view = (string) file_get_contents("{$root}/resources/views/param-search/board.blade.php");   // p145 (D-86)
 $check('B1: las filas por debajo del mínimo se saltan (todas las búsquedas, sin aviso; ParamSearchService::displayRows)',
-    str_contains($svcSrc, "\$summary = \$this->summarize(\$row, self::rowSymbols(\$row));\n            if (! self::passesMinReturn(\$summary) || ! self::passesMinTrades(\$row)) {   // D-89: bajo los mínimos: no se muestra\n                continue;"));
+    str_contains($svcSrc, "\$summary = \$this->summarize(\$row, self::rowSymbols(\$row));\n            // D-89: bajo los mínimos: no se muestra. p185 (D-114): Win rate y Drawdown bajo, sin el +16 % y con PF ≥ 1,2\n            if (! (self::passesMinReturn(\$summary) || SearchFocuses::relaxed(\$summary, \$row)) || ! self::passesMinTrades(\$row)) {\n                continue;"));
 $check('B2: creatable() rechaza lo que no se muestra (no se crea por un id directo)',
     str_contains($svcSrc, "public function creatable(ParamSearchRun \$run, array \$row): bool\n    {\n        return \$this->meetsMinimums(\$row) && self::creatableRule(\$row);"));
 $check('B3: meetsMinimums usa las monedas de la fila, summarize() y las operaciones de las ganadoras',
-    str_contains($svcSrc, "self::passesMinReturn(\$this->summarize(\$row, self::rowSymbols(\$row))) && self::passesMinTrades(\$row)"));
+    str_contains($svcSrc, "return (self::passesMinReturn(\$summary) || SearchFocuses::relaxed(\$summary, \$row)) && self::passesMinTrades(\$row);"));   // p185
 $check('B6: el texto ya no dice que la prueba final «no eligió ni aceptó»',
     ! str_contains($view, 'no eligió ni aceptó') && ! str_contains($view, 'que no eligieron ni aceptaron')
     && ! str_contains($view, 'la prueba final solo se muestra.'));

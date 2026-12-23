@@ -26,10 +26,12 @@ $show = (string) @file_get_contents("{$root}/resources/views/param-search/show.b
 
 $check('U1: p149: una sola búsqueda unificada: sin enfoques en el servicio', ! str_contains($svc, 'FOCUSES') && ! str_contains($svc, 'FOCUS_SORT'));
 $check('U2: el servidor no recibe ni guarda enfoque', ! str_contains($ctl, "'focus'") && ! str_contains($ctl, "\$data['focus']"));
-$check('U3: start y startAll sin enfoque', str_contains($svc, "string \$sltp = 'fixed', ?int \$replacesRunId = null): ParamSearchRun")
-    && str_contains($svc, "array \$symbols, ?int \$userId, string \$sltp = 'fixed'): array"));
-$check('U4: la ventana no tiene «¿Qué buscas?» ni manda enfoque', ! str_contains($modal, '¿Qué buscas?') && ! str_contains($modal, 'sbFocus')
-    && ! str_contains($modal, 'const FOCUS') && str_contains($modal, "const base = { mode, intervals:") && str_contains($modal, "JSON.stringify({ ...base, delete_previous: del })"));
+// p185 (D-114): vuelven los enfoques, pero como lo que GUARDA cada uno (la búsqueda es la misma); ver search_focuses_laravel_test
+$check('U3: start y startAll reciben los enfoques (por defecto Edge, Consistencia y Ganancia)', str_contains($svc, "string \$sltp = 'fixed', ?int \$replacesRunId = null, array \$focuses = SearchFocuses::DEFAULT): ParamSearchRun")
+    && str_contains($svc, "array \$symbols, ?int \$userId, string \$sltp = 'fixed',\n                             array \$focuses = SearchFocuses::DEFAULT): array"));
+$check('U4: la ventana no tiene «¿Qué buscas?» (un solo enfoque que ordenaba); manda los enfoques marcados', ! str_contains($modal, '¿Qué buscas?')
+    && str_contains($modal, '¿Qué quieres guardar?') && str_contains($modal, "const base = { mode, intervals: planned(), symbols: [...coins], focuses: [...focuses] };")
+    && str_contains($modal, "JSON.stringify({ ...base, delete_previous: del })"));
 $up = $read('database/sql-migrations/2026_12_04_01_param_search_focus_all.up.sql');
 $down = $read('database/sql-migrations/2026_12_04_01_param_search_focus_all.down.sql');
 $check('U5: migración: la restricción admite \'all\' y es el valor por defecto; la bajada pasa \'all\' a \'gain\' antes',
