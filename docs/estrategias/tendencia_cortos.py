@@ -23,11 +23,15 @@ Intervalos válidos: 1D (el probado), 4h y 2h. En 15m y 1h, 30 días pasan de 45
 para que el backtest no muestre algo que Paper/Real no pueden repetir.
 
 Configuración recomendada de operación (formulario de backtest / config Paper):
-  intervalo 1D · close_on_opposite=true (dar vuelta) · allow_short=true ·
-  sl_pct de catástrofe amplio (p. ej. 15–20 %; la salida normal es la vuelta de la tendencia) · tp_pct amplio (p. ej.
-  100 %) · be_pct=0 · trailing apagado · max_duration=0 (sin cierre por tiempo: si no, cierra y vuelve a entrar) ·
-  regime_filter, macro_trend_filter, btc_trend_filter y volume_filter apagados (bloquearían la vuelta).
-  Riesgo: bajo (la prueba larga llegó a caer 51 % a tamaño completo, sin apalancamiento).
+  intervalo 1D · casilla «Cierre por señal opuesta» MARCADA (en el motor es close_on_opposite: cierra y abre la
+  contraria; el formulario manda sobre el JSON: si queda sin marcar, no da vuelta y la estrategia no funciona) ·
+  allow_short=true · SL de catástrofe amplio (p. ej. 15–20 %; la salida normal es la vuelta de la tendencia) ·
+  TP amplio, 90 % (la plataforma pide menos de 100) · break-even 99 (= sin break-even; con 0 el stop pasa al precio de
+  entrada apenas abre) · trailing apagado · duración máxima 0 (sin cierre por tiempo) · filtros de régimen, macro, BTC
+  y volumen apagados (bloquearían la vuelta).
+  Riesgo: bajo. Con el motor de TR2 (13 monedas, 1D, SL 18 %, TP 90 %, dic-2024 → 22-dic-2026, 1 % por operación):
+  817 operaciones, win rate 32 %, PF 1,23, 10 de 13 monedas ganando, diciembre 2026 +25 % (suma); parecido −0,35 con la
+  cartera. El backtest del formulario corta a fin del mes anterior (sin diciembre: PF 1,11).
 """
 
 

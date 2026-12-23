@@ -7,7 +7,7 @@
 ---
 
 ## ▶ Próxima sesión (empezar aquí)
-**Estado al 23-dic: `main` = `eab5ec3` (p182); p183 (estrategia «Tendencia con cortos», D-112) al instalarse.** Riesgo vigente (D-110): 0,3 % en la configuración de los 40 backtests y 0,6 % en Cruce de Medias Móviles · ZEC · 4 h (#203). **Pendiente del dueño tras p183:** cargar la estrategia en Estrategias → Nueva Estrategia (código y JSON de `docs/estrategias/tendencia_cortos.*`), backtest en 1D en sus monedas, y si convence, Paper y luego Real con riesgo bajo.
+**Estado al 23-dic: `main` = `9bc4eea` (p183); p184 (estrategia «Ruptura tras compresión», D-113) al instalarse.** Riesgo vigente (D-110): 0,3 % en la configuración de los 40 backtests y 0,6 % en Cruce de Medias Móviles · ZEC · 4 h (#203). Estrategias nuevas: «Tendencia con cortos» (#14, creada el 23-dic; decisión del dueño sobre Paper con el backtest de enero, que ya incluye diciembre: PF ≥ 1,2, diciembre en positivo en la mayoría de las monedas y ganancia en el total) y «Ruptura tras compresión» (cargar desde Estrategias → Nueva Estrategia).
 (`revisar_p140_153.sh`: commits, logs, estructura de la base y servicios OK); p155 (Historial con el diseño de
 «Resultados de búsqueda», D-91) instalado el 09-dic: 101 Python + 61 PHP, 117 vistas. Decisiones vigentes:
 `docs/DECISIONES_DUENO.md` (hasta D-91). Pendiente del dueño: revisar en pantalla el Historial nuevo.
@@ -47,6 +47,35 @@
 ## 2026-11-13 (Bogotá) — Validación del Informe Maestro de Auditoría (13-nov)
 
 ## Después del ciclo 6
+
+### «Tendencia con cortos» en el motor de TR2; nueva «Ruptura tras compresión» — 23-dic · D-113 · p184
+- **#14 creada con un script** (`crear_estrategia.sh`: llama a `StrategyController::store`, el mismo camino del botón
+  Estrategias → Nueva Estrategia, con la prueba del código con el motor). El dueño preguntó por qué fuera de la pantalla:
+  quedó en la misma tabla y con los mismos controles; debió preguntarse antes si prefería cargarla él.
+- **Backtest con el motor de TR2, config fija** (`/root/ml_lab/tendencia_bt.py`, por línea de comandos: no ocupa el motor
+  web que atiende a Real; 13 monedas, 1D, SL 18 %, TP 90 %, BE 99, sin trailing/tiempo/filtros, da vuelta; dic-2024 →
+  22-dic-2026; 1 % por operación): 817 operaciones, win rate 32 %, PF 1,23, 10 de 13 monedas ganando (pierden XRP, DOGE,
+  HYPE), +43,6 % sumado, diciembre 2026 +25,4 %; con SL 10 % +89,9 %, con 30 % +28,2 %, en 4h +33 % (8 de 13): no depende
+  del SL; 1D es el intervalo. Parecido −0,35 con la cartera; en diciembre (0,3 %) cartera −9,9 %, tendencia +7,6 %; juntas
+  el peor mes pasa de −9,9 % a −2,3 %.
+- **Errores de instrucciones corregidos:** «break-even 0» activa el break-even al entrar (sin break-even = 99, como la
+  búsqueda); el TP debe ser menor que 100 (90 %); la casilla del formulario se llama «Cierre por señal opuesta» (sección
+  «Cierres adicionales»; en el motor es close_on_opposite: cierra y abre la contraria) y **manda sobre el JSON**: el
+  primer backtest del dueño sin marcarla dio 94 operaciones, win rate 9 %, −14,3 %.
+- **Backtest del dueño en el formulario** (13 monedas, 1D, SL 17 %, TP 90 %, sin BE, sin trailing, sin límite de duración,
+  señal opuesta, 0,3 %): 805 operaciones, win rate 31 %, PF 1,11, +6,5 % (suma), 2,4 ★, Edge 0,03 % por 1 % de riesgo.
+  Coincide con la prueba sin diciembre (el formulario corta el 30-nov). Diferencia con la prueba larga (+230 %): allí cada
+  moneda usaba 1/13 de la cuenta sin stop y el periodo era 2022 → hoy (incluye 2022 y diciembre); aquí 0,3 % con SL 17 %
+  usa menos del 2 % de la cuenta por moneda (~4× menos) en dic-2024 → nov-2026. El dueño: «no me convence… para eso está
+  el backtest». Acordado: decidir con el backtest de enero (con diciembre) y criterios fijados hoy (ver Estado).
+- **Búsqueda con estas estrategias:** el buscador apaga «Cierre por señal opuesta» en 3 de cada 4 pruebas
+  (`staged_search.BASE` y el sorteo) y su ajuste manda: solo cuentan las filas con la etiqueta «Señal opuesta».
+- **p184:** estrategia nueva **«Ruptura tras compresión»** (`docs/estrategias/ruptura_compresion.py` + `.config.json`):
+  bandas de 40 velas a 2 desviaciones; si el ancho estuvo entre el 20 % más angosto de 120 velas en las últimas 5 y el
+  cierre rompe la banda, entra en esa dirección; stop de la señal (`signal_sl_pct`, que Paper y Real también usan) hasta
+  la media al entrar, entre 1 % y 25 %. Diferencia con la prueba larga: allí salía al volver a la media día a día. La
+  rotación (mejor sola) no encaja en el diseño por moneda. Prueba nueva `ruptura_compresion_test` (14 casos, motor real
+  incluido; mutaciones 8/8); `tendencia_cortos_test` T10 con BE 99 y TP 90. Regresión 106 Python + 74 PHP; sin reinicios.
 
 ### Estrategias que ganen cuando la cartera pierde; nueva «Tendencia con cortos» — 23-dic · D-112 · p183
 Pedido del dueño: «no encuentro una forma de ganar en rachas malas como diciembre… hoy tengo 10/10 pérdidas».

@@ -1,0 +1,10 @@
+{
+  "bb_period": 40,
+  "bb_std": 2.0,
+  "squeeze_window": 120,
+  "squeeze_pct": 20.0,
+  "recent_bars": 5,
+  "min_sl_pct": 1.0,
+  "max_sl_pct": 25.0,
+  "allow_short": true
+}

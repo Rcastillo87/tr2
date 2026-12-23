@@ -86,7 +86,7 @@ for bad_p in ({'lookback_days': 1}, {'band_pct': -1}, {'band_pct': 60}):
         check(f'T9: parámetros inválidos {bad_p} -> error claro', 'fuera de rango' in str(ex), str(ex))
 
 # Motor real: con close_on_opposite da vuelta en cada cambio de tendencia (siempre del lado de la tendencia)
-st = build_strategy(dict(P, sl_pct=50.0, tp_pct=500.0, be_pct=0.0, max_duration=0, trailing_mode=None))
+st = build_strategy(dict(P, sl_pct=50.0, tp_pct=90.0, be_pct=99.0, max_duration=0, trailing_mode=None))
 res = BacktestEngine(strategy=st, df=df.copy(), initial_balance=10000, risk_per_trade_pct=1.0).run()
 tr = [t for t in res['trades'] if t.get('exit_reason') != 'end_of_data'] + [t for t in res['trades'] if t.get('exit_reason') == 'end_of_data']
 sides = [t['side'] for t in tr]
