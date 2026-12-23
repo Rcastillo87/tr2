@@ -91,7 +91,7 @@ final class BacktestBoard
      * El retorno es el guardado; un backtest sin él (anterior a D-70) usa la suma de sus meses o, sin meses,
      * el promedio mensual × los meses ('ret_approx').
      */
-    public static function summary(array $m, array $n, float $rating, array $months, int $monthsCount): array
+    public static function summary(array $m, array $n, float $rating, array $months, int $monthsCount, float $riskPct = 1.0): array
     {
         $approx = ! is_numeric($m['total_return_pct'] ?? null);
         $ret = $approx ? ($months !== [] ? array_sum($months) : (float) $n['ret'] * $monthsCount) : (float) $m['total_return_pct'];
@@ -119,6 +119,7 @@ final class BacktestBoard
             'total_trades'              => (int) ($m['total_trades'] ?? 0),
             'win_rate'                  => (float) $n['wr'],
             'rating'                    => $rating,
+            'risk_pct'                  => $riskPct > 0 ? $riskPct : 1.0,   // p180 (D-111): Edge y etiquetas por 1 % de riesgo
             'loss_streak'               => $months === [] ? null : SearchLabels::lossStreak($months),
             'positive_months'           => $months === [] ? null : count(array_filter($months, fn ($x) => $x > 0)),
             'months_count'              => $months === [] ? null : count($months),

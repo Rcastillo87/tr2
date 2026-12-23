@@ -144,7 +144,7 @@
     </div>
     <div class="pills">
         @if($config?->preferred ?? false)<span class="pl pref">★ Preferida para Real</span>@endif
-        @if($edge !== null)<span class="pl {{ $edgeLevel }}">Edge {{ ['high' => 'alto', 'mid' => 'medio', 'low' => 'bajo'][$edgeLevel] ?? '' }} · {{ number_format($edge, 2) }} %</span>@endif
+        @if($edge !== null)<span class="pl {{ $edgeLevel }}">Edge {{ ['high' => 'alto', 'mid' => 'medio', 'low' => 'bajo'][$edgeLevel] ?? '' }} · {{ number_format($edge, 2) }} %@if(($card['summary']['risk_pct'] ?? 1) != 1) por 1 % de riesgo @endif</span>@endif
         @foreach($card['labels'] ?? [] as $k)
             @if($k !== 'edge' && isset(\App\Support\SearchLabels::LABELS[$k]))<span class="pl">{{ \App\Support\SearchLabels::LABELS[$k][1] }}</span>@endif
         @endforeach

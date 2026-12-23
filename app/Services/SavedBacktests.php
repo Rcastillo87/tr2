@@ -263,8 +263,10 @@ class SavedBacktests
         // p155: lo que muestra «Resultados de búsqueda», desde lo guardado (BacktestBoard)
         $months = BacktestBoard::months($m);
         $tramos = BacktestBoard::tramos($months);
-        $rating = self::rating($m);
-        $summary = BacktestBoard::summary($m, $n, $rating, $months, $monthsCount);
+        // p180 (D-111): estrellas, Edge y etiquetas por 1 % de riesgo (el riesgo con que corrió: config_params)
+        $risk = RatingHelper::riskOf($cp);
+        $rating = self::rating($m + ['risk_per_trade_pct' => $risk]);
+        $summary = BacktestBoard::summary($m, $n, $rating, $months, $monthsCount, $risk);
 
         return [
             'symbols'     => $symbols,

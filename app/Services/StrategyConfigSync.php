@@ -495,7 +495,7 @@ final class StrategyConfigSync
             'consistency_pct'     => $clamp($consist, 9999.9),     // numeric(5,1)
             'backtest_range_from' => $toMonth($runParams['start_date'] ?? null),
             'backtest_range_to'   => $toMonth($runParams['end_date'] ?? null),
-            'star_rating'         => RatingHelper::fromMetrics($m),   // D-70: fórmula única
+            'star_rating'         => RatingHelper::fromMetrics($m + ['risk_per_trade_pct' => RatingHelper::riskOf((array) $runParams)]),   // D-70 · p180
         ];
     }
 

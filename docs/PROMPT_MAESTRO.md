@@ -303,7 +303,7 @@ Detalle en `docs/BITACORA.md` («Sesión del 30-nov», «Sesión del 02-dic» y 
 - **Limpieza general (D-88, p152):** fuera código, rutas, vistas, comandos y endpoints del motor sin uso, la exportación
   a Excel (`phpoffice/phpspreadsheet` sigue en composer.json: quitarlo pide `composer remove`) y los documentos cerrados.
 - **Funding en pantalla:** pospuesto hasta que el dueño lo pida (D-90).
-- **Regresión vigente:** 104 Python + 73 PHP (desde p178) (lista en `docs/CERTIFICACION_AUDITORIA.md`).
+- **Regresión vigente:** 104 Python + 74 PHP (desde p180) (lista en `docs/CERTIFICACION_AUDITORIA.md`).
 
 ---
 

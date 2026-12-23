@@ -27,5 +27,6 @@
     .hb-pick input { margin-top: 2px; flex: none; }
     /* p158 (D-94): color del Edge por operación (alto ≥ 0,70 · medio 0,30–0,69 · bajo < 0,30) */
     .hb-edge.high { color: var(--color-profit); } .hb-edge.mid { color: #F59E0B; } .hb-edge.low { color: var(--color-loss); }
+    .hb-edge-note { color: var(--color-text-secondary); font-size: 10px; font-weight: 400; }   /* p180 (D-111): Edge por 1 % de riesgo */
     @media (max-width: 1100px) { .hb-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .hb-head { display: none !important; } }
 </style>

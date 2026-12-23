@@ -6,6 +6,8 @@
     // (App\Support\BacktestMonths): el acumulado termina en el retorno de la moneda, el mismo número en toda la pantalla.
     $starColor = fn($r) => \App\Helpers\RatingHelper::getColor($r);
 
+    // p180 (D-111): riesgo con que corrió (también al abrir un backtest guardado, donde implementParams no lo trae)
+    $runRisk = \App\Helpers\RatingHelper::riskOf((array) ($result['save_payload']['config_params'] ?? ($implementParams ?? [])));
     $bySymbol = [];
     foreach(($result['individual_results'] ?? []) as $ind) {
         $ia = $ind['aggregate_metrics'] ?? [];
@@ -14,7 +16,7 @@
         $st = \App\Support\BacktestMonths::stats($months);
         $bySymbol[$ind['symbol']] = [
             'agg' => $ia, 'months' => $months, 'avg_monthly' => $st['avg'],
-            'consist' => $st['consist'], 'rating' => \App\Helpers\RatingHelper::forMetrics($ia, $monthly)['rating'],
+            'consist' => $st['consist'], 'rating' => \App\Helpers\RatingHelper::forMetrics($ia + ['risk_per_trade_pct' => $runRisk], $monthly)['rating'],   // p180
         ];
     }
     $symbolsList = array_keys($bySymbol);

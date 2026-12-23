@@ -170,7 +170,7 @@
                 <span>Trades</span><span>{{ number_format($m['total_trades']) }} · {{ $fmtTpm($r['tpm']) }}/mes</span>
                 <span>Win rate</span><span>{{ number_format($m['win_rate'], 0) }}%</span>
                 <span>Sharpe</span><span>{{ number_format($r['sharpe'], 2) }}</span>
-                <span title="Edge por operación: retorno total ÷ operaciones. Verde ≥ 0.70 % (etiqueta «Edge alto»), ámbar 0.30–0.69 %, rojo &lt; 0.30 %">Edge</span><span class="hb-edge {{ $r['edge']['level'] ?? '' }}">{{ $m['ret_approx'] && $r['edge']['pct'] !== null ? '≈ ' : '' }}{{ $edgeTxt($r['edge']['pct']) }}</span>
+                <span title="Edge por operación, por cada 1 % de riesgo: retorno total ÷ operaciones ÷ riesgo por operación (con 1 % es el mismo número). Verde ≥ 0.70 % (etiqueta «Edge alto»), ámbar 0.30–0.69 %, rojo &lt; 0.30 %">Edge</span><span class="hb-edge {{ $r['edge']['level'] ?? '' }}">{{ $m['ret_approx'] && $r['edge']['pct'] !== null ? '≈ ' : '' }}{{ $edgeTxt($r['edge']['pct']) }}@if(($m['risk_pct'] ?? 1) != 1)<small class="hb-edge-note" title="El backtest corrió con {{ rtrim(rtrim(number_format($m['risk_pct'], 2, ',', ''), '0'), ',') }} % de riesgo por operación"> por 1 % de riesgo</small>@endif</span>
             </div>
             {{-- Tramos: Elegir · Validación · Prueba final (suma de sus meses) --}}
             <div>

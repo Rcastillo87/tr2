@@ -122,12 +122,13 @@ foreach (['app', 'resources'] as $dir) {
 }
 $check('D1: no queda ninguna copia de la fórmula vieja (umbrales de win rate y Sharpe)', $copies === [], $copies);
 $check('D2: resultados del backtest: cada moneda con RatingHelper::forMetrics; el guardado anterior con fromMetrics',
-    str_contains($read($files[1]), '\App\Helpers\RatingHelper::forMetrics($ia, $monthly)')
+    // p180 (D-111): con el riesgo con que corrió (la caída de las estrellas por 1 % de riesgo)
+    str_contains($read($files[1]), "\\App\\Helpers\\RatingHelper::forMetrics(\$ia + ['risk_per_trade_pct' => \$runRisk], \$monthly)")
     // p168b: el guardado anterior va en la tarjeta: SavedBacktests::cardFor → rating() = fromMetrics
     && str_contains($read($files[1]), '$prevCard = $prevBacktest ? \App\Services\SavedBacktests::cardFor(')
     && str_contains($read('app/Services/SavedBacktests.php'), 'return RatingHelper::fromMetrics($m);'));
 $check('D3: historial y Estrategias: siempre la fórmula vigente', str_contains($read($files[2]), 'return RatingHelper::fromMetrics($m);')
-    && str_contains($read($files[3]), '\App\Helpers\RatingHelper::fromMetrics((array) $metrics)'));
+    && str_contains($read($files[3]), "\\App\\Helpers\\RatingHelper::fromMetrics((array) \$metrics + ['risk_per_trade_pct' => \\App\\Helpers\\RatingHelper::riskOf((array) (\$bt_obj->config_params ?? []))])"));
 // p161 (D-96): Cuentas (modal y suscripciones) usa las filas del Historial (SavedBacktests::cardsByIds -> rating()), sin copias
 $card = $read('resources/views/trading/partials/_config_card.blade.php');
 $check('D4: Real (agregar configuración y suscripciones) con la fórmula única del Historial',
@@ -136,7 +137,7 @@ $check('D4: Real (agregar configuración y suscripciones) con la fórmula única
     && str_contains($card, "\$rating = (float) (\$r['rating'] ?? 0);") && ! str_contains($read($files[4]) . $read($files[5]) . $card, 'RatingHelper::from'));
 $check('D5: búsqueda (por moneda: PF, retorno, DD, meses, operaciones) y la config de Paper/Real (star_rating)',
     str_contains($read($files[6]), "RatingHelper::calculate(\$pfS, (float) (\$s['ret'] ?? 0),")
-    && str_contains($read($files[7]), "'star_rating'         => RatingHelper::fromMetrics(\$m),"));
+    && str_contains($read($files[7]), "'star_rating'         => RatingHelper::fromMetrics(\$m + ['risk_per_trade_pct' => RatingHelper::riskOf((array) \$runParams)]),"));
 
 // ── E: pantalla y controlador del backtest ──
 $ctl = $read('app/Http/Controllers/BacktestingController.php');

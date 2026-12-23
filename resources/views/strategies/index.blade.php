@@ -208,7 +208,7 @@
                                     $consist = (float)($metrics['consist_pct'] ?? 0);
                                     $pf = (float)($metrics['profit_factor'] ?? 0);
                                     
-                                    $rating = \App\Helpers\RatingHelper::fromMetrics((array) $metrics);   // D-70: fórmula única
+                                    $rating = \App\Helpers\RatingHelper::fromMetrics((array) $metrics + ['risk_per_trade_pct' => \App\Helpers\RatingHelper::riskOf((array) ($bt_obj->config_params ?? []))]);   // D-70 · p180
                                     $color = \App\Helpers\RatingHelper::getColor($rating);
                                     
                                     $symbols = implode(', ', $bt_obj->symbols ?? []);

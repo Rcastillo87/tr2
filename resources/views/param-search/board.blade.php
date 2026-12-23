@@ -286,7 +286,7 @@
                   <span>Trades</span><span>${m.total_trades.toLocaleString('es-CO')}</span>
                   <span>Win rate</span><span>${SB.num(m.win_rate, 0)}%</span>
                   <span>Sharpe</span><span>${SB.num(m.sharpe_ratio)}</span>
-                  <span title="Edge por operación: retorno total ÷ operaciones. Verde ≥ 0.70 % (etiqueta «Edge alto»), ámbar 0.30–0.69 %, rojo &lt; 0.30 %">Edge</span><span class="hb-edge ${r.edge?.level || ''}">${r.edge?.pct == null ? '—' : SB.num(r.edge.pct) + ' %'}</span>
+                  <span title="Edge por operación, por cada 1 % de riesgo: retorno total ÷ operaciones ÷ riesgo por operación (con 1 % es el mismo número). Verde ≥ 0.70 % (etiqueta «Edge alto»), ámbar 0.30–0.69 %, rojo &lt; 0.30 %">Edge</span><span class="hb-edge ${r.edge?.level || ''}">${r.edge?.pct == null ? '—' : SB.num(r.edge.pct) + ' %'}</span>
                 </div>
                 <div>${segs(r)}</div>
                 <div style="font-size:11px">${runCell(r)}</div>

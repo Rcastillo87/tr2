@@ -42,9 +42,10 @@ final class SearchLabels
         $pf = (float) ($summary['profit_factor'] ?? 0);
         $zone = $row['meta']['zona'] ?? null;
         $dd = $summary['max_drawdown_floating_pct'] ?? $summary['max_drawdown_pct'] ?? null;
-        $dd = $dd === null ? null : (float) $dd;
+        $risk = self::riskOf($summary);   // p180 (D-111): lo que crece con el riesgo se mide por cada 1 %
+        $dd = $dd === null ? null : (float) $dd / $risk;
         $hit = [
-            'gain'   => (float) ($summary['total_return_pct'] ?? 0) > self::MIN_GAIN_PCT,
+            'gain'   => (float) ($summary['total_return_pct'] ?? 0) / $risk > self::MIN_GAIN_PCT,
             'wr'     => (float) ($summary['win_rate'] ?? 0) >= self::MIN_WIN_RATE,
             'cons'   => (float) ($summary['consist_pct'] ?? 0) > self::MIN_CONSIST_PCT,
             // p141 (D-2): con la caída flotante (la peor, con la operación abierta); la de cierres sola la subestima
@@ -78,12 +79,23 @@ final class SearchLabels
         return array_map(fn ($k) => [self::LABELS[$k][0], self::LABELS[$k][1], $th[$k]], array_combine(array_keys(self::LABELS), array_keys(self::LABELS)));
     }
 
-    /** p158 (D-94): Edge por operación en % (retorno total ÷ operaciones, 2 decimales); null sin operaciones. */
+    /**
+     * p158 (D-94): Edge por operación en % (retorno total ÷ operaciones, 2 decimales); null sin operaciones.
+     * p180 (D-111): por cada 1 % de riesgo (÷ el riesgo por operación del backtest; las búsquedas corren con 1 %: igual).
+     */
     public static function edge(array $summary): ?float
     {
         $n = (int) ($summary['total_trades'] ?? 0);
 
-        return $n > 0 ? round((float) ($summary['total_return_pct'] ?? 0) / $n, 2) : null;
+        return $n > 0 ? round((float) ($summary['total_return_pct'] ?? 0) / $n / self::riskOf($summary), 2) : null;
+    }
+
+    /** p180 (D-111): riesgo por operación del resumen ('risk_pct'), 1 % si falta o no es válido (las búsquedas). */
+    public static function riskOf(array $summary): float
+    {
+        $r = $summary['risk_pct'] ?? null;
+
+        return is_numeric($r) && (float) $r > 0 ? (float) $r : 1.0;
     }
 
     /** p158 (D-94): high (≥ 0,70) · mid (0,30–0,69) · low (< 0,30) · null sin operaciones. */

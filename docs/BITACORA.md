@@ -7,7 +7,7 @@
 ---
 
 ## ▶ Próxima sesión (empezar aquí)
-**Estado al 23-dic: `main` = `98c7a1e` (p178, riesgo en Real por estrategia, D-109); p179 (bitácora) al instalarse.** Riesgo vigente (D-110): **0,3 % por operación en la configuración** de las 22 configs activas y **0,6 % en Cruce de Medias Móviles · ZEC · 4 h** (backtests vueltos a correr y guardar el 22-dic; Paper y Real sincronizados; el riesgo propio de la suscripción quedó vacío y solo se usa para excepciones). Investigación ML fase 2 cerrada sin cambios: B (robustez) y A (Optuna) no mejoran lo actual. Pendiente a decidir: aviso cuando una estrategia en vivo pierde más que lo peor de su backtest (regla simple, sin ML).
+**Estado al 23-dic: `main` = `4ad5e2a` (p179, bitácora D-110); p180 (Edge, etiquetas y estrellas por 1 % de riesgo, D-111) al instalarse.** Riesgo vigente (D-110): 0,3 % por operación en la configuración de todos los backtests (40: los 22 implementados y los 18 del resto del Historial, vueltos a correr y guardar) y 0,6 % en Cruce de Medias Móviles · ZEC · 4 h (#203). Pendiente a decidir: aviso de deterioro en vivo (regla simple, sin ML).
 (`revisar_p140_153.sh`: commits, logs, estructura de la base y servicios OK); p155 (Historial con el diseño de
 «Resultados de búsqueda», D-91) instalado el 09-dic: 101 Python + 61 PHP, 117 vistas. Decisiones vigentes:
 `docs/DECISIONES_DUENO.md` (hasta D-91). Pendiente del dueño: revisar en pantalla el Historial nuevo.
@@ -47,6 +47,26 @@
 ## 2026-11-13 (Bogotá) — Validación del Informe Maestro de Auditoría (13-nov)
 
 ## Después del ciclo 6
+
+### Edge, etiquetas y estrellas por cada 1 % de riesgo — 23-dic · D-111 · p180
+- **Resto del Historial a 0,3 % (dueño: «también se vuelven a correr, las calificaciones dependen de correr el backtest»):**
+  `/root/riesgo_config.php aplicar resto 20` (alcance «resto» = los no implementados; 20 s de pausa entre backtests por la
+  lección del tick; sin respaldo, a pedido del dueño): 18 guardados, ninguno con otros cambios. Total: 40 backtests.
+- **Problema (dueño):** «el valor de Edge bajó mucho; lo que antes estaba sobre 0,7 ya no vale nada, no lo puedo tomar como
+  referencia». La cuenta era correcta (retorno ÷ operaciones) pero dependía del riesgo: a 0,3 % cada operación gana ~0,3×.
+  Lo mismo «Ganancia alta» (> 30 %) y «Drawdown bajo» (≤ 10 %, que se regalaba), y la nota de la caída de las estrellas
+  (subía sola). Propuesta del dueño: «que el Edge se divida entre el riesgo actual, así tenemos un valor global; igual con
+  la ganancia en las estrellas».
+- **Cambio (p180):** lo que crece con el riesgo se mide **por cada 1 % de riesgo** (÷ `risk_per_trade_pct` del backtest; 1 %
+  si falta): Edge, «Ganancia alta», «Drawdown bajo» y la nota de la caída de las estrellas. No se tocan PF, win rate, meses
+  positivos ni «retorno ÷ caída» (no dependen del riesgo). Comprobado con un caso real: VWAP · SOL, 1,04 %/mes y caída
+  2,88 % a 0,3 % → 3,47 % y 9,60 % por 1 % (a 1 % eran 3,48 % y 9,32 %). La ganancia y la caída reales se muestran igual.
+  Donde: `RatingHelper::riskOf/detail/inputs/fromMetrics` (las monedas heredan el riesgo), `SearchLabels::edge/for/riskOf`,
+  `BacktestBoard::summary` (`risk_pct`), `SavedBacktests::cardFor` (Historial, Cuentas, ventana ⚙, comparación),
+  `StrategyConfigSync` (`star_rating`), lista de Estrategias y resultado del backtest (también al abrir uno guardado).
+  Pantalla: junto al Edge, «por 1 % de riesgo» solo si el riesgo no es 1 %; la explicación del Edge lo dice. Las búsquedas
+  corren con 1 %: no cambian. Prueba nueva `risk_normalized_metrics_test` (20 casos; mutaciones 11/11);
+  `rating_unified_test` D2/D3/D5 con las líneas nuevas. Regresión 74 PHP (no cambia Python); sin reinicios.
 
 ### Riesgo desde la configuración; investigaciones B y A; incidente de 10 min sin manejo en Real — 22/23-dic · D-110 · p179
 - **El riesgo sale de la configuración del Historial (dueño):** «el riesgo se configura en la configuración del Historial;

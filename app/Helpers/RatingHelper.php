@@ -28,14 +28,27 @@ class RatingHelper
      * @param float      $consist % de meses positivos (0–100)
      * @param int        $trades  operaciones
      */
-    public static function calculate(?float $pf, float $retPct, ?float $ddPct, float $consist, int $trades): float
+    public static function calculate(?float $pf, float $retPct, ?float $ddPct, float $consist, int $trades, float $riskPct = 1.0): float
     {
-        return self::detail($pf, $retPct, $ddPct, $consist, $trades)['rating'];
+        return self::detail($pf, $retPct, $ddPct, $consist, $trades, $riskPct)['rating'];
+    }
+
+    /**
+     * p180 (D-111): riesgo por operación con que corrió el backtest (risk_per_trade_pct), 1 % si falta o no es válido.
+     * La caída (y la ganancia) crecen con el riesgo; para que las estrellas no cambien solo por el tamaño de las
+     * operaciones, la nota de la caída se mide «por cada 1 % de riesgo». Inline (este helper se carga solo en sus pruebas).
+     */
+    public static function riskOf(array $m): float
+    {
+        $r = $m['risk_per_trade_pct'] ?? null;
+
+        return is_numeric($r) && (float) $r > 0 ? (float) $r : 1.0;
     }
 
     /** @return array{rating: float, parts: array{pf:int, recovery:int, consist:int, dd:int}, recovery: ?float, cap: ?string} */
-    public static function detail(?float $pf, float $retPct, ?float $ddPct, float $consist, int $trades): array
+    public static function detail(?float $pf, float $retPct, ?float $ddPct, float $consist, int $trades, float $riskPct = 1.0): array
     {
+        $riskPct = $riskPct > 0 ? $riskPct : 1.0;
         $pfNote = $pf === null ? ($retPct > 0 ? 5 : 1) : self::step($pf, self::PF_CUTS);
         if ($ddPct === null) {
             $recovery = null;
@@ -43,8 +56,8 @@ class RatingHelper
         } else {
             $dd = abs($ddPct);
             $recovery = $dd > 0 ? $retPct / $dd : ($retPct > 0 ? INF : 0.0);
-            $recNote = self::step($recovery, self::RECOVERY_CUTS);
-            $ddNote = 6 - self::step($dd, self::DD_CUTS);
+            $recNote = self::step($recovery, self::RECOVERY_CUTS);      // retorno ÷ caída: no depende del riesgo
+            $ddNote = 6 - self::step($dd / $riskPct, self::DD_CUTS);     // p180 (D-111): caída por 1 % de riesgo
         }
         $parts = ['pf' => $pfNote, 'recovery' => $recNote, 'consist' => self::step($consist, self::CONSIST_CUTS), 'dd' => $ddNote];
         $r = 0.0;
@@ -98,6 +111,7 @@ class RatingHelper
             'dd'      => $num($m['max_drawdown_pct'] ?? null),
             'consist' => $consist,
             'trades'  => (int) ($m['total_trades'] ?? 0),
+            'risk'    => self::riskOf($m),   // p180 (D-111)
         ];
     }
 
@@ -106,7 +120,7 @@ class RatingHelper
     {
         $in = self::inputs($m, $monthly);
 
-        return self::detail($in['pf'], $in['ret'], $in['dd'], $in['consist'], $in['trades']) + ['inputs' => $in];
+        return self::detail($in['pf'], $in['ret'], $in['dd'], $in['consist'], $in['trades'], $in['risk']) + ['inputs' => $in];
     }
 
     /**
@@ -119,7 +133,8 @@ class RatingHelper
         if ($ind === []) {
             return self::forMetrics($m)['rating'];
         }
-        $r = array_map(fn ($x) => self::forMetrics((array) ($x['aggregate_metrics'] ?? []), (array) ($x['monthly_breakdown'] ?? []))['rating'], $ind);
+        $risk = ['risk_per_trade_pct' => self::riskOf($m)];   // p180: cada moneda corrió con el riesgo del backtest
+        $r = array_map(fn ($x) => self::forMetrics((array) ($x['aggregate_metrics'] ?? []) + $risk, (array) ($x['monthly_breakdown'] ?? []))['rating'], $ind);
 
         return round(array_sum($r) / count($r), 1);
     }
@@ -133,8 +148,9 @@ class RatingHelper
     public static function fromMetricsDetail(array $m): array
     {
         $ind = array_values(array_filter((array) ($m['individual_results'] ?? []), 'is_array'));
+        $risk = ['risk_per_trade_pct' => self::riskOf($m)];   // p180
         $rows = $ind === [] ? [self::forMetrics($m)]
-            : array_map(fn ($x) => self::forMetrics((array) ($x['aggregate_metrics'] ?? []), (array) ($x['monthly_breakdown'] ?? [])), $ind);
+            : array_map(fn ($x) => self::forMetrics((array) ($x['aggregate_metrics'] ?? []) + $risk, (array) ($x['monthly_breakdown'] ?? [])), $ind);
         $parts = [];
         foreach (array_keys(self::WEIGHTS) as $k) {
             $parts[$k] = (int) round(array_sum(array_map(fn ($r) => $r['parts'][$k], $rows)) / count($rows));
