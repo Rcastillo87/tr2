@@ -7,7 +7,7 @@
 ---
 
 ## ▶ Próxima sesión (empezar aquí)
-**Estado al 22-dic: `main` = `23305df` (p177, bitácora D-108); p178 (riesgo en Real por estrategia, D-109) al instalarse.** **Pendiente del dueño tras p178:** en Trading › Cuentas, «Riesgo de todas…» = 0,3 y luego Riesgo de ZEC · Cruce de Medias Móviles 4 h = 0,6 (D-109); el cambio rige desde la próxima operación. Investigación ML fase 2 (documento del dueño del 22-dic): hecha la parte D (protección); pendientes B (puntaje de robustez), A (Optuna) y C, en ese orden. p167 (bitácora, `2a6b1c8`), p168 (D-101, `fc55a6f`) y p169 (bitácora, `d69dc62`), p170 (sin filas CONSOLIDADO / GUARDADO / COMPARATIVO, `4f97da3`), p171 (D-102, `bc09c16`) y p172 (D-103, `fed7d88`) instalados. **22-dic:** p173 (consistencia sobre meses con operaciones D-105 y ventana ⚙ D-104) instalado (`4bdca7e`, 176 pruebas OK, Horizon reiniciado); p174 (ventana ⚙ rediseñada, D-106) instalado (`a79d570`, 72 PHP OK, sin reinicios); p175 (bitácora, `d5da31d`). El dueño revisó la ventana ⚙ en pantalla: OK. p176 (orden de la lista por Prueba final, D-107) instalado (`1c6ed96`, 176 pruebas OK, Horizon reiniciado). Pendientes del dueño del 19-dic hechos (guardar #218 y #196, rebuscar HYPE H4). **Antes:** p157 (documentación, `64ca52d`) y p159 («Resultados de búsqueda» con tarjetas, D-92, `e27d832`) y p158 (Edge, etiquetas con su umbral, sin filtro de pérdidas, D-94) instalados; y p160 (cierre manual en /trading, D-95) instalados: el requerimiento del 19-dic queda completo. p161 (Trading › Cuentas con las tarjetas del Historial, D-96) p162 (la cuenta no cambia el estado de sus suscripciones, D-97) y p163 (filtros, orden por moneda y prioridad, acordeón; D-98). p164 (calidad de señal) instalado, medido y retirado con su commit borrado (p165, D-99: no se implementa). p166 (D-100): backtests con velas de 1m para monedas nuevas, aviso «NO CONFIABLE» sin bloqueos, #134 pausada. **Pendientes (al 19-dic 16:10 UTC):** (1) del dueño: guardar los backtests #218 (#134, −28 %, sigue pausada) y #196 (#128, +56 %), ya vueltos a correr con velas de 1m; volver a correr las búsquedas de HYPE H4 (FSupertrend 72h para reemplazar a la #134; Cruce de Medias opcional); no implementar resultados viejos de búsqueda de HYPE (inflados); (2) antes de Real: medir topes de riesgo abierto de la cartera (script suelto); decidir qué hacer con las frágiles #131, #133, #118, #93 y #137 (los filtros BTC/macro no las mejoran). p168 (D-101, `fc55a6f`): resultado del backtest con la tarjeta del Historial, comparación guardado / ahora y trailing en las etiquetas; p170 quita las tres filas viejas de comparación. p160 aceptado (cierre manual probado en la Demo). Antes: 09-dic (22:45 UTC), `main` = `44d985a` (p155), instalado con TODO OK. p140–p154 revisados el 06-dic
+**Estado al 23-dic: `main` = `98c7a1e` (p178, riesgo en Real por estrategia, D-109); p179 (bitácora) al instalarse.** Riesgo vigente (D-110): **0,3 % por operación en la configuración** de las 22 configs activas y **0,6 % en Cruce de Medias Móviles · ZEC · 4 h** (backtests vueltos a correr y guardar el 22-dic; Paper y Real sincronizados; el riesgo propio de la suscripción quedó vacío y solo se usa para excepciones). Investigación ML fase 2 cerrada sin cambios: B (robustez) y A (Optuna) no mejoran lo actual. Pendiente a decidir: aviso cuando una estrategia en vivo pierde más que lo peor de su backtest (regla simple, sin ML).
 (`revisar_p140_153.sh`: commits, logs, estructura de la base y servicios OK); p155 (Historial con el diseño de
 «Resultados de búsqueda», D-91) instalado el 09-dic: 101 Python + 61 PHP, 117 vistas. Decisiones vigentes:
 `docs/DECISIONES_DUENO.md` (hasta D-91). Pendiente del dueño: revisar en pantalla el Historial nuevo.
@@ -47,6 +47,38 @@
 ## 2026-11-13 (Bogotá) — Validación del Informe Maestro de Auditoría (13-nov)
 
 ## Después del ciclo 6
+
+### Riesgo desde la configuración; investigaciones B y A; incidente de 10 min sin manejo en Real — 22/23-dic · D-110 · p179
+- **El riesgo sale de la configuración del Historial (dueño):** «el riesgo se configura en la configuración del Historial;
+  de ahí pasa a Real… actualice los valores en configuración, corras el backtest y guardes». Cómo se hizo:
+  1. Primero, como puente, el 22-dic ~18:26 se puso a mano en la base el riesgo propio de las 22 suscripciones
+     (`risk_override_pct` = 0,30 y 0,60 en ZEC Cruce): con p178 instalado el valor no se había guardado y Real seguía en 1 %.
+  2. Script aparte `/root/riesgo_config.php` (modos `simular` y `aplicar`, como el dueño de `storage/`): a cada backtest
+     implementado le cambia el riesgo, lo vuelve a correr y lo guarda por el mismo camino que la pantalla
+     (`executeAjax` → `saveBacktest`, con firma), y la sincronización de siempre actualiza Paper y Real. Seguridad: si
+     además del riesgo cambiaba cualquier otro ajuste, no guardaba ese backtest. Simulación: 22 de 22 listos, ninguno con
+     otros cambios, mismas operaciones; retorno y caída a ~0,3× (ZEC Cruce a 0,6×). Aplicado: 22 guardados, cada uno
+     «1 actualizada» en Paper/Real; respaldo en `storage/app/riesgo_config/respaldo_20261222_234709.json`.
+  3. Al final vació el riesgo propio de la suscripción solo donde ya era igual al de su configuración (22): Real toma el de
+     la configuración y nunca pasó por el 1 %. El botón «Riesgo» de Trading › Cuentas (p178) se queda para excepciones;
+     una suscripción nueva toma el riesgo de su configuración (sin «riesgo por defecto por cuenta»: idea descartada).
+- **Incidente (lección):** los backtests del script pasan por el motor (1 worker). Durante la tanda de guardado (22 seguidos,
+  ~25 s cada uno) el tick de Real se atrasó: alerta «Trading real sin gestionar posiciones» a las 18:50 (cuenta #11) y
+  «gestionando de nuevo» a las 19:00 (hora Bogotá), justo al terminar la tanda. ~10 min sin break-even, trailing ni cierre
+  por tiempo del bot (las posiciones siguieron con su SL/TP en Bybit). **Regla:** las tandas de backtests por el motor se
+  corren con pausas entre uno y otro, o sin posiciones abiertas en Real.
+- **Investigación B · puntaje de robustez sin ML** (`/root/ml_lab/robustez.py`, sobre la búsqueda «como el 1-jun», 17
+  búsquedas, 1.954 configs, medido jun → dic): las 5 primeras por la Prueba final (D-107) siguieron ganando el 67 % (típico
+  +5,1 %); vecinas, Prueba final + vecinas, parejo + vecinas, robustez completa y solo parejo, entre 55 % y 62 % (típico
+  +2,0 a +3,9 %); al azar 53 %. Mediana de vecinas: 1 (solo están las aceptadas), así que la idea no se pudo medir bien sin
+  backtests nuevos. Pista sin confirmar: con una sola por búsqueda, «solo parejo» perdió menos (−6,6 % frente a −30,1 %).
+  Aviso: con la primera de cada búsqueda la cartera jun → dic perdió con todas las reglas (por eso importa el 0,3 %).
+- **Investigación A · Optuna** (`/root/ml_lab/optuna_lab.py`, entorno aparte `/root/ml_lab/venv_opt` que ve las
+  librerías del motor sin tocarlas; 8 combinaciones como el 1-jun, mismo presupuesto que la búsqueda actual, ~970 pruebas;
+  58 min): 5 primeras que siguen ganando: búsqueda actual **76 %** (típico +6,0 %), Optuna 69 % (+3,6 %), Optuna con la
+  mitad 68 % (+1,8 %), al azar 69 % (+2,0 %). Optuna encuentra más «Elegir» (+37 % frente a +33 %) y 3× más aceptadas pero
+  rinden menos después (configuraciones de suerte); ahorra poco tiempo (2,1 frente a 2,8 min). No se adopta.
+- **C:** de los modelos especializados solo queda una regla simple a decidir (aviso de deterioro en vivo). Sin ML.
 
 ### Protección de la cartera: frenos medidos y descartados; riesgo en Real por estrategia — 22-dic · D-109 · p178
 Pedido del dueño (tras el −10 % de diciembre): «necesito mucha más protección y seguridad ante meses como estos»; antes,
