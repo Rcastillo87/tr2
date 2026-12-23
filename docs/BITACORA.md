@@ -7,7 +7,7 @@
 ---
 
 ## ▶ Próxima sesión (empezar aquí)
-**Estado al 23-dic: `main` = `4ad5e2a` (p179, bitácora D-110); p180 (Edge, etiquetas y estrellas por 1 % de riesgo, D-111) al instalarse.** Riesgo vigente (D-110): 0,3 % por operación en la configuración de todos los backtests (40: los 22 implementados y los 18 del resto del Historial, vueltos a correr y guardar) y 0,6 % en Cruce de Medias Móviles · ZEC · 4 h (#203). Pendiente a decidir: aviso de deterioro en vivo (regla simple, sin ML).
+**Estado al 23-dic: `main` = `e66fced` (p180, Edge/etiquetas/estrellas por 1 % de riesgo, D-111); p181 (bitácora: cierre de la investigación ML fase 2) al instalarse.** Riesgo vigente (D-110): 0,3 % en la configuración de los 40 backtests y 0,6 % en Cruce de Medias Móviles · ZEC · 4 h (#203). Pendiente a decidir por el dueño: aviso de deterioro en vivo (regla simple, sin ML). Informe final de la fase 2: el dueño pidió solo la bitácora (23-dic).
 (`revisar_p140_153.sh`: commits, logs, estructura de la base y servicios OK); p155 (Historial con el diseño de
 «Resultados de búsqueda», D-91) instalado el 09-dic: 101 Python + 61 PHP, 117 vistas. Decisiones vigentes:
 `docs/DECISIONES_DUENO.md` (hasta D-91). Pendiente del dueño: revisar en pantalla el Historial nuevo.
@@ -47,6 +47,28 @@
 ## 2026-11-13 (Bogotá) — Validación del Informe Maestro de Auditoría (13-nov)
 
 ## Después del ciclo 6
+
+### Investigación ML fase 2: cierre (documento del dueño del 22-dic) — 23-dic · p181
+Estado de cada punto del pedido «Nueva fase de investigación ML» (criterio del dueño: solo se implementa lo que demuestre
+ventaja medible; si las reglas sencillas siguen siendo mejores, se conservan):
+- **1. Revisión de los experimentos anteriores:** hecha (sin informe aparte). Limitaciones encontradas: el evaluador ML salía
+  inflado porque reconocía moneda y estrategia (con monedas no vistas bajaba a 59–65 %); la primera prueba de protección
+  usaba configs elegidas mirando ese mismo periodo (se repitió con las elegidas el 1-jun); hay una sola fecha de corte.
+- **2A. Optuna:** hecho; no mejora (5 primeras que siguen ganando 69 % frente a 76 % de la búsqueda actual). No se adopta (D-110).
+- **2B. Puntaje de robustez sin ML:** hecho en parte; no mejora (55–62 % frente a 67 %); medir bien las vecinas pediría
+  backtests nuevos y no se ve rentable (D-110).
+- **2C. Modelos especializados:** no se hicieron. Cambio de régimen: ya probado con reglas (freno de BTC) sin ventaja;
+  riesgo de cartera: resuelto por tamaño (0,3 %); configs robustas: el ML ya falló y sin información nueva no se repite.
+  Queda solo una regla simple, a decidir: aviso cuando una estrategia en vivo pierde más que lo peor de su backtest.
+- **2D. Protección de la cartera:** hecho; los frenos no protegen de forma confiable en la prueba justa; protege el tamaño:
+  0,3 % aplicado (D-109, D-110).
+- **3. Metodología:** meses que la elección no vio y costos reales en todo; falta validar con varios periodos (las velas de
+  1 m completas empiezan a fines de 2024 para muchas monedas).
+- **4. Restricciones:** cumplidas (todo en `/root/ml_lab`, prioridad baja, Optuna en un entorno aparte, sin tocar la
+  plataforma). El incidente de 10 min del 22-dic fue del script de riesgo, no de la investigación (D-110).
+- **5. Informe:** el dueño pidió solo actualizar la bitácora (23-dic); no se hace documento aparte.
+- **Conclusión:** ningún ML ni método nuevo superó lo actual; lo que mejoró la plataforma fue simple: 0,3 % de riesgo
+  (D-110) y medir Edge, etiquetas y estrellas por cada 1 % de riesgo (D-111).
 
 ### Edge, etiquetas y estrellas por cada 1 % de riesgo — 23-dic · D-111 · p180
 - **Resto del Historial a 0,3 % (dueño: «también se vuelven a correr, las calificaciones dependen de correr el backtest»):**
