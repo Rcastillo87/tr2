@@ -27,6 +27,13 @@
     </div>
 @endif
 
+@include('partials._help_note', ['title' => '¿Qué controla cada suscripción?', 'items' => [
+    'Pausarla solo afecta a <b style="color:var(--color-text-primary); font-weight:500;">esa cuenta</b>. Paper sigue igual.',
+    'Lo abierto termina su ciclo normal, con su SL y su TP.',
+    'Si le pones un riesgo propio, <b style="color:var(--color-text-primary); font-weight:500;">manda sobre el de la configuración</b>.',
+    'Los cambios se aplican en la siguiente revisión del sistema, no al instante.',
+]])
+
 @include('trading.partials.risk_limits', ['accounts' => $accounts, 'risk' => $risk])
 
 {{-- Formulario crear cuenta --}}

@@ -455,6 +455,15 @@ class TradingController extends Controller
         return response()->json($result);
     }
 
+    /** p198 (D-123): indicadores de la estrategia para la gráfica; solo administración */
+    public function tradeIndicators(int $trade)
+    {
+        Gate::authorize('viewAnalysisTools');
+        $r = \App\Services\TradeIndicators::load('real', $trade, BrokerAccount::where('user_id', auth()->id())->pluck('id')->map(fn ($v) => (int) $v)->all());
+
+        return response()->json($r['body'], $r['status']);
+    }
+
     /** p192 (D-117): gráfica de velas de una operación de una cuenta propia; estrategia y configuración, solo administración */
     public function tradeChart(Request $request, int $trade)
     {

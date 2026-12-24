@@ -142,7 +142,7 @@ final class RiskLimits
             return [];
         }
         $rows = DB::select('SELECT s.broker_account_id AS id, count(*) AS subs, avg(c.avg_monthly_trades) * count(*) AS monthly'
-            . ' FROM real_strategy_subscriptions s LEFT JOIN paper_strategy_configs c ON c.id = s.paper_strategy_config_id'
+            . ' FROM real_strategy_subscriptions s JOIN paper_strategy_configs c ON c.id = s.paper_strategy_config_id AND c.active'
             . ' WHERE s.broker_account_id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')'
             . " AND s.status = 'active' AND NOT s.retire_on_close GROUP BY s.broker_account_id", array_values($ids));
         $out = [];

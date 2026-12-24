@@ -33,7 +33,7 @@ AUTO_RANGE = (5, 40)   # lo que probó el estudio
 # cuenta como el promedio de las demás); NULL sin suscripciones o sin ningún dato: manda el número de la cuenta.
 ACCOUNT_SQL = ("SELECT size_light_enabled, size_light_auto, size_light_window, size_light_up_r, size_light_up_mult, size_light_down_mult,"
                " (SELECT avg(c.avg_monthly_trades) * count(*) FROM real_strategy_subscriptions s"
-               " LEFT JOIN paper_strategy_configs c ON c.id = s.paper_strategy_config_id"
+               " JOIN paper_strategy_configs c ON c.id = s.paper_strategy_config_id AND c.active"   # detenida en Paper = no abre
                " WHERE s.broker_account_id = b.id AND s.status = 'active' AND NOT s.retire_on_close) AS size_light_monthly"
                " FROM broker_accounts b WHERE b.id = $1")
 

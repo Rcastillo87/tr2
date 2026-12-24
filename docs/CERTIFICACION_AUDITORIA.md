@@ -102,8 +102,8 @@ contabilidad muestra NUEVO-04/05 como categoría propia: **35 + 14 + 2 + 1 + 2 =
 | CFG-03 | Detener Paper bloquea nuevas entradas Real ligadas | Corregido (`RealStrategySubscription::scopeRunnable`, usado por los ticks Real) | `5017d2e` | `real_config_gate_test.php` (integración) |
 | CFG-04 | Quitar un símbolo no deja entradas Real para él | Corregido (`StrategyConfigSync` desactiva la config retirada + `scopeRunnable`) | `5017d2e` | `real_config_gate_test.php` (integración) |
 | CFG-05 | Eliminar Backtest/config no deja huérfanos ni pierde gestión | Corregido: `StrategyConfigSync::deleteBacktest` bloquea con config activa, trade Paper abierto o Real en `RealTrade::RECONCILE_STATUSES` (incluye `orphaned`), dentro de la transacción; pausa suscripciones; deja auditoría `deleted` con la identidad en `new_params.deleted` (las FK son `SET NULL`) | **p40b** | `backtest_delete_rules_test.php`, `backtest_delete_test.php` (integración) |
-| CFG-06 | Editar la estrategia maestra actualiza las configs desplegadas | Por diseño (versionado por publicación): el código nuevo se publica volviendo a correr y guardar el Backtest | — | Falta explicarlo en la UI (requiere maqueta) |
-| CFG-07 | Desactivar la estrategia maestra detiene las configs desplegadas | Por diseño: el interruptor es del catálogo, no un kill switch; los motores usan el estado de la config Paper y de la suscripción Real | — | Falta explicarlo en la UI (requiere maqueta) |
+| CFG-06 | Editar la estrategia maestra actualiza las configs desplegadas | Por diseño (versionado por publicación): el código nuevo se publica volviendo a correr y guardar el Backtest | — | Explicado en la UI (p198, D-124) |
+| CFG-07 | Desactivar la estrategia maestra detiene las configs desplegadas | Por diseño: el interruptor es del catálogo, no un kill switch; los motores usan el estado de la config Paper y de la suscripción Real | — | Explicado en la UI (p198, D-124) |
 | CFG-08 | Pausar/eliminar una suscripción Real no afecta Paper | Por diseño; los trades Real abiertos de una suscripción **pausada** terminan su ciclo completo, incluida la salida por señal opuesta, sin entradas (D-03, p62; antes, sin señal opuesta); borrar se bloquea con trades vivos | p62 | `real_sub_entries_test.py`, `real_config_gate_test.php` F3 |
 | CFG-09 | Propagación de cambios y demora | Documentado: polling; se aplica en el siguiente tick exitoso, no al instante | — | — |
 
@@ -140,7 +140,7 @@ contabilidad muestra NUEVO-04/05 como categoría propia: **35 + 14 + 2 + 1 + 2 =
 
 ## Pruebas de la regresión (todas en TODO OK en el servidor; lista al 19-dic, p160)
 
-109 Python: `sl_moves_migration_test size_light_test search_focuses_test ruptura_compresion_test tendencia_cortos_test search_consistency_active_test listing_minute_test real_manual_close_test search_min_reason_migration_test search_audit_test search_cleanup_migration_test search_engine_v5_test
+110 Python: `trade_indicators_test sl_moves_migration_test size_light_test search_focuses_test ruptura_compresion_test tendencia_cortos_test search_consistency_active_test listing_minute_test real_manual_close_test search_min_reason_migration_test search_audit_test search_cleanup_migration_test search_engine_v5_test
 search_rerun_migration_test search_deletions_migration_test preferred_config_test paper_pause_test audit_p141_test
 binhv45_ichimoku_test signal_freshness_test staged_search_test tp1_partial_live_test d73_datafix_test partial_tp_test
 compare_partial_test compare_exits_test schema_sync_test compare_levels_test ohlcv_rewrite_chunk_test

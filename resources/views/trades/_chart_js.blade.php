@@ -5,13 +5,19 @@ const TRADE_CHART_URL = {
     paper: @json(route('paper-trading.trade-chart', ['trade' => '__ID__'])),
     real: @json(route('trading.trade-chart', ['trade' => '__ID__'])),
 };
+{{-- p198 (D-123): indicadores de la estrategia; la ruta solo responde a administración --}}
+const TRADE_IND_URL = @can('viewAnalysisTools') {
+    paper: @json(route('paper-trading.trade-indicators', ['trade' => '__ID__'])),
+    real: @json(route('trading.trade-indicators', ['trade' => '__ID__'])),
+} @else null @endcan;
+const TC_IND = ['#E879B9', '#A78BFA', '#5DCAA5', '#F2C84B', '#6CC7E8', '#C9A27E', '#9FB3C8', '#D98CFF', '#7FD67F', '#FFB3A7', '#8FA8FF', '#D6D66B'];
 const TC_LIB = { path: 'lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js',
     sri: 'sha384-stKllnUqA9AD0gsKCuUtf5XlqAW7PwIgDagoNsTWkjkBmJ/GZ/uHTgEBxdLV2VSK',
     hosts: ['https://cdn.jsdelivr.net/npm/', 'https://unpkg.com/'] };
 const TC_REFRESH_MS = 30000;
 const TC_COLOR = { up: '#26A17B', down: '#E05252', upSoft: 'rgba(38,161,123,.32)', downSoft: 'rgba(224,82,82,.32)', entry: '#4D8FE8', be: '#EF9F27',
     btc: 'rgba(170,176,190,.65)', text: '#AAB3C2', grid: '#1B2330', border: '#2A3444', bg: '#11161F' };
-const tc = { list: [], i: 0, tf: null, showAfter: true, showBtc: true, chart: null, timer: null, seq: 0, data: null, s: null, live: null };
+const tc = { list: [], i: 0, tf: null, showAfter: true, showBtc: true, chart: null, timer: null, seq: 0, data: null, s: null, live: null, ind: null, off: new Set() };
 // p197 (D-122): canal público de Bybit (sin claves), solo con una operación abierta en pantalla. El navegador se conecta directo.
 const TC_LIVE = { url: 'wss://stream.bybit.com/v5/public/linear', ping: 20000, stale: 30000, retry: [1000, 2000, 5000, 10000, 30000] };
 
@@ -33,17 +39,19 @@ function showTradeChart(btn) {
     // ◀ ▶ recorren las operaciones que se ven en la página, en su orden (abiertas y luego cerradas)
     const all = [...document.querySelectorAll('.trade-chart-btn')];
     tc.list = all.map(b => ({ id: b.dataset.chart, module: b.dataset.chartModule }));
-    tc.i = Math.max(0, all.indexOf(btn)); tc.tf = null;
+    tc.i = Math.max(0, all.indexOf(btn)); tc.tf = null; tc.ind = null; tc.off = new Set();
     Swal.fire({
         background: TC_COLOR.bg, color: '#E5E9F0', showConfirmButton: false, showCloseButton: true, width: 'min(1100px, 97vw)', padding: '0.75rem',
         customClass: { popup: 'rounded-xl', htmlContainer: 'text-left' },
         html: '<div style="font-size:12px;text-align:left"><div id="tcHead" style="display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding-right:34px"></div>'
             + '<div id="tcBar" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:8px 0;color:var(--color-text-secondary)"></div>'
+            + '<div id="tcIndBar" style="display:none;flex-wrap:wrap;gap:5px 12px;align-items:center;margin:0 0 8px;color:var(--color-text-secondary)"></div>'
             + '<div id="tcNow" style="display:none;flex-wrap:wrap;gap:3px 12px;align-items:baseline;margin:0 0 8px"></div>'
             + '<div style="position:relative"><div id="tcLegend" style="position:absolute;z-index:3;left:8px;top:4px;font-size:11px;color:#AAB3C2;pointer-events:none"></div>'
             + '<div id="tcChart" style="height:min(46vh,420px);min-height:260px"></div>'
             + '<div id="tcMsg" role="status" style="position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:16px;background:rgba(17,22,31,.85);z-index:4"></div></div>'
             + '<div id="tcSum" style="display:none;margin-top:8px;padding:8px 11px;border-radius:8px;background:rgba(77,143,232,.13);color:#BFD6F6;line-height:1.5"></div>'
+            + '<div id="tcInd" style="display:none;margin-top:8px;padding:8px 11px;border-radius:8px;border:1px solid var(--color-border-strong)"></div>'
             + '<div id="tcVals" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:9px 14px;margin-top:10px"></div></div>',
         didOpen: () => { document.addEventListener('keydown', tcKeys); tcLoad(true); },
         willClose: () => { document.removeEventListener('keydown', tcKeys); tcStop(); },
@@ -51,7 +59,7 @@ function showTradeChart(btn) {
 }
 function tcStop() { tcLiveStop(); tc.seq++; clearTimeout(tc.timer); if (tc.chart) { tc.chart.remove(); tc.chart = null; } tc.data = null; }
 function tcKeys(e) { if (e.key === 'ArrowLeft') tcGo(-1); else if (e.key === 'ArrowRight') tcGo(1); }
-function tcGo(step) { const n = tc.i + step; if (n < 0 || n >= tc.list.length) return; tc.i = n; tc.tf = null; tcLoad(true); }
+function tcGo(step) { const n = tc.i + step; if (n < 0 || n >= tc.list.length) return; tc.i = n; tc.tf = null; tc.ind = null; tcLoad(true); }
 function tcMsg(text) { const m = document.getElementById('tcMsg'); if (!m) return; m.textContent = text || ''; m.style.display = text ? 'flex' : 'none'; }
 
 async function tcLoad(fresh) {
@@ -72,7 +80,7 @@ async function tcLoad(fresh) {
         if (seq !== tc.seq) return;
         if (fresh) {   // al refrescar una abierta, un fallo suelto no borra lo que ya se ve; al cambiar de operación no queda la anterior
             tc.data = null; if (tc.chart) { tc.chart.remove(); tc.chart = null; }
-            tcHead(null); ['tcBar', 'tcVals', 'tcLegend', 'tcNow'].forEach(id => document.getElementById(id).replaceChildren());
+            tcHead(null); ['tcBar', 'tcVals', 'tcLegend', 'tcNow', 'tcIndBar', 'tcInd'].forEach(id => document.getElementById(id).replaceChildren());
             document.getElementById('tcSum').style.display = 'none'; tcMsg(e.message);
         }
     }
@@ -130,13 +138,16 @@ function tcDraw(d, fresh) {
         best: [d.long ? 'aboveBar' : 'belowBar', 'circle', TC_COLOR.up], worst: [d.long ? 'belowBar' : 'aboveBar', 'circle', TC_COLOR.down],
         partial: [d.long ? 'aboveBar' : 'belowBar', 'square', TC_COLOR.up], after: [d.long ? 'aboveBar' : 'belowBar', d.long ? 'arrowDown' : 'arrowUp', TC_COLOR.up] };
     const lastBar = bars[bars.length - 1][0];
-    candle.setMarkers(d.marks.filter(m => m.time <= lastBar).map(m => ({ time: m.time + off, position: MK[m.kind][0], shape: MK[m.kind][1], color: MK[m.kind][2], text: m.text })));
+    const marks = d.marks.filter(m => m.time <= lastBar).map(m => ({ time: m.time + off, position: MK[m.kind][0], shape: MK[m.kind][1], color: MK[m.kind][2], text: m.text }));
+    candle.setMarkers(marks);
     const byTime = new Map(bars.map(c => [c[0] + off, c])), legend = document.getElementById('tcLegend');
     const slAt = t => t >= d.entry_bar && (d.exit_bar === null || t <= d.exit_bar) ? d.sl_steps.filter(p => p[0] <= t).pop() : undefined;
     const show = c => { const sl = c && slAt(c[0]);
-        legend.textContent = c ? `Abre ${price(c[1])} · Máx ${price(c[2])} · Mín ${price(c[3])} · Cierra ${price(c[4])}` + (sl ? ` · SL ${price(sl[1])}` : '') : ''; };
+        legend.textContent = c ? `Abre ${price(c[1])} · Máx ${price(c[2])} · Mín ${price(c[3])} · Cierra ${price(c[4])}` + (sl ? ` · SL ${price(sl[1])}` : '')
+            + (tc.s ? tc.s.inds : []).map(x => x.at.has(c[0]) ? ` · ${x.label} ${x.fmt(x.at.get(c[0]))}` : '').join('') : ''; };
     chart.subscribeCrosshairMove(p => show(p.time !== undefined ? byTime.get(p.time) : null)); show(null);
-    tc.s = { bars, off, candle, vol, btc, lines, byTime, sig: tcSig(d) };
+    tc.s = { bars, off, candle, vol, btc, lines, byTime, marks, inds: [], sig: tcSig(d) };
+    tcIndicators(d);
     if (keep) chart.timeScale().setVisibleLogicalRange(keep);
     else if (bars.length > 220) {   // temporalidad fina: se abre cerca de la salida (o de ahora); el resto, moviendo
         const i = d.exit_bar === null ? bars.length - 1 : bars.findIndex(c => c[0] >= d.exit_bar);
@@ -172,6 +183,67 @@ function tcVals(d) {
     s.textContent = d.summary.join(' '); s.style.display = d.summary.length ? '' : 'none';
     v.replaceChildren(...d.values.map(([k, val, tone]) => { const b = tcEl('div', ''); b.append(tcEl('div', 'color:var(--color-text-muted);font-size:11px', k), tcEl('div', `color:${tcTone(tone)}`, val)); return b; }));
     tcNow(d);
+}
+
+// ── Indicadores de la estrategia (p198, D-123): solo administración y solo en la temporalidad de la operación ──
+/** Pinta la fila de casillas, las líneas prendidas y los valores de la vela de la señal. Lo pide al motor una vez por operación. */
+function tcIndicators(d) {
+    const bar = document.getElementById('tcIndBar'), box = document.getElementById('tcInd');
+    if (!TRADE_IND_URL || !bar) return;
+    const it = tc.list[tc.i], key = it.module + ':' + it.id, muted = t => tcEl('span', 'color:var(--color-text-muted);font-size:11px', t);
+    bar.style.display = 'flex'; bar.replaceChildren(muted('Indicadores:'));
+    if (d.tf !== d.own_tf) {   // en otra temporalidad darían otros números
+        const b = tcEl('button', 'padding:2px 9px;border-radius:6px;border:1px solid var(--color-border-strong);background:transparent;color:inherit;cursor:pointer', 'Ver en ' + d.own);
+        b.type = 'button'; b.onclick = () => { tc.tf = d.own_tf; tcLoad(true); }; bar.append(muted('la estrategia los calcula en ' + d.own), b);
+        box.style.display = 'none'; return;
+    }
+    const last = d.candles.length > 1 ? d.candles[d.candles.length - 2][0] : 0;   // última vela cerrada
+    if (!tc.ind || tc.ind.key !== key) { tc.ind = { key, last, data: null, error: null }; tcIndLoad(it, key); }
+    else if (d.open && tc.ind.data && last > tc.ind.last) { tc.ind.last = last; tcIndLoad(it, key); }   // cerró otra vela
+    const { data, error } = tc.ind;
+    if (error) { bar.append(muted('no disponibles: ' + error)); box.style.display = 'none'; return; }
+    if (!data) { bar.append(muted('calculando…')); box.style.display = 'none'; return; }
+    if (!data.cols.length) { bar.append(muted('esta estrategia no guarda ninguno')); }
+    const s = tc.s, chart = tc.chart; let subs = 0;
+    s.inds.forEach(x => chart.removeSeries(x.line)); s.inds = [];
+    const times = new Set(s.bars.map(c => c[0])), firstSub = data.cols.find(c => c.pane === 'sub');
+    data.cols.forEach((c, n) => {
+        const color = TC_IND[n % TC_IND.length], id = c.key, dflt = c.pane === 'price' || c === firstSub;
+        const on = tc.off.has('+' + id) || (dflt && !tc.off.has('-' + id));
+        const l = tcEl('label', 'display:flex;gap:5px;align-items:center;cursor:pointer'), i = document.createElement('input');
+        i.type = 'checkbox'; i.checked = on;
+        i.onchange = () => { tc.off.delete('+' + id); tc.off.delete('-' + id); tc.off.add((i.checked ? '+' : '-') + id); tcIndicators(tc.data); };
+        l.append(i, tcEl('span', `width:14px;height:3px;border-radius:2px;background:${color}`), c.label + (c.pane === 'sub' ? ' (abajo)' : '')); bar.append(l);
+        if (!on) return;
+        const line = chart.addLineSeries({ color, lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, ...(c.pane === 'sub' ? { priceScaleId: 'ind' + n } : {}) });
+        if (c.pane === 'sub') { subs++; chart.priceScale('ind' + n).applyOptions({ scaleMargins: { top: 0.74, bottom: 0.15 } }); }
+        const vals = c.values.filter(v => times.has(v[0]));
+        line.setData(vals.map(v => ({ time: v[0] + s.off, value: v[1] })));
+        s.inds.push({ line, label: c.label, at: new Map(vals), fmt: v => tcIndFmt(d, c.pane, v) });
+    });
+    chart.priceScale('right').applyOptions({ scaleMargins: { top: 0.1, bottom: subs ? 0.3 : 0.22 } });
+    const g = data.signal;
+    if (g && g.found && times.has(g.time)) s.candle.setMarkers([...s.marks, { time: g.time + s.off, position: d.long ? 'aboveBar' : 'belowBar', shape: 'circle', color: TC_COLOR.be, text: 'señal' }].sort((x, y) => x.time - y.time));
+    box.replaceChildren(); box.style.display = g ? '' : 'none'; if (!g) return;
+    const when = new Date((g.time + (d.own_tf === 'D' ? 0 : -18000)) * 1000).toLocaleString('es-CO', { timeZone: 'UTC', day: '2-digit', month: '2-digit', ...(d.own_tf === 'D' ? {} : { hour: '2-digit', minute: '2-digit', hour12: false }) });
+    box.append(tcEl('div', 'color:var(--color-text-primary)', (g.found ? 'Lo que vio la estrategia al dar la señal' : 'Valores al entrar (la señal exacta no se repite con las velas guardadas)') + ' · vela del ' + when));
+    const grid = tcEl('div', 'display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:7px 14px;margin-top:6px');
+    const cell = (k, v, css) => { const b = tcEl('div', ''); b.append(tcEl('div', 'color:var(--color-text-muted);font-size:11px', k), tcEl('div', css || '', v)); grid.append(b); };
+    if (g.found) cell('Señal', d.side, `color:${d.long ? 'var(--color-profit)' : 'var(--color-loss)'}`);
+    cell('Precio de cierre', tcNum(g.close, d.decimals));
+    g.values.forEach(([k, pane, v]) => cell(k, v === null ? '—' : tcIndFmt(d, pane, v) + (pane === 'price' ? (g.close >= v ? ' · precio arriba' : ' · precio abajo') : '')));
+    box.append(grid);
+}
+const tcIndFmt = (d, pane, v) => (v < 0 ? '−' : '') + (pane === 'price' ? tcNum(v, d.decimals) : Math.abs(v) >= 1000 ? tcNum(v, 0) : Math.abs(v) >= 1 || v === 0 ? tcNum(v, 2) : Math.abs(v).toLocaleString('es-CO', { maximumSignificantDigits: 3 }));
+async function tcIndLoad(it, key) {
+    let data = null, error = null;
+    try {
+        const r = await fetch(TRADE_IND_URL[it.module].replace('__ID__', encodeURIComponent(it.id)), { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
+        const j = await r.json().catch(() => ({})); if (r.ok && Array.isArray(j.cols)) data = j; else error = j.message || 'HTTP ' + r.status;
+    } catch (e) { error = 'sin conexión'; }
+    if (!tc.ind || tc.ind.key !== key || !document.getElementById('tcIndBar')) return;   // pasó a otra operación o cerró
+    if (data || !tc.ind.data) { tc.ind.data = data; tc.ind.error = error; }              // un fallo al refrescar no borra lo que ya se ve
+    if (tc.data && tc.chart && tc.s) tcIndicators(tc.data);
 }
 
 // ── En vivo (p197, D-122): la vela, el volumen, BTC, el precio y el resultado se mueven con cada dato de Bybit ──

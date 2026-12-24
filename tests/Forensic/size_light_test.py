@@ -97,7 +97,7 @@ if sl:
           and sl.settings(dict(acc, size_light_auto=False))['auto'] is False and sl.settings(dict(acc, size_light_monthly=None))['window'] == 30)
     check('L10 la lectura: solo suscripciones activas que no están terminando, de esa cuenta; sin dato = promedio de las demás',
           "s.broker_account_id = b.id AND s.status = 'active' AND NOT s.retire_on_close" in getattr(sl, 'ACCOUNT_SQL', '')
-          and 'avg(c.avg_monthly_trades) * count(*)' in sl.ACCOUNT_SQL)
+          and 'avg(c.avg_monthly_trades) * count(*)' in sl.ACCOUNT_SQL and 's.paper_strategy_config_id AND c.active' in sl.ACCOUNT_SQL)
 
     check('L5 0,3 × 1,5 = 0,45; 0,3 × 0,5 = 0,15; 0,6 × 1,5 = 0,9; nunca más de 100',
           sl.apply(0.3, up) == 0.45 and sl.apply(0.3, down) == 0.15 and sl.apply(0.6, up) == 0.9
@@ -208,6 +208,7 @@ check('L10 las mismas constantes y la misma cuenta en Laravel',
       'AUTO_DAYS = 11;' in php and 'ONE_PER_COIN = 0.82;' in php and 'AUTO_RANGE = [5, 40];' in php
       and (not sl or (getattr(sl, 'AUTO_DAYS', 0), getattr(sl, 'ONE_PER_COIN', 0), getattr(sl, 'AUTO_RANGE', 0)) == (11, 0.82, (5, 40)))
       and "avg(c.avg_monthly_trades) * count(*) AS monthly" in read('app/Services/RiskLimits.php')
+      and "s.paper_strategy_config_id AND c.active'" in read('app/Services/RiskLimits.php')
       and "AND s.status = 'active' AND NOT s.retire_on_close GROUP BY" in read('app/Services/RiskLimits.php'))
 check('L9 Laravel con los mismos valores por defecto y rangos que el motor',
       "WARMUP = 5;" in php and (not sl or sl.WARMUP == 5) and "DEFAULTS = ['enabled' => true, 'auto' => true, 'window' => 25, 'up_r' => 2.0, 'up_mult' => 1.5, 'down_mult' => 0.5]" in php

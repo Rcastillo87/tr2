@@ -10,6 +10,7 @@
  * T7 load: Real solo con cuentas propias; velas de 1m sin el minuto de la salida; TP y SL en el mismo minuto = SL
  * T8 permisos, rutas, botón en las 4 tablas y librería con versión y huella fijas
  * T9 SL original de Paper: el de la señal manda sobre el fijo
+ * T13–T14 p198 (D-123, D-124): indicadores de la estrategia (solo administración) y notas de ayuda
  * T12 p197 (D-122): operación abierta en vivo (datos del servidor y canal público de Bybit)
  * T10 p193 (D-118) escalera del SL: un punto por vela (el último), incompleta si faltan los primeros, solo administración
  * PHP puro, sin base. Uso: php tests/Forensic/trade_chart_test.php (desde la raíz)
@@ -237,6 +238,20 @@ namespace {
         str_contains($js, "url: 'wss://stream.bybit.com/v5/public/linear'") && ! preg_match("/op: ?'auth'|api[_-]?key|order\\.|\\/private/i", $js)
         && str_contains($js, 'function tcStop() { tcLiveStop();') && str_contains($js, 'if (fresh) { tcLiveStop();') && str_contains($js, 'else tcLiveStop();')
         && str_contains($js, 'const TC_REFRESH_MS = 30000;') && ! str_contains($js, 'innerHTML'));
+
+    $ind = $read('app/Services/TradeIndicators.php');
+    $bodyI = fn (string $src) => preg_match('/public function tradeIndicators\\(.*?\\n    \\}/s', $src, $x) ? $x[0] : '';
+    $check('T13 p198: indicadores de la estrategia solo para administración, en Real de cuentas propias; la ruta ni se escribe en la página de los demás',
+        str_contains($bodyI($real), "Gate::authorize('viewAnalysisTools');") && str_contains($bodyI($paper), "Gate::authorize('viewAnalysisTools');")
+        && str_contains($bodyI($real), "BrokerAccount::where('user_id', auth()->id())") && str_contains($ind, "whereIn('broker_account_id', \$accountIds)")
+        && substr_count($read('routes/web.php'), "'tradeIndicators'])->whereNumber('trade')->name('trade-indicators')") === 2
+        && str_contains($js, "const TRADE_IND_URL = @can('viewAnalysisTools') {") && str_contains($js, '@else null @endcan;') && $d['own_tf'] === '240'
+        && str_contains($js, 'if (d.tf !== d.own_tf)'));
+    $notes = array_map($read, ['resources/views/strategies/form.blade.php', 'resources/views/paper-trading/index.blade.php', 'resources/views/trading/accounts.blade.php']);
+    $check('T14 p198: una nota de ayuda plegable en Estrategias, Paper y Cuentas, con las reglas vigentes',
+        array_map(fn ($v) => substr_count($v, "@include('partials._help_note'"), $notes) === [1, 1, 1]
+        && str_contains($notes[0], 'no detiene') && str_contains($notes[1], 'también frena sus entradas nuevas en Real') && str_contains($notes[2], 'manda sobre el de la configuración')
+        && str_contains($read('app/Models/RealStrategySubscription.php'), "whereHas('paperStrategyConfig', fn (\$c) => \$c->where('active', true))"));
 
     echo $fails === 0 ? "\nTODO OK\n" : "\n{$fails} FALLAS\n";
     exit($fails === 0 ? 0 : 1);

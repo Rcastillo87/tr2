@@ -12,6 +12,11 @@
 @if (session('error'))
     <div class="rounded-lg border p-3 mb-3 text-sm" style="background:#3A1A1C; border-color:#5A2226; color:var(--color-loss);">{{ session('error') }}</div>
 @endif
+@include('partials._help_note', ['title' => '¿Qué controla cada configuración?', 'items' => [
+    'Detener <b style="color:var(--color-text-primary); font-weight:500;">una configuración</b> (en el Historial) también frena sus entradas nuevas en Real.',
+    'El botón de pausar <b style="color:var(--color-text-primary); font-weight:500;">todo Paper</b> es distinto: Real sigue igual.',
+    'Las operaciones abiertas siguen hasta cerrar, con el SL, el TP y el trailing con que abrieron.',
+]])
 <div id="paperPauseBar" class="flex items-center justify-between gap-2 mb-3 flex-wrap">
     <div>
         @if ($pausedAt)

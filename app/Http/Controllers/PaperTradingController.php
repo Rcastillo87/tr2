@@ -240,6 +240,15 @@ class PaperTradingController extends Controller
         return $months;
     }
 
+    /** p198 (D-123): indicadores de la estrategia para la gráfica; solo administración */
+    public function tradeIndicators(int $trade)
+    {
+        Gate::authorize('viewAnalysisTools');
+        $r = \App\Services\TradeIndicators::load('paper', $trade);
+
+        return response()->json($r['body'], $r['status']);
+    }
+
     /** p192 (D-117): gráfica de velas de una operación; estrategia y configuración, solo administración */
     public function tradeChart(Request $request, int $trade)
     {

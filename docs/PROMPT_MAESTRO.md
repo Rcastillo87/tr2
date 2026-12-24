@@ -306,7 +306,7 @@ Detalle en `docs/BITACORA.md` («Sesión del 30-nov», «Sesión del 02-dic» y 
 - **Limpieza general (D-88, p152):** fuera código, rutas, vistas, comandos y endpoints del motor sin uso, la exportación
   a Excel (`phpoffice/phpspreadsheet` sigue en composer.json: quitarlo pide `composer remove`) y los documentos cerrados.
 - **Funding en pantalla:** pospuesto hasta que el dueño lo pida (D-90).
-- **Regresión vigente:** 109 Python + 78 PHP (desde p193) (lista en `docs/CERTIFICACION_AUDITORIA.md`).
+- **Regresión vigente:** 110 Python + 78 PHP (desde p198) (lista en `docs/CERTIFICACION_AUDITORIA.md`).
 
 ---
 
@@ -406,7 +406,7 @@ Detalle en `docs/BITACORA.md` («Sesión del 30-nov», «Sesión del 02-dic» y 
    libro de ejecuciones `ok`) y cuántas señales salta Real por vencidas (`señal vencida` en engine.log).
 4. **Verificar:** SUI #79 en SL/TP automático (D-45, C6-07).
 5. **Decisiones del dueño pendientes:** NEAR #65 (D-43); pausar BNF, BinHV45 e Ichimoku (ver DECISIONES).
-6. **Pantalla con boceto mostrado (06-dic), sin aprobar:** notas de ayuda maestra / config / suscripción (CFG-06/07/09).
+6. **Notas de ayuda (CFG-06/07/09):** hechas en p198 (D-124).
 7. **Opcional, solo si el dueño lo pide:** walk-forward real (D-67); base `tr2test` en el servidor (D-65); funding en
    pantalla (D-90); `composer remove phpoffice/phpspreadsheet` (D-88); comprobaciones de TimescaleDB en el vigilante.
 8. **Preventivo:** R-10 (D-16).

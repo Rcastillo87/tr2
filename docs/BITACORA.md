@@ -7,21 +7,17 @@
 ---
 
 ## ▶ Próxima sesión (empezar aquí)
-**Estado al 24-dic: `main` = `44d8307` (p195); p196 (ventana automática del semáforo, D-121) y p197 (gráfica en vivo, D-122) al instalarse.** Sigue de la gráfica: los indicadores de la estrategia (solo administración). Riesgo vigente (D-110): 0,3 % en la configuración de los 40 backtests y 0,6 % en Cruce de Medias Móviles · ZEC · 4 h (#203). Estrategias nuevas: «Tendencia con cortos» (#14, creada el 23-dic; decisión del dueño sobre Paper con el backtest de enero, que ya incluye diciembre: PF ≥ 1,2, diciembre en positivo en la mayoría de las monedas y ganancia en el total) y «Ruptura tras compresión» (#15, creada el 23-dic con un script por pedido del dueño). Búsqueda (D-114): marcar los enfoques en la ventana; las búsquedas de antes no tienen enfoque. Real (D-115): semáforo de tamaño encendido en todas las cuentas (automático: 11 días de sus suscripciones, y 5 mientras las junta / +2 / ×1,5 / ×0,5); en Bybit Demo la pérdida del mes y los trades abiertos están «sin límite» (lo eligió el dueño).
+**Estado al 24-dic: `main` = `c101f57` (p197); p198 (indicadores en la gráfica y notas de ayuda, D-123/D-124) al instalarse.** Sin pendientes de programación; las estrategias las lleva el dueño (D-125). Riesgo vigente (D-110): 0,3 % en la configuración de los 40 backtests y 0,6 % en Cruce de Medias Móviles · ZEC · 4 h (#203). Estrategias nuevas: «Tendencia con cortos» (#14, creada el 23-dic; decisión del dueño sobre Paper con el backtest de enero, que ya incluye diciembre: PF ≥ 1,2, diciembre en positivo en la mayoría de las monedas y ganancia en el total) y «Ruptura tras compresión» (#15, creada el 23-dic con un script por pedido del dueño). Búsqueda (D-114): marcar los enfoques en la ventana; las búsquedas de antes no tienen enfoque. Real (D-115): semáforo de tamaño encendido en todas las cuentas (automático: 11 días de sus suscripciones, y 5 mientras las junta / +2 / ×1,5 / ×0,5); en Bybit Demo la pérdida del mes y los trades abiertos están «sin límite» (lo eligió el dueño).
 (`revisar_p140_153.sh`: commits, logs, estructura de la base y servicios OK); p155 (Historial con el diseño de
 «Resultados de búsqueda», D-91) instalado el 09-dic: 101 Python + 61 PHP, 117 vistas. Decisiones vigentes:
 `docs/DECISIONES_DUENO.md` (hasta D-91). Pendiente del dueño: revisar en pantalla el Historial nuevo.
 0. **Búsqueda (D-87/D-89):** relanzar Reversión a la Media · PEPE · 4h (debe aparecer «Del historial #162») y anotar el
    tiempo; correr la auditoría de cobertura `bash ops/search_audit.sh "Reversión a la Media" 1000PEPEUSDT 240` (en tmux)
    y revisar el informe. Mínimos nuevos: +16 % y 45 operaciones (en diario y 4h habrá menos resultados).
-0. **Pantalla pendiente con boceto mostrado (06-dic), sin aprobar:** notas de ayuda maestra / config / suscripción
-   (CFG-06/07/09): en el editor de estrategia, en Paper (plegable) y en Real › suscripciones; solo textos.
 0. **Historial (p155):** los backtests guardados antes de D-70 (25-nov) salen sin tramos ni alerta y con retorno «≈»;
    se completan al volver a guardarlos (opción (a) del dueño). Si algo se ve mal en el servidor: `p155_revertir.sh`.
 0. **Datos desde cero (D-78, 02-dic):** sin operaciones ni búsquedas anteriores; las comparaciones Paper vs Real se
    reanudan con lo que se opere desde ahora. Respaldos en `/root/respaldos/limpieza_…json` e `historial_…json`.
-0. **Estrategias (D-77):** BinHV45 e Ichimoku ya se cargaron y probaron, y el dueño las descartó el 05-dic (ver p143):
-   falta que decida si se pausan, junto con BNF (en «Pendientes de decisión» de DECISIONES).
 0. **Vigilar en vivo (D-73/D-76):** primer cierre parcial en Bybit Demo (las 6 configs al 50 %; DOGE #59 y ETH #68
    inactivas) y las señales que Real salte por vencidas (`señal vencida` en engine.log): si son muchas, revisar.
 0. **Búsqueda por etapas (D-75, p132):** correr una búsqueda nueva y revisar la primera: tiempo real (estimado ×2,5),
@@ -47,6 +43,18 @@
 ## 2026-11-13 (Bogotá) — Validación del Informe Maestro de Auditoría (13-nov)
 
 ## Después del ciclo 6
+
+### Indicadores en la gráfica y notas de ayuda — 24-dic · D-123, D-124 · p198
+- **Indicadores:** `GET /v1/trade-indicators/{módulo}/{id}` en el motor (solo SELECT; velas cerradas; 500 de historia como en vivo;
+  en un hilo y de a uno; ~20 ms en la prueba local). Laravel comprueba administración y cuenta propia y lo pide una vez por operación, y
+  de nuevo cuando cierra otra vela. Osciladores abajo por nombre, aunque su número se parezca al precio. Si la estrategia
+  falla, la gráfica sigue sin indicadores.
+- **Notas:** `partials/_help_note` en Estrategias, Paper y Cuentas.
+- **Corregido de p196:** el ritmo del semáforo automático contaba suscripciones con su configuración detenida en Paper, que
+  no abren (`scopeRunnable`); ya no.
+- **Pruebas:** `trade_indicators_test` (nueva), T13–T14 de `trade_chart_test`, L10 de `size_light_test`; ruta del motor contra
+  PostgreSQL local y ventana en Chrome (administración, inversionista, celular, estrategia que falla); mutaciones 10/10.
+  Regresión 110 Python + 78 PHP. Motor reiniciado.
 
 ### Gráfica en vivo — 24-dic · D-122 · p197
 - **p197:** WebSocket público de Bybit (`tickers.X`, `kline.TF.X` y `kline.TF.BTCUSDT`) desde el navegador; un dibujo por cuadro

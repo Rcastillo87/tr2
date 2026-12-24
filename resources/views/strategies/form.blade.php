@@ -9,6 +9,12 @@
     <a href="{{ route('strategies.index') }}" class="text-[11px]" style="color:var(--color-text-muted);">← Volver al gestor</a>
 </div>
 
+@include('partials._help_note', ['title' => '¿Qué pasa si cambio esta estrategia?', 'items' => [
+    '<b style="color:var(--color-text-primary); font-weight:500;">Lo que ya está operando no cambia.</b> Sigue con el código con que se guardó.',
+    'Para usar el código nuevo: vuelve a correr el <b style="color:var(--color-text-primary); font-weight:500;">backtest</b> y guárdalo.',
+    'Pausar una estrategia en el catálogo <b style="color:var(--color-text-primary); font-weight:500;">no detiene</b> Paper ni Real.',
+]])
+
 <form method="POST" action="{{ $strategy->exists ? route('strategies.update', $strategy) : route('strategies.store') }}" id="strategyForm">
     @csrf
     @if($strategy->exists) @method('PUT') @endif

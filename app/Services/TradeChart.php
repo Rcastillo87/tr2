@@ -344,6 +344,7 @@ final class TradeChart
         return [
             'id' => (int) $t->id, 'symbol' => str_replace('USDT', '', (string) $t->symbol), 'side' => $long ? 'Compra' : 'Venta', 'long' => $long,
             'module' => $module === 'real' ? 'Real' : 'Paper', 'own' => self::TFS[$own] ?? $own,
+            'own_tf' => $own,
             'strategy' => $full ? trim(explode('—', (string) $t->strategy)[0]) : null,
             'open' => $open, 'badge' => self::badge($t, $open, $end === null ? null : $unit($end, $resR), $end === null ? null : $pct($end), $m['net'], $full),
             'tf' => $tf, 'tfs' => $tfs, 'decimals' => $dec, 'candles' => array_map(fn ($c) => [$c[0], (float) $c[1], (float) $c[2], (float) $c[3], (float) $c[4], $c[5]], $candles),

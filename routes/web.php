@@ -30,6 +30,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/live', [PaperTradingController::class, 'live'])->name('live');
         Route::get('/trades/{trade}/config', [PaperTradingController::class, 'tradeConfig'])->name('trade-config');   // p173
         Route::get('/trades/{trade}/chart', [PaperTradingController::class, 'tradeChart'])->whereNumber('trade')->name('trade-chart');   // p192
+        Route::get('/trades/{trade}/indicators', [PaperTradingController::class, 'tradeIndicators'])->whereNumber('trade')->name('trade-indicators');   // p198
     });
     // p143 (D-84): pausar / encender Paper; solo administración (la sección Paper es de solo mirar para el consultor)
     Route::middleware('can:viewAnalysisTools')->prefix('paper-control')->name('paper-control.')->group(function () {
@@ -91,6 +92,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/trades/{trade}/close-status', [TradingController::class, 'closeStatus'])->name('trades.close-status');
         Route::get('/trades/{trade}/config',       [TradingController::class, 'tradeConfig'])->name('trade-config');   // p173
         Route::get('/trades/{trade}/chart',        [TradingController::class, 'tradeChart'])->whereNumber('trade')->name('trade-chart');   // p192
+        Route::get('/trades/{trade}/indicators', [TradingController::class, 'tradeIndicators'])->whereNumber('trade')->name('trade-indicators');   // p198
 
         Route::get('/accounts',                                                 [TradingController::class, 'accounts'])->name('accounts');
         Route::post('/accounts',                                                [BrokerAccountController::class, 'store'])->name('accounts.store');
