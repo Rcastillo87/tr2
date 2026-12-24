@@ -71,7 +71,7 @@ $check('V1: las dos pantallas reciben las etiquetas con su umbral', str_contains
     && str_contains($read('app/Http/Controllers/BacktestingController.php'), '$labelDefs = \App\Support\SearchLabels::defs();'));
 // p188 (D-116): los botones ya no son filtros: nombre y sentido (mayor / menor), sin umbral
 $check('V2: botones de orden sin umbral en las dos', str_contains($bv, 'SB.esc(SB.sortButton(k, [...labOn], SORTS))')
-    && str_contains($hv, "SearchLabels::sortButton(\$k, \$filters['labels'])") && ! str_contains($hv, '({{ $threshold }})'));
+    && str_contains($hv, '{{ $icon }} {{ $name }} ({{ $dir }})') && ! str_contains($hv, '({{ $threshold }})'));
 $check('V3: Edge en «Métricas» con el color de su nivel en las dos',
     str_contains($bv, '<span class="hb-edge ${r.edge?.level || \'\'}">${r.edge?.pct == null ? \'—\' : SB.num(r.edge.pct) + \' %\'}</span>')
     && str_contains($hv, "<span class=\"hb-edge {{ \$r['edge']['level'] ?? '' }}\">")

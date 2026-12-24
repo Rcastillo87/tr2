@@ -68,7 +68,6 @@ final class SearchLabels
         'cons'   => ['📅', 'Consistencia', 'mayor'],
         'dd'     => ['🛡️', 'Drawdown', 'menor'],
         'pf'     => ['⚖️', 'Profit factor', 'mayor'],
-        'robust' => ['🧱', 'Prueba final', 'mayor'],
         'edge'   => ['⚡', 'Edge', 'mayor'],
     ];
     /** p189: cada orden marcado pesa 0,8 del anterior (2 marcados: 56 % y 44 %; 3: 41, 33 y 26 %). Igual en SB.scores. */
@@ -100,7 +99,6 @@ final class SearchLabels
             'cons'   => $num($summary['consist_pct'] ?? null),
             'dd'     => $trades > 0 && is_numeric($dd) ? round(-(float) $dd / $risk, 4) : null,
             'pf'     => $trades > 0 ? $num($summary['profit_factor'] ?? null) : null,
-            'robust' => $num($testRet),
             'edge'   => self::edge($summary),
             '_final' => $num($testRet),
         ];
@@ -144,38 +142,29 @@ final class SearchLabels
     }
 
     /**
-     * p190 (D-116): la Prueba final (el orden por defecto) no desaparece al marcar otros: cuenta siempre, de última, salvo
-     * que se marque ella misma (toma ese puesto). Sin nada marcado: vacío = el orden por defecto. Igual en SB.withFinal.
+     * p190 (D-116): la Prueba final (el orden por defecto) no desaparece al marcar otros: cuenta siempre, de última. Sin
+     * nada marcado: vacío = el orden por defecto. p191: sin botón propio (el dueño no lo quiere). Igual en SB.withFinal.
      */
     public static function withFinal(array $labels): array
     {
-        return $labels === [] || in_array('robust', $labels, true) ? $labels : [...$labels, 'robust'];
+        return $labels === [] ? [] : [...$labels, '_final'];
     }
 
-    /** p190: texto de cada botón: número (①…), icono, nombre y sentido; la Prueba final, visible aunque no se marque. */
-    public static function sortButton(string $key, array $labels): string
-    {
-        [$icon, $name, $dir] = self::SORTS[$key];
-        $pos = array_search($key, self::withFinal($labels) ?: ['robust'], true);
-        $auto = $key === 'robust' && ! in_array('robust', $labels, true);
-
-        return ($pos !== false ? mb_substr('①②③④⑤⑥⑦', $pos, 1) . ' ' : '') . "{$icon} {$name} ("
-            . ($auto ? ($labels === [] ? 'por defecto' : 'siempre al final') : $dir) . ')';
-    }
-
-    /** p189: «Puntaje 75 · 💰 75 · ⚡ 75» (con dos o más órdenes; con uno solo no hace falta). Igual que SB.scoreText. */
+    /** p189: «Puntaje 75 · 💰 75 · ⚡ 75», solo con las notas de lo marcado. Igual que SB.scoreText. */
     public static function scoreText(array $score): string
     {
-        if (count($score['notes']) < 2) {
-            return '';
+        $parts = [];
+        foreach ($score['notes'] as $k => $note) {
+            if (isset(self::SORTS[$k])) {
+                $parts[] = self::SORTS[$k][0] . ' ' . (int) round($note);
+            }
         }
-        $parts = array_map(fn ($k) => self::SORTS[$k][0] . ' ' . (int) round($score['notes'][$k]), array_keys($score['notes']));
 
-        return 'Puntaje ' . (int) round($score['score']) . ' · ' . implode(' · ', $parts);
+        return $parts === [] ? '' : 'Puntaje ' . (int) round($score['score']) . ' · ' . implode(' · ', $parts);
     }
 
     /** p189: explicación única del puntaje (título del texto «Ordenar por» en las tres pantallas). */
-    public const SCORE_HELP = 'Marca uno o varios. En cada uno, la mejor de la lista saca 100 y la peor 0, y se promedian; el primero que marques pesa un poco más. La Prueba final es el orden por defecto y cuenta siempre, de última (si la marcas, toma ese puesto). Ganancia y drawdown se comparan por cada 1 % de riesgo. No oculta ninguna; la nota compara solo lo que hay en la lista.';
+    public const SCORE_HELP = 'Marca uno o varios. En cada uno, la mejor de la lista saca 100 y la peor 0, y se promedian; el primero que marques pesa un poco más. La Prueba final, que es el orden por defecto, sigue contando siempre, de última. Ganancia y drawdown se comparan por cada 1 % de riesgo. No oculta ninguna; la nota compara solo lo que hay en la lista.';
 
     /**
      * p158 (D-94): etiquetas con el valor que las define: clave => [icono, nombre, umbral].

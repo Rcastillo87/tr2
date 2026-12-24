@@ -8,7 +8,7 @@
  * O4 Historial: puntaje sobre todo el conjunto filtrado (no la página); empates, la Prueba final; se ve en la tarjeta
  * O5 «Resultados de búsqueda»: el enfoque filtra, los botones ordenan por puntaje entre lo que se ve
  * O6 Trading › Cuentas: puntaje entre las que pasan los filtros, sin ocultar; ordenar no cuenta como filtro en el resumen
- * O8 p190: la Prueba final cuenta siempre de última, se ve en su botón y es el orden por defecto en las tres
+ * O8 p190: la Prueba final cuenta siempre de última, sin botón propio (p191) y es el orden por defecto en las tres
  * O7 la cuenta del navegador (SB.scores) es la del servidor; los valores viajan en las tres; botones sin umbral
  * PHP puro, sin Laravel. Uso: cd <raíz del proyecto> && php tests/Forensic/label_sort_test.php
  */
@@ -34,11 +34,11 @@ if (! method_exists($L, 'scores') || ! method_exists($L, 'scoreText')) {
           'max_drawdown_pct' => 0.9, 'profit_factor' => 1.6, 'total_trades' => 60, 'risk_pct' => 0.3];
     $v = $L::sortValues($s, 4.5);
     $check('O1: ganancia y caída (la flotante) por cada 1 % de riesgo (12 ÷ 0,3 = 40; −1,2 ÷ 0,3 = −4); el resto, exactos',
-        $v === ['gain' => 40.0, 'wr' => 61.0, 'cons' => 70.0, 'dd' => -4.0, 'pf' => 1.6, 'robust' => 4.5, 'edge' => $L::edge($s), '_final' => 4.5]
-        && array_keys($L::SORTS) === array_keys($L::LABELS), $v);
+        $v === ['gain' => 40.0, 'wr' => 61.0, 'cons' => 70.0, 'dd' => -4.0, 'pf' => 1.6, 'edge' => $L::edge($s), '_final' => 4.5]
+        && array_keys($L::SORTS) === array_values(array_diff(array_keys($L::LABELS), ['robust'])), $v);
     $z = $L::sortValues(['total_return_pct' => 0, 'total_trades' => 0, 'max_drawdown_pct' => 0, 'profit_factor' => 0], null);
     $check('O1: sin operaciones: caída, PF y edge sin dato; sin prueba final, sin dato',
-        $z['dd'] === null && $z['pf'] === null && $z['edge'] === null && $z['robust'] === null && $z['_final'] === null && $z['gain'] === 0.0, $z);
+        $z['dd'] === null && $z['pf'] === null && $z['edge'] === null && $z['_final'] === null && $z['gain'] === 0.0, $z);
 
     // ── O2: el ejemplo que aprobó el dueño
     $rows = ['A' => ['gain' => 60.0, 'edge' => 0.20], 'B' => ['gain' => 48.0, 'edge' => 0.75], 'C' => ['gain' => 40.0, 'edge' => 0.90],
@@ -58,8 +58,8 @@ if (! method_exists($L, 'scores') || ! method_exists($L, 'scoreText')) {
     $check('O2: marcadas al revés (① Edge ② Ganancia) pesa más el edge: C, B, A, D, E (C 78, B 75)', $order($rows, ['edge', 'gain']) === ['C', 'B', 'A', 'D', 'E'], $order($rows, ['edge', 'gain']));
 
     // ── O3
-    $check('O3: uno solo: ordena por ese y no muestra puntaje', $order($rows, ['gain']) === ['A', 'B', 'C', 'D', 'E']
-        && $order($rows, ['edge']) === ['C', 'B', 'D', 'E', 'A'] && $L::scoreText($L::scores($rows, ['gain'])['A']) === '');
+    $check('O3: uno solo: ordena por ese', $order($rows, ['gain']) === ['A', 'B', 'C', 'D', 'E']
+        && $order($rows, ['edge']) === ['C', 'B', 'D', 'E', 'A']);
     $w3 = array_map(fn ($x) => (int) round($x['score']), $L::scores(['a' => ['gain' => 1.0], 'b' => ['wr' => 1.0], 'c' => ['pf' => 1.0]], ['gain', 'wr', 'pf']));
     $check('O3: tres marcados pesan 41, 33 y 26 %', $w3 === ['a' => 41, 'b' => 33, 'c' => 26], $w3);
     $t = $L::scores(['a' => ['wr' => 61.0], 'b' => ['wr' => 61.0], 'c' => ['wr' => 48.0], 'd' => ['wr' => null], 'e' => []], ['wr']);
@@ -69,19 +69,17 @@ if (! method_exists($L, 'scores') || ! method_exists($L, 'scoreText')) {
         $L::scores([['dd' => -0.0], ['dd' => 0.0]], ['dd'])[0]['score'] === 100.0 && $L::scores([['dd' => -0.0], ['dd' => 0.0]], ['dd'])[1]['score'] === 100.0
         && $L::scores([['wr' => 5.0]], ['wr'])[0]['score'] === 100.0 && $L::scores([], ['wr']) === [] && $L::scores([['wr' => 5.0]], [])[0]['score'] === 0.0);
 
-    // ── O8 (p190): la Prueba final no desaparece
-    $check('O8: cuenta siempre, de última; si se marca, toma ese puesto; sin nada marcado, el orden por defecto',
-        $L::withFinal(['gain', 'edge']) === ['gain', 'edge', 'robust'] && $L::withFinal(['robust', 'gain']) === ['robust', 'gain'] && $L::withFinal([]) === []);
+    // ── O8 (p190/p191): la Prueba final no desaparece, y no tiene botón propio
+    $check('O8: cuenta siempre, de última; sin nada marcado, el orden por defecto', $L::withFinal(['gain', 'edge']) === ['gain', 'edge', '_final'] && $L::withFinal([]) === []);
     $f = ['A' => 9.0, 'B' => 1.0, 'C' => 8.0, 'D' => 5.0, 'E' => 3.0];
     $rf = [];
-    foreach ($rows as $id => $x) { $rf[$id] = $x + ['robust' => $f[$id]]; }
-    $check('O8: con ① Ganancia ② Edge, B (la peor Prueba final) deja el primer puesto a C', $order($rf, $L::withFinal(['gain', 'edge']))[0] === 'C'
-        && $L::scoreText($L::scores($rf, $L::withFinal(['gain', 'edge']))['C']) === 'Puntaje 73 · 💰 50 · ⚡ 100 · 🧱 75',
-        [$order($rf, $L::withFinal(['gain', 'edge'])), $L::scoreText($L::scores($rf, $L::withFinal(['gain', 'edge']))['C'])]);
-    $check('O8: se ve en su botón: «por defecto», «siempre al final» o su sentido si se marca',
-        $L::sortButton('robust', []) === '① 🧱 Prueba final (por defecto)' && $L::sortButton('robust', ['gain', 'edge']) === '③ 🧱 Prueba final (siempre al final)'
-        && $L::sortButton('robust', ['robust', 'gain']) === '① 🧱 Prueba final (mayor)' && $L::sortButton('dd', ['gain', 'dd']) === '② 🛡️ Drawdown (menor)'
-        && $L::sortButton('gain', []) === '💰 Ganancia (mayor)');
+    foreach ($rows as $id => $x) { $rf[$id] = $x + ['_final' => $f[$id]]; }
+    $sf = $L::scores($rf, $L::withFinal(['gain', 'edge']));
+    $check('O8: con ① Ganancia ② Edge, B (la peor Prueba final) deja el primer puesto a C; la tarjeta solo muestra lo marcado',
+        $order($rf, $L::withFinal(['gain', 'edge']))[0] === 'C' && $L::scoreText($sf['C']) === 'Puntaje 73 · 💰 50 · ⚡ 100', $L::scoreText($sf['C']));
+    $check('O8: p191: no hay botón de Prueba final; la etiqueta «Robustez alta» de las tarjetas sigue', ! isset($L::SORTS['robust']) && ! isset($L::SORTS['_final'])
+        && ! in_array('Prueba final', array_column($L::SORTS, 1), true) && isset($L::LABELS['robust'])
+        && ! str_contains($read('resources/views/param-search/_helpers.blade.php'), 'siempre al final'));
 }
 $check('O8: en las tres pantallas; en Cuentas, sin nada marcado, también manda la Prueba final',
     str_contains($read('app/Services/SavedBacktests.php'), "SearchLabels::withFinal(\$f['labels'])") && str_contains($read('resources/views/param-search/board.blade.php'), 'const labs = SB.withFinal([...labOn]);')
@@ -98,7 +96,7 @@ $check('O4: Historial: en el orden marcado (sin repetir), puntaje de TODO el con
     && str_contains($sv, "(\$b['score']['score'] ?? 0) <=> (\$a['score']['score'] ?? 0) ?: BacktestBoard::compare(\$a, \$b)")
     && ! str_contains($sv, 'BacktestBoard::passes'));
 $check('O4: la tarjeta muestra su puntaje y los botones su número (①, ②…)', str_contains($hv, "SearchLabels::scoreText(\$r['score'])")
-    && str_contains($hv, "SearchLabels::sortButton(\$k, \$filters['labels'])"));
+    && str_contains($hv, "['①', '②', '③', '④', '⑤', '⑥'][\$pos]"));
 
 // ── O5
 $bv = $read('resources/views/param-search/board.blade.php');

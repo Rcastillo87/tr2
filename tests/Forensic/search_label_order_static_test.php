@@ -30,7 +30,7 @@ preg_match('/public const LABELS = \[(.*?)\];/s', $labels, $m);
 preg_match_all("/\'([a-z_]+)\'\s*=>/", $m[1] ?? '', $km);
 preg_match('/function sortValues.*?return \[(.*?)\];/s', $labels, $sm);
 preg_match_all("/\'([a-z_]+)\'\s*=>/", $sm[1] ?? '', $sk);
-$missing = array_diff($km[1] ?? [], $sk[1] ?? []);
+$missing = array_diff($km[1] ?? [], $sk[1] ?? [], ['robust']);   // p191: Robustez no ordena; la Prueba final cuenta sola
 ok(count($km[1] ?? []) > 0 && $missing === [], 'Todas las etiquetas tienen valor de orden' . ($missing ? ' (faltan: ' . implode(',', $missing) . ')' : ''));
 
 echo PHP_EOL . ($fails === 0 ? 'TODO OK' : "FALLOS: $fails") . PHP_EOL;

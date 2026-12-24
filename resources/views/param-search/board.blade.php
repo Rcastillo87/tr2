@@ -188,7 +188,7 @@
             <span class="sb-muted" title="${SB.esc(SCORE_HELP)}">Ordenar por puntaje (el primero que marques pesa un poco más):</span>
             ${Object.entries(SORTS).map(([k, [, , dir]]) => btn(labOn.has(k), `data-lab="${k}" title="${dir === 'menor' ? 'Menor' : 'Mayor'} primero"`,
                 SB.esc(SB.sortButton(k, [...labOn], SORTS)))).join('')}
-            <span class="sb-muted" style="margin-left:auto">ordenado por: ${(labOn.size ? SB.withFinal([...labOn]) : ['robust']).map(k => SB.esc(SORTS[k] ? SORTS[k][1] : k)).join(' + ')} · Mostrando ${shown.length} de ${rows.length}</span></div>`;
+            <span class="sb-muted" style="margin-left:auto">Mostrando ${shown.length} de ${rows.length}</span></div>`;
         document.querySelectorAll('#sbBoardLabels [data-foc]').forEach(b => b.onclick = () => { focOn = b.dataset.foc; page = 1; render(); });
         document.querySelectorAll('#sbBoardLabels [data-lab]').forEach(b => b.onclick = () => {
             labOn.has(b.dataset.lab) ? labOn.delete(b.dataset.lab) : labOn.add(b.dataset.lab); page = 1; render(); });

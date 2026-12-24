@@ -38,7 +38,7 @@ class SavedBacktests
         $interval = preg_replace('/[^A-Za-z0-9]/', '', (string) ($in['interval'] ?? ''));
         // p187 (D-116): en el orden en que se marcaron (decide el orden de la lista), sin repetir ni claves inválidas
         $labels = array_values(array_unique(array_filter(array_map('strval', (array) ($in['labels'] ?? [])),
-            fn (string $k) => isset(SearchLabels::LABELS[$k]))));
+            fn (string $k) => isset(SearchLabels::SORTS[$k]))));
 
         return [
             'strategy' => ctype_digit((string) ($in['strategy'] ?? '')) ? (int) $in['strategy'] : null,

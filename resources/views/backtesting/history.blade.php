@@ -112,7 +112,7 @@
     <span class="sb-muted" title="{{ \App\Support\SearchLabels::SCORE_HELP }}">Ordenar por puntaje (el primero que marques pesa un poco más):</span>
     @foreach($sortDefs as $k => [$icon, $name, $dir])
         @php $pos = array_search($k, $filters['labels'], true); @endphp
-        <a href="{{ $labelUrl($k) }}" class="hb-lab{{ $pos !== false ? ' on' : '' }}" title="{{ $dir === 'menor' ? 'Menor' : 'Mayor' }} primero">{{ \App\Support\SearchLabels::sortButton($k, $filters['labels']) }}</a>
+        <a href="{{ $labelUrl($k) }}" class="hb-lab{{ $pos !== false ? ' on' : '' }}" title="{{ $dir === 'menor' ? 'Menor' : 'Mayor' }} primero">@if($pos !== false)<b>{{ ['①', '②', '③', '④', '⑤', '⑥'][$pos] }}</b> @endif{{ $icon }} {{ $name }} ({{ $dir }})</a>
     @endforeach
     <span class="sb-muted" style="margin-left:auto">Mostrando {{ $rows->total() }} de {{ $totals->total }} · {{ $totals->active }} operando en Paper · {{ $totals->stopped }} detenidos</span>
 </div>

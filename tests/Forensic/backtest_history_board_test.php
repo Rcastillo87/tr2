@@ -128,7 +128,7 @@ $check('C2: se mantiene: enlace a la búsqueda de origen o «resultado borrado»
     && str_contains($v, "config #{{ implode(', #', \$r['config_ids']) }}") && str_contains($v, "<div id=\"bt-{{ \$r['id'] }}\" class=\"hb-row bt-card")
     && str_contains($v, "@include('param-search._cards')") && str_contains($read('resources/views/param-search/_cards.blade.php'), '.hb-row:target'));   // p159: estilos en el parcial compartido
 $check('C3: lo de «Resultados de búsqueda»: botones de orden (p188, D-116: sin umbral), banderas, configuración de color',
-    str_contains($v, "@foreach(\$sortDefs as \$k => [\$icon, \$name, \$dir])") && str_contains($v, "SearchLabels::sortButton(\$k, \$filters['labels'])")
+    str_contains($v, "@foreach(\$sortDefs as \$k => [\$icon, \$name, \$dir])") && str_contains($v, '{{ $icon }} {{ $name }} ({{ $dir }})')
     && ! str_contains($v, 'Solo con pérdidas prolongadas') && str_contains($v, "class=\"hb-row bt-card {{ \$r['age'] ?? '' }}\"")
     && str_contains($v, "SB.cfgTags(JSON.parse(el.dataset.cfg || '{}'))") && str_contains($v, "@include('param-search._helpers')")
     && str_contains($ctl, "\$labelDefs = \\App\\Support\\SearchLabels::defs();"));
