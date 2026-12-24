@@ -38,7 +38,7 @@ $kv = $kvStart === false ? '' : substr($v, $kvStart, (int) strpos($v, '</div>', 
 $check('K3: «Métricas» con Win rate y Sharpe (las dos que faltaban) además de consistencia, PF, DD y Trades',
     str_contains($kv, '<span>Win rate</span><span>${SB.num(m.win_rate, 0)}%</span>') && str_contains($kv, '<span>Sharpe</span><span>${SB.num(m.sharpe_ratio)}</span>')
     && str_contains($kv, '<span>Consistencia</span>') && str_contains($kv, '<span>PF</span>') && str_contains($kv, '>DD máx</span>') && str_contains($kv, '<span>Trades</span>')
-    && str_contains($v, '<span>Configuración</span><span>Retorno ↓</span><span>Métricas</span><span>Tramos</span><span>Búsqueda</span><span style="text-align:right">Historial</span>')
+    && str_contains($v, '<span>Configuración</span><span>Retorno</span><span>Métricas</span><span>Tramos</span><span>Búsqueda</span><span style="text-align:right">Historial</span>')
     && str_contains($v, '${SB.pct(m.avg_monthly_pnl, 2)} / mes'));
 
 $check('K4: los datos vienen del servidor (win_rate, sharpe_ratio y avg_monthly_pnl en summarize; displayRows entrega el resumen)',

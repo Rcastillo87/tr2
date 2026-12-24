@@ -67,7 +67,7 @@ $check('V3: las tarjetas muestran lo filtrado, con sus etiquetas y la alerta (p1
     && substr_count($v, '${labChips(r)}') === 1 && str_contains($v, 'meses seguidos perdiendo'));
 $check('V4: «Mostrando X de Y» y aviso si los filtros no dejan nada', str_contains($v, 'Mostrando ${shown.length} de ${rows.length}')
     && str_contains($v, 'Ninguna configuración cumple los filtros elegidos.'));   // p187 (D-116)
-$check('V6: los nombres llegan escapados', str_contains($v, '${LABELS[k][0]} ${SB.esc(LABELS[k][1])}') && str_contains($v, '${ic} ${SB.esc(nm)} (${dir})`'));   // p188: botones de orden, sin umbral
+$check('V6: los nombres llegan escapados', str_contains($v, '${LABELS[k][0]} ${SB.esc(LABELS[k][1])}') && str_contains($v, 'SB.esc(SB.sortButton(k, [...labOn], SORTS))'));   // p188: botones de orden, sin umbral
 
 echo $fails === 0 ? "RESULTADO: TODO OK\n" : "RESULTADO: {$fails} FALLO(S)\n";
 exit($fails === 0 ? 0 : 1);

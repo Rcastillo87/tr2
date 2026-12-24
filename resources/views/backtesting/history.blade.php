@@ -112,13 +112,13 @@
     <span class="sb-muted" title="{{ \App\Support\SearchLabels::SCORE_HELP }}">Ordenar por puntaje (el primero que marques pesa un poco más):</span>
     @foreach($sortDefs as $k => [$icon, $name, $dir])
         @php $pos = array_search($k, $filters['labels'], true); @endphp
-        <a href="{{ $labelUrl($k) }}" class="hb-lab{{ $pos !== false ? ' on' : '' }}" title="{{ $dir === 'menor' ? 'Menor' : 'Mayor' }} primero">@if($pos !== false)<b>{{ ['①', '②', '③', '④', '⑤', '⑥', '⑦'][$pos] }}</b> @endif{{ $icon }} {{ $name }} ({{ $dir }})</a>
+        <a href="{{ $labelUrl($k) }}" class="hb-lab{{ $pos !== false ? ' on' : '' }}" title="{{ $dir === 'menor' ? 'Menor' : 'Mayor' }} primero">{{ \App\Support\SearchLabels::sortButton($k, $filters['labels']) }}</a>
     @endforeach
     <span class="sb-muted" style="margin-left:auto">Mostrando {{ $rows->total() }} de {{ $totals->total }} · {{ $totals->active }} operando en Paper · {{ $totals->stopped }} detenidos</span>
 </div>
 
 <div class="hb-grid hb-head" style="padding-top:0;padding-bottom:6px">
-    <span>Backtest</span><span>Retorno ↓</span><span>Métricas</span><span>Tramos</span><span>Paper · prioridad en Real</span><span style="text-align:right">Acciones</span>
+    <span>Backtest</span><span>Retorno</span><span>Métricas</span><span>Tramos</span><span>Paper · prioridad en Real</span><span style="text-align:right">Acciones</span>
 </div>
 
 @forelse($rows as $r)

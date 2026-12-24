@@ -109,7 +109,7 @@ class SavedBacktests
     {
         $page = max(1, $page);
         $all = $this->enrich($this->query($f)->limit(self::MAX_SORTED)->get())->values();
-        $scores = $f['labels'] ? SearchLabels::scores($all->pluck('sortv')->all(), $f['labels']) : [];
+        $scores = $f['labels'] ? SearchLabels::scores($all->pluck('sortv')->all(), SearchLabels::withFinal($f['labels'])) : [];   // p190: con la Prueba final
         $all = $all->map(fn (array $r, int $i) => $r + ['score' => $scores[$i] ?? null])
             ->sort(fn (array $a, array $b) => ($b['score']['score'] ?? 0) <=> ($a['score']['score'] ?? 0) ?: BacktestBoard::compare($a, $b))
             ->values();

@@ -128,12 +128,12 @@ $check('C2: se mantiene: enlace a la búsqueda de origen o «resultado borrado»
     && str_contains($v, "config #{{ implode(', #', \$r['config_ids']) }}") && str_contains($v, "<div id=\"bt-{{ \$r['id'] }}\" class=\"hb-row bt-card")
     && str_contains($v, "@include('param-search._cards')") && str_contains($read('resources/views/param-search/_cards.blade.php'), '.hb-row:target'));   // p159: estilos en el parcial compartido
 $check('C3: lo de «Resultados de búsqueda»: botones de orden (p188, D-116: sin umbral), banderas, configuración de color',
-    str_contains($v, "@foreach(\$sortDefs as \$k => [\$icon, \$name, \$dir])") && str_contains($v, '{{ $icon }} {{ $name }} ({{ $dir }})')
+    str_contains($v, "@foreach(\$sortDefs as \$k => [\$icon, \$name, \$dir])") && str_contains($v, "SearchLabels::sortButton(\$k, \$filters['labels'])")
     && ! str_contains($v, 'Solo con pérdidas prolongadas') && str_contains($v, "class=\"hb-row bt-card {{ \$r['age'] ?? '' }}\"")
     && str_contains($v, "SB.cfgTags(JSON.parse(el.dataset.cfg || '{}'))") && str_contains($v, "@include('param-search._helpers')")
     && str_contains($ctl, "\$labelDefs = \\App\\Support\\SearchLabels::defs();"));
 $check('C4: dos líneas: retorno + ganancia/mes, métricas (consistencia, PF, DD, trades + trades/mes, WR), tramos en barras, Paper, acciones; abajo configuración y etiquetas',
-    str_contains($v, '<span>Backtest</span><span>Retorno ↓</span><span>Métricas</span><span>Tramos</span><span>Paper · prioridad en Real</span>')
+    str_contains($v, '<span>Backtest</span><span>Retorno</span><span>Métricas</span><span>Tramos</span><span>Paper · prioridad en Real</span>')
     && str_contains($v, "{{ \$pct(\$r['ret_month'], 2) }} / mes") && str_contains($v, "{{ \$fmtTpm(\$r['tpm']) }}/mes")
     && str_contains($v, "@foreach(['is' => 'Elegir', 'oos' => 'Validación', 'test' => 'Prueba final'] as \$k => \$name)")
     && str_contains($v, '<div class="hb-bot">'));

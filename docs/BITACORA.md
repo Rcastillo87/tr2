@@ -7,7 +7,7 @@
 ---
 
 ## ▶ Próxima sesión (empezar aquí)
-**Estado al 24-dic: `main` = `684ed45` (p188); p189 (orden por puntaje, D-116, a prueba del dueño) al instalarse.** Corriendo en `/root/ml_lab`: `estudio_tope_y_semaforo.sh` (tope por dirección y revisión de la ventana de 15 del semáforo D-115; regla para cambiarla fijada antes de ver los números). Riesgo vigente (D-110): 0,3 % en la configuración de los 40 backtests y 0,6 % en Cruce de Medias Móviles · ZEC · 4 h (#203). Estrategias nuevas: «Tendencia con cortos» (#14, creada el 23-dic; decisión del dueño sobre Paper con el backtest de enero, que ya incluye diciembre: PF ≥ 1,2, diciembre en positivo en la mayoría de las monedas y ganancia en el total) y «Ruptura tras compresión» (#15, creada el 23-dic con un script por pedido del dueño). Búsqueda (D-114): marcar los enfoques en la ventana; las búsquedas de antes no tienen enfoque. Real (D-115): semáforo de tamaño encendido en todas las cuentas (15 / +2 / ×1,5 / ×0,5); en Bybit Demo la pérdida del mes y los trades abiertos están «sin límite» (lo eligió el dueño). Pendiente de investigar: tope de operaciones por dirección.
+**Estado al 24-dic: `main` = `d9d3bfb` (p189, orden por puntaje: aprobado); p190 (la Prueba final cuenta siempre, D-116) al instalarse.** Corriendo en `/root/ml_lab`: `estudio_tope_y_semaforo.sh` (tope por dirección y revisión de la ventana de 15 del semáforo D-115; regla para cambiarla fijada antes de ver los números). Riesgo vigente (D-110): 0,3 % en la configuración de los 40 backtests y 0,6 % en Cruce de Medias Móviles · ZEC · 4 h (#203). Estrategias nuevas: «Tendencia con cortos» (#14, creada el 23-dic; decisión del dueño sobre Paper con el backtest de enero, que ya incluye diciembre: PF ≥ 1,2, diciembre en positivo en la mayoría de las monedas y ganancia en el total) y «Ruptura tras compresión» (#15, creada el 23-dic con un script por pedido del dueño). Búsqueda (D-114): marcar los enfoques en la ventana; las búsquedas de antes no tienen enfoque. Real (D-115): semáforo de tamaño encendido en todas las cuentas (15 / +2 / ×1,5 / ×0,5); en Bybit Demo la pérdida del mes y los trades abiertos están «sin límite» (lo eligió el dueño). Pendiente de investigar: tope de operaciones por dirección.
 (`revisar_p140_153.sh`: commits, logs, estructura de la base y servicios OK); p155 (Historial con el diseño de
 «Resultados de búsqueda», D-91) instalado el 09-dic: 101 Python + 61 PHP, 117 vistas. Decisiones vigentes:
 `docs/DECISIONES_DUENO.md` (hasta D-91). Pendiente del dueño: revisar en pantalla el Historial nuevo.
@@ -73,6 +73,12 @@
   la cuenta. Comprobado ejecutando: 400 listas al azar servidor contra navegador, 0 diferencias; Cuentas con el ejemplo A–E
   del dueño. `label_sort_test` reescrito (17 casos); mutaciones 7/7. Para volver al filtro: parche nuevo que deshaga
   p187–p189 (`p189_revertir` solo vuelve a p188).
+- **p190 («me gustó, pero creo que quitas el orden por defecto de Prueba final»):** con puntajes casi no hay empates y la
+  Prueba final (solo desempate) desaparecía al marcar algo; en Cuentas el orden por defecto era por moneda (D-98) y no la
+  Prueba final; y la pantalla ya no lo decía. Ahora `SearchLabels::withFinal` / `SB.withFinal` la suman siempre de última;
+  `sortButton` muestra «① 🧱 Prueba final (por defecto)» o «③ … (siempre al final)»; Cuentas ordena por ella sin nada marcado.
+  La cabecera decía «Retorno ↓» sin que ese fuera el orden: quitada la flecha. Paridad servidor/navegador: 400 listas, 0
+  diferencias. `label_sort_test` 21 casos; mutaciones 4/4.
 
 ### Semáforo de tamaño en Real — 23-dic · D-115 · p186
 - **Pedido:** el dueño propuso bajar el riesgo por rachas (1 → 0,6 tras 3 perdidas → 0,3 tras 2 más; y al revés con 3 y 2

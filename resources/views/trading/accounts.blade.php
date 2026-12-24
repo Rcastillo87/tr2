@@ -155,7 +155,7 @@
                         <div class="flex items-center justify-between flex-wrap gap-2 mb-3">
                             <span class="text-[11px]" style="color:var(--color-text-muted);">
                                 Disponibles: <b id="availCount_{{ $account->id }}" style="color:var(--color-text-primary);">{{ $availableConfigsByAccount[$account->id]->count() }}</b>
-                                · por moneda y luego prioridad (★)
+                                · por defecto, primero la mejor Prueba final
                             </span>
                             <form method="POST" action="{{ route('trading.subscriptions.store-all', $account) }}" id="addAllForm_{{ $account->id }}" onsubmit="submitAddAllForm(event, this, {{ $account->id }})">
                                 @csrf
@@ -241,8 +241,8 @@ function accPasses(card, f) {
     return true;   // p187 (D-116): las etiquetas ya no filtran: ordenan (accSort)
 }
 // p189 (D-116): ordena las tarjetas de cada lista por puntaje (SB.scores con SearchLabels::sortValues) entre las que pasan
-// los filtros; empates: Prueba final y luego el orden con que llegaron. Las ocultas, al final. Sin nada marcado, el orden
-// con que llegaron (el de siempre). Cada tarjeta muestra su puntaje.
+// los filtros; empates: Prueba final y luego el orden con que llegaron (moneda y ★). Las ocultas, al final. p190: la Prueba
+// final cuenta siempre de última y es el orden por defecto también aquí (antes: por moneda). Cada tarjeta muestra su puntaje.
 function accSort(cards, f) {
     cards.forEach((c, i) => { if (c.dataset.order === undefined) c.dataset.order = i; });
     const byParent = new Map();
@@ -250,13 +250,11 @@ function accSort(cards, f) {
     byParent.forEach((list, parent) => {
         const anchor = list[list.length - 1].nextSibling;   // antes de ordenar: lo que sigue a la última tarjeta
         const vis = list.filter(c => accPasses(c, f)), sc = new Map();
-        if (f.labs.length) SB.scores(vis.map(c => accCardData(c).sort), f.labs).forEach((s, i) => sc.set(vis[i], s));
+        if (f.labs.length) SB.scores(vis.map(c => accCardData(c).sort), SB.withFinal(f.labs)).forEach((s, i) => sc.set(vis[i], s));
         const val = c => sc.get(c)?.score ?? -1, fin = c => accCardData(c).sort._final ?? -Infinity;
         list.sort((a, b) => {
-            if (f.labs.length) {
-                const d = val(b) - val(a); if (d) return d;
-                if (fin(a) !== fin(b)) return fin(b) > fin(a) ? 1 : -1;
-            }
+            const d = f.labs.length ? val(b) - val(a) : 0; if (d) return d;
+            if (fin(a) !== fin(b)) return fin(b) > fin(a) ? 1 : -1;
             return a.dataset.order - b.dataset.order;
         });
         list.forEach(c => { accScoreTag(c, SB.scoreText(sc.get(c), ACC_LABELS)); parent.insertBefore(c, anchor); });   // en su mismo lugar
@@ -295,11 +293,11 @@ function accBuildBar(bar) {
     title.textContent = 'Ordenar por puntaje (el primero que marques pesa un poco más):';
     title.title = ACC_SCORE_HELP;
     labs.append(title);
-    Object.entries(ACC_LABELS).forEach(([k, [icon, name, dir]]) => {
+    Object.entries(ACC_LABELS).forEach(([k, [, , dir]]) => {
         const pos = f.labs.indexOf(k);
         const b = document.createElement('button'); b.type = 'button'; b.className = 'hb-lab' + (pos >= 0 ? ' on' : '');
         b.dataset.lab = k; b.setAttribute('aria-pressed', pos >= 0); b.title = (dir === 'menor' ? 'Menor' : 'Mayor') + ' primero';
-        b.textContent = `${pos >= 0 ? '①②③④⑤⑥⑦'[pos] + ' ' : ''}${icon} ${name} (${dir})`; labs.append(b);
+        b.textContent = SB.sortButton(k, f.labs, ACC_LABELS); labs.append(b);
     });
     const foot = document.createElement('div'); foot.className = 'acc-flt-foot';
     bar.append(labs, foot);

@@ -39,7 +39,7 @@
 {{-- p159 (dueño 18-dic): tarjetas de dos líneas como el Historial de backtests (param-search._cards); mismas funciones --}}
 <div id="sbBoardList" style="display:none">
     <div class="hb-grid hb-head" style="padding-top:0;padding-bottom:6px">
-        <span>Configuración</span><span>Retorno ↓</span><span>Métricas</span><span>Tramos</span><span>Búsqueda</span><span style="text-align:right">Historial</span>
+        <span>Configuración</span><span>Retorno</span><span>Métricas</span><span>Tramos</span><span>Búsqueda</span><span style="text-align:right">Historial</span>
     </div>
     <div id="sbBoardRows"></div>
 </div>
@@ -186,9 +186,9 @@
             ${Object.entries(FOCUS).map(([k, [ic, nm, what]]) => btn(focOn === k, `data-foc="${k}" title="${SB.esc(what)}"`, `${ic} ${SB.esc(nm)}`)).join('')}</div>
             <div style="display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:12px">
             <span class="sb-muted" title="${SB.esc(SCORE_HELP)}">Ordenar por puntaje (el primero que marques pesa un poco más):</span>
-            ${Object.entries(SORTS).map(([k, [ic, nm, dir]]) => { const pos = [...labOn].indexOf(k);
-                return btn(pos >= 0, `data-lab="${k}" title="${dir === 'menor' ? 'Menor' : 'Mayor'} primero"`, `${pos >= 0 ? '<b>' + '①②③④⑤⑥⑦'[pos] + '</b> ' : ''}${ic} ${SB.esc(nm)} (${dir})`); }).join('')}
-            <span class="sb-muted" style="margin-left:auto">${labOn.size ? 'ordenado: ' + [...labOn].map(k => SORTS[k] ? SORTS[k][1] : k).join(' + ') + ' · ' : ''}Mostrando ${shown.length} de ${rows.length}</span></div>`;
+            ${Object.entries(SORTS).map(([k, [, , dir]]) => btn(labOn.has(k), `data-lab="${k}" title="${dir === 'menor' ? 'Menor' : 'Mayor'} primero"`,
+                SB.esc(SB.sortButton(k, [...labOn], SORTS)))).join('')}
+            <span class="sb-muted" style="margin-left:auto">ordenado por: ${(labOn.size ? SB.withFinal([...labOn]) : ['robust']).map(k => SB.esc(SORTS[k] ? SORTS[k][1] : k)).join(' + ')} · Mostrando ${shown.length} de ${rows.length}</span></div>`;
         document.querySelectorAll('#sbBoardLabels [data-foc]').forEach(b => b.onclick = () => { focOn = b.dataset.foc; page = 1; render(); });
         document.querySelectorAll('#sbBoardLabels [data-lab]').forEach(b => b.onclick = () => {
             labOn.has(b.dataset.lab) ? labOn.delete(b.dataset.lab) : labOn.add(b.dataset.lab); page = 1; render(); });
@@ -247,7 +247,7 @@
     // los filtros; el sort es estable: a igualdad, y sin nada marcado, queda el orden de siempre (Prueba final).
     let scoreOf = new Map();
     function sortByScore(shown) {
-        const labs = [...labOn];
+        const labs = SB.withFinal([...labOn]);   // p190: con la Prueba final de última
         scoreOf = new Map();
         if (!labs.length) return;
         SB.scores(shown.map(r => r.sortv), labs).forEach((s, i) => scoreOf.set(shown[i], s));

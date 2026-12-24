@@ -143,6 +143,26 @@ final class SearchLabels
         return $out;
     }
 
+    /**
+     * p190 (D-116): la Prueba final (el orden por defecto) no desaparece al marcar otros: cuenta siempre, de última, salvo
+     * que se marque ella misma (toma ese puesto). Sin nada marcado: vacío = el orden por defecto. Igual en SB.withFinal.
+     */
+    public static function withFinal(array $labels): array
+    {
+        return $labels === [] || in_array('robust', $labels, true) ? $labels : [...$labels, 'robust'];
+    }
+
+    /** p190: texto de cada botón: número (①…), icono, nombre y sentido; la Prueba final, visible aunque no se marque. */
+    public static function sortButton(string $key, array $labels): string
+    {
+        [$icon, $name, $dir] = self::SORTS[$key];
+        $pos = array_search($key, self::withFinal($labels) ?: ['robust'], true);
+        $auto = $key === 'robust' && ! in_array('robust', $labels, true);
+
+        return ($pos !== false ? mb_substr('①②③④⑤⑥⑦', $pos, 1) . ' ' : '') . "{$icon} {$name} ("
+            . ($auto ? ($labels === [] ? 'por defecto' : 'siempre al final') : $dir) . ')';
+    }
+
     /** p189: «Puntaje 75 · 💰 75 · ⚡ 75» (con dos o más órdenes; con uno solo no hace falta). Igual que SB.scoreText. */
     public static function scoreText(array $score): string
     {
@@ -155,7 +175,7 @@ final class SearchLabels
     }
 
     /** p189: explicación única del puntaje (título del texto «Ordenar por» en las tres pantallas). */
-    public const SCORE_HELP = 'Marca uno o varios. En cada uno, la mejor de la lista saca 100 y la peor 0, y se promedian; el primero que marques pesa un poco más. Empates: la Prueba final. Ganancia y drawdown se comparan por cada 1 % de riesgo. No oculta ninguna; la nota compara solo lo que hay en la lista.';
+    public const SCORE_HELP = 'Marca uno o varios. En cada uno, la mejor de la lista saca 100 y la peor 0, y se promedian; el primero que marques pesa un poco más. La Prueba final es el orden por defecto y cuenta siempre, de última (si la marcas, toma ese puesto). Ganancia y drawdown se comparan por cada 1 % de riesgo. No oculta ninguna; la nota compara solo lo que hay en la lista.';
 
     /**
      * p158 (D-94): etiquetas con el valor que las define: clave => [icono, nombre, umbral].

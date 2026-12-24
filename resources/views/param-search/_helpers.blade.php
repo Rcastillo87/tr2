@@ -86,9 +86,16 @@ window.SB = window.SB || (function () {
         out.forEach(o => { o.score = total ? Math.round(o.score / total * 1e6) / 1e6 : 0; });
         return out;
     }
+    // p190 (D-116): la Prueba final cuenta siempre, de última (SearchLabels::withFinal) y se ve en su botón (sortButton)
+    const withFinal = labs => !labs.length || labs.includes('robust') ? labs : [...labs, 'robust'];
+    function sortButton(k, labs, defs) {
+        const [icon, name, dir] = defs[k], all = withFinal(labs), pos = (all.length ? all : ['robust']).indexOf(k);
+        const auto = k === 'robust' && !labs.includes(k);
+        return (pos >= 0 ? '①②③④⑤⑥⑦'[pos] + ' ' : '') + `${icon} ${name} (${auto ? (labs.length ? 'siempre al final' : 'por defecto') : dir})`;
+    }
     // «Puntaje 75 · 💰 75 · ⚡ 75»: con dos o más órdenes marcados (igual que SearchLabels::scoreText)
     const scoreText = (s, defs) => { const k = Object.keys(s?.notes || {});
         return k.length < 2 ? '' : 'Puntaje ' + Math.round(s.score) + ' · ' + k.map(x => defs[x][0] + ' ' + Math.round(s.notes[x])).join(' · '); };
-    return { LABEL, esc, starColor, stars, num, pct, cls, pfCls, cfgTags, metaTags, ago, api, SWAL, scores, scoreText };
+    return { LABEL, esc, starColor, stars, num, pct, cls, pfCls, cfgTags, metaTags, ago, api, SWAL, scores, scoreText, withFinal, sortButton };
 })();
 </script>
