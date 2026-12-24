@@ -7,8 +7,8 @@
 ---
 
 ## ▶ Próxima sesión (empezar aquí)
-**Estado al 24-dic (noche): `main` = `0bdab29` (p199, instalado y verificado); p200 (búsqueda más rápida, D-127) al instalarse.** Decisiones
-vigentes: `docs/DECISIONES_DUENO.md` (hasta D-128). Regresión: 111 Python + 79 PHP.
+**Estado al 24-dic (cierre de la sesión): `main` = `1fab528` (p200, instalado y verificado); p201 (solo documentos) encima.** Decisiones
+vigentes: `docs/DECISIONES_DUENO.md` (hasta D-129). Regresión: 111 Python + 79 PHP.
 
 **Lo que rige hoy**
 - **Riesgo (D-110):** 0,3 % por operación en las configuraciones de los backtests y 0,6 % en Cruce de Medias Móviles · ZEC · 4 h (#203). Las
@@ -20,8 +20,10 @@ vigentes: `docs/DECISIONES_DUENO.md` (hasta D-128). Regresión: 111 Python + 79 
   «Ruptura tras compresión» (#15).
 
 **Por hacer**
-1. **Propuesto el 24-dic, sin respuesta del dueño:** recuadro «Listo para dinero real» en Vista general (100 operaciones cerradas en Real demo, 3 meses, Real
-   parecido a Paper, límite de pérdida del mes encendido). Con boceto antes de programar. No existe hoy ninguna regla escrita para pasar a dinero real.
+1. **Medir la búsqueda rápida en el servidor (p200).** La muestra del instalador (SOL, 4 h, 60 configuraciones, 14.951 operaciones) dio lo mismo pero **sin ganar
+   tiempo: 12,3 → 12,1 s**, contra 2,5 a 3,7 veces en local. Causa sin comprobar; sospecha: en esa estrategia pesa el cálculo de las señales, que p200 no
+   toca y que la muestra repite mucho (el sorteo combina filtros). Primero comparar `elapsed_s` de la próxima búsqueda con una igual de antes; si no
+   mejora, medir cuánto tardan las señales antes de proponer nada.
 2. **Vigilar en vivo:** que la próxima operación de Real abra con el semáforo vigente (🔴 = 0,15 %); el primer cierre parcial en Bybit Demo
    (`tp1_partial_order` / `tp1_partial_filled`, libro de ejecuciones `ok`); cuántas señales salta Real por vencidas (`señal vencida` en engine.log).
 3. **Opcional, solo si el dueño lo pide:** walk-forward real (D-67), base `tr2test` en el servidor (D-65), funding en pantalla (D-90),
@@ -37,6 +39,10 @@ operaciones ni búsquedas anteriores al 02-dic (D-78); los `.env` quedan 664 den
 
 ## Después del ciclo 6
 
+### Cierre de la sesión del 24-dic — D-129 · p201 (solo documentos)
+- p199 (`0bdab29`) y p200 (`1fab528`) instalados con TODO OK. El recuadro «Listo para dinero real» se explicó con boceto y el dueño lo descartó.
+- El dueño sigue por su cuenta con lo pendiente. Sin parches por instalar.
+
 ### Búsqueda más rápida, con las mismas pruebas — 24-dic · D-127 · p200
 - **Qué era lento:** en cada backtest de la búsqueda se volvía a calcular lo que no depende de la configuración (régimen, ADX, ATR, fechas, minutos de cada
   vela), las métricas pasaban por pandas y el trailing recorría la misma vela una vez por cada movimiento del SL.
@@ -46,7 +52,9 @@ operaciones ni búsquedas anteriores al 02-dic (D-78); los `.env` quedan 664 den
 - **No cambia:** cuántas configuraciones se prueban, cómo se eligen ni ningún resultado. Una estrategia que cambia las velas calcula lo suyo aparte.
 - **Medido en local, datos simulados de 24 meses:** búsqueda completa de 2 monedas en 4 h, código de p199 contra p200: por moneda 1.968 pruebas, 85 → 26 s; por
   temporalidad 2.036 pruebas, 88 → 28 s; el resultado guardado, idéntico en las dos. Leyendo de PostgreSQL
-  (con `run-id`, 2 monedas): por temporalidad 250 → 67 s, por moneda 159 → 65 s, también idéntico. Falta el tiempo en el servidor.
+  (con `run-id`, 2 monedas): por temporalidad 250 → 67 s, por moneda 159 → 65 s, también idéntico.
+- **En el servidor (instalación, 24-dic 18:10):** 111 Python + 79 PHP en 5 min 51 s; con SOL en 4 h y 60 configuraciones, resultados idénticos pero 12,3 → 12,1 s:
+  **la mejora medida en local no se vio**. Queda por medir con una búsqueda completa (ver «Por hacer»).
 - **Pruebas:** `search_speed_parity_test` (nueva: 380 backtests y 6.000 velas sueltas contra la regla minuto a minuto; métricas contra la versión de antes en
   `reference/metrics_ref.py`) y `engine_speed_parity_test`. Regresión 111 Python + 79 PHP. Motor reiniciado (comparte el cálculo del backtest).
 - **Revisión general del 24-dic:** ninguna pantalla repite consultas (máximo 3 iguales; 20 en Trading). No se corren dos búsquedas a la vez: el servidor tiene 2
