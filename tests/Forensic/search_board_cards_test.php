@@ -31,7 +31,7 @@ $check('K1: tarjetas del parcial; sin tabla ni tarjetas de celular aparte', str_
     && str_contains($v, '<div id="sbBoardList" style="display:none">') && str_contains($v, "\$('sbBoardList').style.display = list.length ? '' : 'none';"));
 
 $check('K2: una tarjeta de dos líneas por configuración, con su bandera', str_contains($v, '<div class="hb-row ${r.age || \'fresh\'}${on ? \' sel\' : \'\'}">')
-    && str_contains($v, '<div class="hb-grid">') && str_contains($v, '<div class="hb-bot">${SB.cfgTags(r.cfg)}${SB.metaTags(r)}${dupNote(r)}<span style="flex:1"></span>${focChips(r)}${labChips(r)}</div>'));   // p185 (D-114): «Encontrada por»
+    && str_contains($v, '<div class="hb-grid">') && str_contains($v, '<div class="hb-bot">${SB.cfgTags(r.cfg)}${SB.metaTags(r)}${dupNote(r)}<span style="flex:1"></span>${scoreChip(r)}${focChips(r)}${labChips(r)}</div>'));   // p185 (D-114): «Encontrada por»
 
 $kvStart = strpos($v, '<div class="hb-kv">');
 $kv = $kvStart === false ? '' : substr($v, $kvStart, (int) strpos($v, '</div>', $kvStart) - $kvStart);

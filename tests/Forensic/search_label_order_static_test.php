@@ -21,10 +21,9 @@ function ok(bool $cond, string $msg): void {
 // p187 (D-116): los valores de orden vienen del servidor (SearchLabels::sortValues, en cada fila 'sortv'); dd va en
 // negativo (menor caída primero) y la comparación es «mayor primero». La cobertura de todas las etiquetas y el orden
 // se prueban con valores reales en label_sort_test.php.
-ok(str_contains($board, 'cmpByLabels'), 'cmpByLabels existe en board.blade.php');
-ok(str_contains($board, 'if (labOn.size) shown.sort(cmpByLabels)'), 'render() aplica sort cuando hay etiquetas');
-ok(str_contains($board, 'const va = a.sortv?.[k] ?? null, vb = b.sortv?.[k] ?? null;') && str_contains($board, 'return vb - va;'),
-   'ordena con los valores del servidor, mayor primero');
+// p189: por puntaje (SB.scores) en vez de uno tras otro.
+ok(str_contains($board, "const shown = rows.filter(passes);\n        sortByScore(shown);"), 'render() ordena por puntaje lo que se ve');
+ok(str_contains($board, 'SB.scores(shown.map(r => r.sortv), labs)'), 'con los valores del servidor');
 ok(str_contains($labels, "'dd'     => \$trades > 0 && is_numeric(\$dd) ? round(-(float) \$dd / \$risk, 4) : null,"),
    'dd en negativo: menor caída primero');
 preg_match('/public const LABELS = \[(.*?)\];/s', $labels, $m);

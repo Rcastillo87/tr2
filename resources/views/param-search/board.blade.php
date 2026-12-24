@@ -75,7 +75,8 @@
     const RERUN_DAYS = {{ \App\Services\ParamSearchService::RERUN_AFTER_DAYS }};
     const FILTERS = @json($filters);
     const LABELS = @json($labelDefs);   // p139 (D-80): clave => [icono, nombre]
-    const SORTS = @json($sortDefs);     // p188 (D-116): botones de orden, sin umbral: clave => [icono, nombre, sentido, tramo]
+    const SORTS = @json($sortDefs);     // p188 (D-116): botones de orden, sin umbral: clave => [icono, nombre, sentido]
+    const SCORE_HELP = @json(\App\Support\SearchLabels::SCORE_HELP);   // p189
     const FOCUS = @json($focusDefs);    // p185 (D-114): enfoque => [icono, nombre, qué escoge, regla]
     const PER_PAGE = 50;
     const CREATE_MAX = {{ \App\Http\Controllers\ParamSearchController::CREATE_MAX_ROWS }};   // p149: el servidor acepta hasta 5 por pedido
@@ -174,7 +175,7 @@
 
     // p158 (D-94): cumple TODAS las etiquetas elegidas; sin filtro de pérdidas prolongadas (la alerta sigue en la tarjeta)
     // p185 (D-114): si hay un enfoque elegido, que ese enfoque la haya escogido (las de antes no tienen enfoque).
-    // p187 (D-116): las etiquetas ya no filtran: ordenan (cmpByLabels)
+    // p187 (D-116): los botones de orden no filtran: ordenan (sortByScore)
     const passes = r => !focOn || (r.focuses || []).includes(focOn);
     function labelBar(shown) {
         const btn = (on, attr, txt) => `<button type="button" class="sb-coin${on ? ' on' : ''}" ${attr} style="border-style:solid">${txt}</button>`;
@@ -184,10 +185,10 @@
             ${btn(!focOn, 'data-foc=""', 'Todos')}
             ${Object.entries(FOCUS).map(([k, [ic, nm, what]]) => btn(focOn === k, `data-foc="${k}" title="${SB.esc(what)}"`, `${ic} ${SB.esc(nm)}`)).join('')}</div>
             <div style="display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:12px">
-            <span class="sb-muted" title="Ordena por el primero que marques; las parecidas en ese (mismo tramo) se ordenan por el segundo, y así. Al final, la Prueba final. No oculta ninguna.">Ordenar por (en el orden que marques):</span>
+            <span class="sb-muted" title="${SB.esc(SCORE_HELP)}">Ordenar por puntaje (el primero que marques pesa un poco más):</span>
             ${Object.entries(SORTS).map(([k, [ic, nm, dir]]) => { const pos = [...labOn].indexOf(k);
                 return btn(pos >= 0, `data-lab="${k}" title="${dir === 'menor' ? 'Menor' : 'Mayor'} primero"`, `${pos >= 0 ? '<b>' + '①②③④⑤⑥⑦'[pos] + '</b> ' : ''}${ic} ${SB.esc(nm)} (${dir})`); }).join('')}
-            <span class="sb-muted" style="margin-left:auto">${labOn.size ? 'ordenado: ' + [...labOn].map(k => SORTS[k] ? SORTS[k][1] : k).concat(['Prueba final']).join(' → ') + ' · ' : ''}Mostrando ${shown.length} de ${rows.length}</span></div>`;
+            <span class="sb-muted" style="margin-left:auto">${labOn.size ? 'ordenado: ' + [...labOn].map(k => SORTS[k] ? SORTS[k][1] : k).join(' + ') + ' · ' : ''}Mostrando ${shown.length} de ${rows.length}</span></div>`;
         document.querySelectorAll('#sbBoardLabels [data-foc]').forEach(b => b.onclick = () => { focOn = b.dataset.foc; page = 1; render(); });
         document.querySelectorAll('#sbBoardLabels [data-lab]').forEach(b => b.onclick = () => {
             labOn.has(b.dataset.lab) ? labOn.delete(b.dataset.lab) : labOn.add(b.dataset.lab); page = 1; render(); });
@@ -242,22 +243,20 @@
     }
     const canPick = r => r.creatable && !r.outdated && !(r.created && ['done', 'running'].includes(r.created.status)) && !pending.has(key(r));
 
-    // p172: orden por etiqueta en orden de clic (Set preserva inserción). p187 (D-116): con los valores del servidor
-    // (SearchLabels::sortValues: mayor = mejor, la caída en negativo, por cada 1 % de riesgo); sin valor, al final. El
-    // sort es estable: a igualdad queda el orden de siempre (Prueba final).
-    function cmpByLabels(a, b) {
-        for (const k of [...labOn, '_final']) {   // p188: en tramos (servidor) y al final la Prueba final exacta
-            const va = a.sortv?.[k] ?? null, vb = b.sortv?.[k] ?? null;
-            if (va === vb) continue;
-            if (va === null) return 1;
-            if (vb === null) return -1;
-            return vb - va;
-        }
-        return 0;
+    // p189 (D-116): por puntaje (SB.scores con los valores del servidor, SearchLabels::sortValues) entre lo que se ve con
+    // los filtros; el sort es estable: a igualdad, y sin nada marcado, queda el orden de siempre (Prueba final).
+    let scoreOf = new Map();
+    function sortByScore(shown) {
+        const labs = [...labOn];
+        scoreOf = new Map();
+        if (!labs.length) return;
+        SB.scores(shown.map(r => r.sortv), labs).forEach((s, i) => scoreOf.set(shown[i], s));
+        shown.sort((a, b) => scoreOf.get(b).score - scoreOf.get(a).score);
     }
+    const scoreChip = r => { const t = SB.scoreText(scoreOf.get(r), SORTS); return t ? `<span class="hb-lab on" title="${SB.esc(SCORE_HELP)}">${SB.esc(t)}</span>` : ''; };
     function render() {
         const shown = rows.filter(passes);
-        if (labOn.size) shown.sort(cmpByLabels);   // p172: orden por etiquetas activas (orden de clic)
+        sortByScore(shown);   // p189 (D-116)
         labelBar(shown);
         const pages = Math.max(1, Math.ceil(shown.length / PER_PAGE));
         page = Math.min(page, pages);
@@ -296,7 +295,7 @@
                 <div style="font-size:11px">${runCell(r)}</div>
                 <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">${createdBadge(r)}${rerunBtn(r)}</div>
               </div>
-              <div class="hb-bot">${SB.cfgTags(r.cfg)}${SB.metaTags(r)}${dupNote(r)}<span style="flex:1"></span>${focChips(r)}${labChips(r)}</div>
+              <div class="hb-bot">${SB.cfgTags(r.cfg)}${SB.metaTags(r)}${dupNote(r)}<span style="flex:1"></span>${scoreChip(r)}${focChips(r)}${labChips(r)}</div>
             </div>`;
         }).join('');
         $('sbBoardPager').innerHTML = pages > 1 ? `<button type="button" class="sb-btn gray sm" data-pg="${page - 1}" ${page <= 1 ? 'disabled' : ''}>« Anterior</button>

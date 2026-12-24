@@ -60,10 +60,6 @@ final class SearchLabels
     }
 
     /**
-     * p158 (D-94): etiquetas con el valor que las define, para los botones de filtro: clave => [icono, nombre, umbral].
-     * Los umbrales salen de las mismas constantes que deciden la etiqueta (un solo lugar).
-     */
-    /**
      * p188 (D-116): botones de orden (ya no son filtros: sin umbral). Clave => [icono, nombre, sentido].
      */
     public const SORTS = [
@@ -75,51 +71,26 @@ final class SearchLabels
         'robust' => ['🧱', 'Prueba final', 'mayor'],
         'edge'   => ['⚡', 'Edge', 'mayor'],
     ];
-    /**
-     * p188 (D-116): tramo con que se compara cada orden. Con el valor exacto (34,27 contra 34,31) casi nunca hay empate y
-     * el segundo orden no actuaría; en tramos, las parecidas empatan y desempata el siguiente orden marcado. Ganancia y
-     * Prueba final de 5 en 5 % y de 2 en 2 % (por cada 1 % de riesgo, D-111), win rate de 2 en 2 puntos, consistencia de
-     * 5 en 5, caída de 1 en 1 %, profit factor de 0,1 en 0,1 y edge de 0,05 en 0,05 %.
-     */
-    public const SORT_STEP = ['gain' => 5.0, 'wr' => 2.0, 'cons' => 5.0, 'dd' => 1.0, 'pf' => 0.1, 'robust' => 2.0, 'edge' => 0.05];
+    /** p189: cada orden marcado pesa 0,8 del anterior (2 marcados: 56 % y 44 %; 3: 41, 33 y 26 %). Igual en SB.scores. */
+    public const SCORE_DECAY = 0.8;
 
-    /** p188: [clave => [icono, nombre, sentido, tramo]] para las tres pantallas. */
+    /** p188: [clave => [icono, nombre, sentido]] para las tres pantallas. */
     public static function sortDefs(): array
     {
-        $out = [];
-        foreach (self::SORTS as $k => [$icon, $name, $dir]) {
-            $out[$k] = [$icon, $name, $dir, self::SORT_STEP[$k]];
-        }
-
-        return $out;
+        return self::SORTS;
     }
 
     /**
-     * p187 (D-116): valor con que ordena cada etiqueta (mayor = mejor; null = va al final). Las etiquetas ya no filtran:
-     * ordenan por lo que miden, en el orden en que se marcan; la Prueba final queda como último desempate. Lo que crece
-     * con el riesgo (ganancia, caída) se mide por cada 1 % (D-111), como las etiquetas; la caída va en negativo.
-     * p188: en tramos (SORT_STEP) para que actúe el siguiente orden; '_final' = Prueba final exacta (último desempate en
-     * las tres pantallas, también en Cuentas).
+     * p187 (D-116): valor con que ordena cada botón (mayor = mejor; null = sin dato). Lo que crece con el riesgo
+     * (ganancia, caída) se mide por cada 1 % (D-111), como las etiquetas; la caída va en negativo. '_final' = Prueba
+     * final (desempate en las tres pantallas). p189: valores exactos; la nota sale del puesto (scores).
      *
      * @return array<string, float|null>
      */
     public static function sortValues(array $summary, $testRet): array
     {
-        $raw = self::sortRaw($summary, $testRet);
-        $out = [];
-        foreach ($raw as $k => $v) {
-            $out[$k] = $v === null ? null : round(floor(round($v / self::SORT_STEP[$k], 6)) * self::SORT_STEP[$k], 4);
-        }
-        $out['_final'] = is_numeric($testRet) ? (float) $testRet : null;
-
-        return $out;
-    }
-
-    /** p187: valores exactos (sin tramo). */
-    public static function sortRaw(array $summary, $testRet): array
-    {
         $risk = self::riskOf($summary);
-        $num = fn ($v) => is_numeric($v) ? (float) $v : null;
+        $num = fn ($v) => is_numeric($v) ? round((float) $v, 4) : null;
         $dd = $summary['max_drawdown_floating_pct'] ?? $summary['max_drawdown_pct'] ?? null;
         $trades = (int) ($summary['total_trades'] ?? 0);
 
@@ -131,31 +102,65 @@ final class SearchLabels
             'pf'     => $trades > 0 ? $num($summary['profit_factor'] ?? null) : null,
             'robust' => $num($testRet),
             'edge'   => self::edge($summary),
+            '_final' => $num($testRet),
         ];
     }
 
-    /** p187 (D-116): compara dos filas por las etiquetas marcadas, en ese orden (mayor primero; sin valor al final). */
-    public static function compareBy(array $a, array $b, array $labels): int
+    /**
+     * p189 (D-116): PUNTAJE con los órdenes marcados. En cada uno, nota de 0 a 100 según el puesto en la lista (la mejor
+     * 100, la peor 0; iguales, la misma nota; sin dato, 0) y promedio con el peso de SCORE_DECAY. Compara solo lo que
+     * hay en la lista. La misma cuenta en el navegador: SB.scores (param-search/_helpers).
+     *
+     * @param  array<int|string, array<string, float|null>>  $values  sortValues() de cada fila
+     * @param  array<int, string>  $labels  órdenes marcados, en su orden
+     * @return array<int|string, array{score: float, notes: array<string, float>}>
+     */
+    public static function scores(array $values, array $labels): array
     {
-        foreach ([...$labels, '_final'] as $k) {   // p188: la Prueba final exacta siempre al final
-            $va = $a[$k] ?? null;
-            $vb = $b[$k] ?? null;
-            if ($va === $vb) {
-                continue;
+        $out = array_map(fn () => ['score' => 0.0, 'notes' => []], $values);
+        $n = count($values);
+        $total = $weight = 0.0;
+        foreach (array_values($labels) as $i => $k) {
+            $weight = $i === 0 ? 1.0 : $weight * self::SCORE_DECAY;
+            $total += $weight;
+            $sorted = array_values(array_filter(array_map(fn (array $v) => $v[$k] ?? null, $values), fn ($v) => $v !== null));
+            rsort($sorted);
+            $better = [];                          // valor => cuántas lo superan
+            foreach ($sorted as $pos => $v) {
+                $better[(string) ($v + 0.0)] ??= $pos;
             }
-            if ($va === null) {
-                return 1;
+            foreach ($values as $id => $row) {
+                $v = $row[$k] ?? null;
+                $note = $v === null ? 0.0 : ($n > 1 ? ($n - 1 - $better[(string) ($v + 0.0)]) / ($n - 1) * 100 : 100.0);
+                $out[$id]['notes'][$k] = $note;
+                $out[$id]['score'] += $note * $weight;
             }
-            if ($vb === null) {
-                return -1;
-            }
-
-            return $vb <=> $va;
+        }
+        foreach ($out as $id => $o) {
+            $out[$id]['score'] = $total > 0 ? round($o['score'] / $total, 6) : 0.0;
         }
 
-        return 0;
+        return $out;
     }
 
+    /** p189: «Puntaje 75 · 💰 75 · ⚡ 75» (con dos o más órdenes; con uno solo no hace falta). Igual que SB.scoreText. */
+    public static function scoreText(array $score): string
+    {
+        if (count($score['notes']) < 2) {
+            return '';
+        }
+        $parts = array_map(fn ($k) => self::SORTS[$k][0] . ' ' . (int) round($score['notes'][$k]), array_keys($score['notes']));
+
+        return 'Puntaje ' . (int) round($score['score']) . ' · ' . implode(' · ', $parts);
+    }
+
+    /** p189: explicación única del puntaje (título del texto «Ordenar por» en las tres pantallas). */
+    public const SCORE_HELP = 'Marca uno o varios. En cada uno, la mejor de la lista saca 100 y la peor 0, y se promedian; el primero que marques pesa un poco más. Empates: la Prueba final. Ganancia y drawdown se comparan por cada 1 % de riesgo. No oculta ninguna; la nota compara solo lo que hay en la lista.';
+
+    /**
+     * p158 (D-94): etiquetas con el valor que las define: clave => [icono, nombre, umbral].
+     * Los umbrales salen de las mismas constantes que deciden la etiqueta (un solo lugar).
+     */
     public static function defs(): array
     {
         $n = fn (float $v, int $d = 0) => number_format($v, $d, '.', '');

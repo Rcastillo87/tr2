@@ -109,7 +109,8 @@ $check('B1: filtros: temporalidad y etiquetas conocidas en el orden marcado (p18
     && ! array_key_exists('sort', $f) && class_exists($S) && $S::filters([])['labels'] === [], $f);
 $sv = $read('app/Services/SavedBacktests.php');
 $check('B2: orden por etiquetas (p187) y Prueba final sobre TODO el conjunto filtrado (tope MAX_SORTED) y después la página',
-    str_contains($sv, "\$all = \$this->enrich(\$this->query(\$f)->limit(self::MAX_SORTED)->get())\n            ->sort(fn (array \$a, array \$b) => (\$f['labels'] ? SearchLabels::compareBy(\$a['sortv'], \$b['sortv'], \$f['labels']) : 0) ?: BacktestBoard::compare(\$a, \$b))\n            ->values();")
+    str_contains($sv, "\$all = \$this->enrich(\$this->query(\$f)->limit(self::MAX_SORTED)->get())->values();")
+    && str_contains($sv, "(\$b['score']['score'] ?? 0) <=> (\$a['score']['score'] ?? 0) ?: BacktestBoard::compare(\$a, \$b))")
     && str_contains($sv, "\$q->where('interval', \$f['interval']);"));
 $check('B3: la bandera usa la fecha de la búsqueda de origen; manual: la del backtest',
     str_contains($sv, "\$age = BacktestBoard::age(\$b->origin === BacktestOrigin::SEARCH && ! empty(\$meta['search_at'])\n                ? (string) \$meta['search_at'] : \$b->updated_at?->toIso8601String(), \$now);"));

@@ -61,7 +61,7 @@ $v = (string) file_get_contents("{$root}/resources/views/param-search/board.blad
 // p187 (D-116): las etiquetas ya no filtran, ordenan (ver label_sort_test); solo el enfoque filtra en el cliente
 $check('V2: filtros: el enfoque filtra; las etiquetas ordenan (moneda, estrategia y temporalidad van en la dirección)',
     str_contains($v, "const passes = r => !focOn || (r.focuses || []).includes(focOn);")
-    && str_contains($v, 'Ordenar por (en el orden que marques):'));
+    && str_contains($v, 'Ordenar por puntaje (el primero que marques pesa un poco más):'));
 $check('V3: las tarjetas muestran lo filtrado, con sus etiquetas y la alerta (p159: una sola vista)', str_contains($v, "const shown = rows.filter(passes);")
     && str_contains($v, "\$('sbBoardRows').innerHTML = list.map(r => {") && ! str_contains($v, 'sbBoardCards')
     && substr_count($v, '${labChips(r)}') === 1 && str_contains($v, 'meses seguidos perdiendo'));

@@ -68,6 +68,27 @@ window.SB = window.SB || (function () {
         return body;
     }
     const SWAL = { background: '#1f2937', color: '#f3f4f6', confirmButtonColor: '#8B5CF6', cancelButtonColor: '#374151' };
-    return { LABEL, esc, starColor, stars, num, pct, cls, pfCls, cfgTags, metaTags, ago, api, SWAL };
+    // p189 (D-116): puntaje con los órdenes marcados; la misma cuenta que App\Support\SearchLabels::scores: nota 0–100 por
+    // puesto (la mejor 100, la peor 0; iguales, la misma; sin dato, 0) y promedio donde cada orden pesa 0,8 del anterior
+    function scores(values, labels, decay = {{ \App\Support\SearchLabels::SCORE_DECAY }}) {
+        const n = values.length, out = values.map(() => ({ score: 0, notes: {} }));
+        let total = 0, w = 1;
+        labels.forEach((k, i) => {
+            if (i) w *= decay;
+            total += w;
+            const better = new Map();   // valor => cuántas lo superan
+            values.map(v => v?.[k] ?? null).filter(v => v !== null).sort((a, b) => b - a).forEach((v, p) => { if (!better.has(v)) better.set(v, p); });
+            values.forEach((row, j) => {
+                const v = row?.[k] ?? null, note = v === null ? 0 : (n > 1 ? (n - 1 - better.get(v)) / (n - 1) * 100 : 100);
+                out[j].notes[k] = note; out[j].score += note * w;
+            });
+        });
+        out.forEach(o => { o.score = total ? Math.round(o.score / total * 1e6) / 1e6 : 0; });
+        return out;
+    }
+    // «Puntaje 75 · 💰 75 · ⚡ 75»: con dos o más órdenes marcados (igual que SearchLabels::scoreText)
+    const scoreText = (s, defs) => { const k = Object.keys(s?.notes || {});
+        return k.length < 2 ? '' : 'Puntaje ' + Math.round(s.score) + ' · ' + k.map(x => defs[x][0] + ' ' + Math.round(s.notes[x])).join(' · '); };
+    return { LABEL, esc, starColor, stars, num, pct, cls, pfCls, cfgTags, metaTags, ago, api, SWAL, scores, scoreText };
 })();
 </script>

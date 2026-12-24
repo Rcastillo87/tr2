@@ -60,7 +60,7 @@ $bb = $read('app/Support/BacktestBoard.php');
 $hv = $read('resources/views/backtesting/history.blade.php');
 $bv = $read('resources/views/param-search/board.blade.php');
 $check('F1: servidor: el Historial ya no filtra por pérdidas («loss» en la dirección se ignora)', ! str_contains($sv, "'loss'")
-    && str_contains($sv, "SearchLabels::compareBy(\$a['sortv'], \$b['sortv'], \$f['labels'])"));   // p187 (D-116): las etiquetas ordenan
+    && str_contains($sv, "SearchLabels::scores(\$all->pluck('sortv')->all(), \$f['labels'])"));   // p187 (D-116): las etiquetas ordenan
 $check('F2: pantallas sin el botón de pérdidas prolongadas', ! str_contains($hv, 'Solo con pérdidas prolongadas') && ! str_contains($bv, 'Solo con pérdidas prolongadas')
     && ! str_contains($bv, 'onlyLoss') && ! str_contains($bv, 'data-loss') && ! str_contains($hv, 'name="loss"'));
 $check('F3: la alerta sigue visible en las tarjetas de las dos pantallas', str_contains($hv, "meses seguidos perdiendo") && str_contains($bv, 'meses seguidos perdiendo')

@@ -211,6 +211,7 @@ document.addEventListener('DOMContentLoaded', () => renderCfgTags());
 // Los datos salen de las tarjetas (data-f-*). El de estrategia solo existe para el admin: al inversionista el servidor
 // no le escribe data-f-sid (D-72), así que aquí no hay nada que mostrar.
 const ACC_LABELS = @json(\App\Support\SearchLabels::sortDefs());   // p188 (D-116): botones de orden, sin umbral
+const ACC_SCORE_HELP = @json(\App\Support\SearchLabels::SCORE_HELP);   // p189
 const ACC_IVL = @json(\App\Support\StrategyLabel::INTERVAL_LABELS);
 const ACC_STATES = { active: 'Activa', paused: 'Pausada', retiring: 'Terminando su operación' };
 const accFilterState = new WeakMap();   // estado de cada barra; al recargar la página arranca limpio
@@ -239,27 +240,34 @@ function accPasses(card, f) {
     if (f.st && ![...card.querySelectorAll('.acc-coin')].some(c => c.dataset.state === f.st && (!f.coin || c.dataset.coin === f.coin))) return false;
     return true;   // p187 (D-116): las etiquetas ya no filtran: ordenan (accSort)
 }
-// p187 (D-116): ordena las tarjetas de cada lista por las etiquetas marcadas, en ese orden (SearchLabels::sortValues:
-// mayor = mejor; sin valor al final); a igualdad, y sin etiquetas, el orden con que llegaron (el de siempre).
-function accSort(cards, labs) {
+// p189 (D-116): ordena las tarjetas de cada lista por puntaje (SB.scores con SearchLabels::sortValues) entre las que pasan
+// los filtros; empates: Prueba final y luego el orden con que llegaron. Las ocultas, al final. Sin nada marcado, el orden
+// con que llegaron (el de siempre). Cada tarjeta muestra su puntaje.
+function accSort(cards, f) {
     cards.forEach((c, i) => { if (c.dataset.order === undefined) c.dataset.order = i; });
     const byParent = new Map();
     cards.forEach(c => { if (!byParent.has(c.parentElement)) byParent.set(c.parentElement, []); byParent.get(c.parentElement).push(c); });
     byParent.forEach((list, parent) => {
         const anchor = list[list.length - 1].nextSibling;   // antes de ordenar: lo que sigue a la última tarjeta
+        const vis = list.filter(c => accPasses(c, f)), sc = new Map();
+        if (f.labs.length) SB.scores(vis.map(c => accCardData(c).sort), f.labs).forEach((s, i) => sc.set(vis[i], s));
+        const val = c => sc.get(c)?.score ?? -1, fin = c => accCardData(c).sort._final ?? -Infinity;
         list.sort((a, b) => {
-            const sa = accCardData(a).sort, sb = accCardData(b).sort;
-            for (const k of labs.length ? [...labs, '_final'] : []) {   // p188: tramos y al final la Prueba final
-                const va = sa[k] ?? null, vb = sb[k] ?? null;
-                if (va === vb) continue;
-                if (va === null) return 1;
-                if (vb === null) return -1;
-                return vb - va;
+            if (f.labs.length) {
+                const d = val(b) - val(a); if (d) return d;
+                if (fin(a) !== fin(b)) return fin(b) > fin(a) ? 1 : -1;
             }
             return a.dataset.order - b.dataset.order;
         });
-        list.forEach(c => parent.insertBefore(c, anchor));   // las tarjetas quedan en el mismo lugar de la lista
+        list.forEach(c => { accScoreTag(c, SB.scoreText(sc.get(c), ACC_LABELS)); parent.insertBefore(c, anchor); });   // en su mismo lugar
     });
+}
+function accScoreTag(card, text) {
+    const old = card.querySelector('.acc-score');
+    if (!text) { if (old) old.remove(); return; }
+    const el = old || document.createElement('span');
+    el.className = 'hb-lab on acc-score'; el.title = ACC_SCORE_HELP; el.textContent = text;
+    if (!old) { const bot = card.querySelector('.hb-bot'); if (bot) bot.append(el); }
 }
 function accSelect(name, label, options, value) {
     const wrap = document.createElement('label'); wrap.append(label);
@@ -284,8 +292,8 @@ function accBuildBar(bar) {
     if (sids.length) bar.append(accSelect('sid', 'Estrategia', sids.map(s => [s, s]), f.sid));
     const labs = document.createElement('div'); labs.className = 'acc-flt-labs';
     const title = document.createElement('span'); title.className = 'acc-flt-labs-t';
-    title.textContent = 'Ordenar por (en el orden que marques):';
-    title.title = 'Ordena por el primero que marques; las parecidas en ese (mismo tramo) se ordenan por el segundo, y así. Al final, la Prueba final. No oculta ninguna.';
+    title.textContent = 'Ordenar por puntaje (el primero que marques pesa un poco más):';
+    title.title = ACC_SCORE_HELP;
     labs.append(title);
     Object.entries(ACC_LABELS).forEach(([k, [icon, name, dir]]) => {
         const pos = f.labs.indexOf(k);
@@ -300,7 +308,7 @@ function accBuildBar(bar) {
 function accApply(bar) {
     const f = accFilterState.get(bar) || accBlank(), on = accActive(f), cards = accCards(bar);
     let shown = 0;
-    if (cards.length) accSort(cards, f.labs);   // p187 (D-116)
+    if (cards.length) accSort(cards, f);   // p189 (D-116)
     if (bar.dataset.kind === 'subs') {
         document.querySelectorAll('.acc-account').forEach(acc => {
             const id = acc.dataset.acc, visible = !f.acc || f.acc === id;
@@ -311,7 +319,7 @@ function accApply(bar) {
             mine.forEach(c => { const ok = accPasses(c, f); c.classList.toggle('acc-hide', !ok); if (ok) n++; });
             if (visible) shown += n;
             accEmpty(list, mine.length > 0 && n === 0, 'Ninguna suscripción de esta cuenta cumple los filtros.');
-            accSummary(id, mine.length, on ? n : null);
+            accSummary(id, mine.length, accActive({ ...f, labs: [] }) ? n : null);   // p189: ordenar no es filtrar
         });
     } else {
         cards.forEach(c => { const ok = accPasses(c, f); c.classList.toggle('acc-hide', !ok); if (ok) shown++; });
