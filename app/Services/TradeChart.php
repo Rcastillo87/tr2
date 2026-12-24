@@ -228,6 +228,12 @@ final class TradeChart
         return ['gross' => $gross, 'commission' => $comm, 'funding' => $fund, 'net' => $net, 'size' => $size];
     }
 
+    /** Tamaño que sigue abierto: al cerrar una parte en el TP, ni Real ni Paper cambian `size` (la parte va aparte). */
+    public static function liveSize(object $t): float
+    {
+        return max(0.0, (float) $t->size - (float) ($t->tp1_partial_size ?? 0));
+    }
+
     /** Vela de $candles donde cae un momento (la última que abrió antes); null si no hay. */
     public static function barAt(array $candles, ?int $ts): ?int
     {
@@ -342,6 +348,8 @@ final class TradeChart
             'open' => $open, 'badge' => self::badge($t, $open, $end === null ? null : $unit($end, $resR), $end === null ? null : $pct($end), $m['net'], $full),
             'tf' => $tf, 'tfs' => $tfs, 'decimals' => $dec, 'candles' => array_map(fn ($c) => [$c[0], (float) $c[1], (float) $c[2], (float) $c[3], (float) $c[4], $c[5]], $candles),
             'uses_r' => $r !== null,
+            // p197 (D-122): para calcular en vivo en el navegador; la distancia al SL (r), solo administración
+            'live' => $open ? ['pair' => (string) $t->symbol, 'secs' => self::MINUTES[$tf] * 60, 'dir' => $dir, 'entry' => $entry, 'size' => self::liveSize($t), 'r' => $r] : null,
             'btc' => $btc, 'exit_bar' => $exitBar, 'entry_bar' => $entryBar, 'marks' => $marks, 'levels' => $levels, 'sl_steps' => $stairs['steps'],
             'summary' => self::summary($open, $dir, $entry, $end, $best, $unit, $resR, $r, $full ? $after : null, $full ? (string) ($t->exit_reason ?? '') : '', self::TFS[$own] ?? $own . 'm'),
             'values' => self::values($module, $t, $open, $own, $exit, $now, $sl0, $snap, $m, $path, $best, $worst, $px, $pct, $unit, $full, $moves, $stairs['whole'], $slJump),

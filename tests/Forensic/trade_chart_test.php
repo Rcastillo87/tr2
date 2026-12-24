@@ -10,6 +10,7 @@
  * T7 load: Real solo con cuentas propias; velas de 1m sin el minuto de la salida; TP y SL en el mismo minuto = SL
  * T8 permisos, rutas, botón en las 4 tablas y librería con versión y huella fijas
  * T9 SL original de Paper: el de la señal manda sobre el fijo
+ * T12 p197 (D-122): operación abierta en vivo (datos del servidor y canal público de Bybit)
  * T10 p193 (D-118) escalera del SL: un punto por vela (el último), incompleta si faltan los primeros, solo administración
  * PHP puro, sin base. Uso: php tests/Forensic/trade_chart_test.php (desde la raíz)
  * T11 p194: el trailing que subió y cerró antes de guardarse: el último escalón es el precio de salida
@@ -223,6 +224,19 @@ namespace {
         && $j0['sl_steps'] === [[$t0, 102.0], [$t0 + 20 * $h, 104.0]] && str_ends_with((string) $val($j0, 'SL final'), 'según la salida')
         && $lvl($worse)['SL final'] === 102.0 && $worse['sl_steps'] === [] && $lvl($short)['SL final'] === 95.0
         && $lvl($d)['SL'] === 98.0, [$j['sl_steps'], $j0['sl_steps'], $worse['levels'], $short['levels']]);
+
+    $openT = fn (array $x = []) => $trade(['status' => 'open', 'exit_price' => null, 'exit_time' => null, 'exit_reason' => null] + $x);
+    $lv = $build($openT(), true, ['price' => 105.0] + $path, true)['live'];
+    $lvShort = $build($openT(['side' => 'short', 'tp1_partial_size' => '4', 'sl' => '102', 'original_sl' => '102']), true, ['price' => 95.0] + $path, true, 'paper')['live'];
+    $check('T12 p197: datos para calcular en vivo; con una parte cerrada, solo lo que sigue abierto; cerrada: nada; el inversionista no recibe la distancia al SL',
+        $lv === ['pair' => 'SOLUSDT', 'secs' => 14400, 'dir' => 1, 'entry' => 100.0, 'size' => 10.0, 'r' => 2.0]
+        && $lvShort['dir'] === -1 && $lvShort['size'] === 6.0 && $d['live'] === null
+        && array_key_exists('r', $i['live'] ?? $build($openT(), true, ['price' => 105.0] + $path, false)['live'])
+        && $build($openT(), true, ['price' => 105.0] + $path, false)['live']['r'] === null, [$lv, $lvShort]);
+    $check('T12b canal público de Bybit, sin claves ni órdenes; se cierra al salir o cambiar de operación; respaldo cada 30 s',
+        str_contains($js, "url: 'wss://stream.bybit.com/v5/public/linear'") && ! preg_match("/op: ?'auth'|api[_-]?key|order\\.|\\/private/i", $js)
+        && str_contains($js, 'function tcStop() { tcLiveStop();') && str_contains($js, 'if (fresh) { tcLiveStop();') && str_contains($js, 'else tcLiveStop();')
+        && str_contains($js, 'const TC_REFRESH_MS = 30000;') && ! str_contains($js, 'innerHTML'));
 
     echo $fails === 0 ? "\nTODO OK\n" : "\n{$fails} FALLAS\n";
     exit($fails === 0 ? 0 : 1);
