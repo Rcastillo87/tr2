@@ -72,6 +72,11 @@ class TradingController extends Controller
             }
         }
 
+        // p195 (D-120): semáforo de tamaño de las cuentas que operan; solo administración (es configuración)
+        $showLight = Gate::allows('viewAnalysisTools');
+        $sizeLights = $showLight ? \App\Services\RiskLimits::lights(BrokerAccount::where('user_id', $user->id)->where('status', 'active')
+            ->when($filterAccount !== 'all', fn ($q) => $q->where('id', (int) $filterAccount))->orderBy('created_at')->get()) : [];
+
         // Operaciones cerradas del mes con filtros
         $closedQuery = RealTrade::whereIn('broker_account_id', $accountIds)
             ->closed()
@@ -195,6 +200,8 @@ class TradingController extends Controller
             'filterOptions'   => $filterOptions,
             'filterStrategy'  => $filterStrategy,
             'hideStrategy'    => $hideStrategy,
+            'showLight'       => $showLight,
+            'sizeLights'      => $sizeLights,
             'filterSymbol'    => $filterSymbol,
             'filterInterval'  => $filterInterval,
             'filterResult'    => $filterResult,

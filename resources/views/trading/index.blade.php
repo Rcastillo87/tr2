@@ -168,10 +168,11 @@
 {{-- Posiciones abiertas --}}
 @if ($openTrades->isNotEmpty())
 <div class="rounded-lg border mb-4" style="background:var(--color-surface); border-color:var(--color-border-soft);">
-    <div class="px-4 py-3 border-b flex items-center justify-between" style="border-color:var(--color-border-soft);">
+    <div class="px-4 py-3 border-b flex items-center justify-between" style="border-color:var(--color-border-soft); flex-wrap:wrap; gap:6px 14px;">
         <h3 class="text-xs font-medium" style="color:var(--color-text-secondary);">
             Posiciones abiertas ({{ $openTrades->count() }})
         </h3>
+        @include('trading.partials._size_light_now')
         <span class="text-[10px]" style="color:var(--color-text-muted);">Precio actualizado cada 20s</span>
     </div>
     <div class="overflow-x-auto">
@@ -198,7 +199,7 @@
                     @php $lbs = ['60'=>'H1','120'=>'H2','240'=>'H4','D'=>'D1','1'=>'1m','5'=>'5m','15'=>'15m']; @endphp
                     <tr class="border-b" style="border-color:var(--color-border-soft);">
                         @unless ($hideStrategy ?? false)<td class="py-2 px-3" style="color:var(--color-text-primary);">{{ trim(explode('—', $trade->strategy)[0]) }} @include('trades._config_button', ['id' => $trade->id, 'module' => 'real'])</td>@endunless
-                        <td class="py-2 px-3" style="white-space:nowrap;">{{ $trade->symbol }} @include('trades._chart_button', ['id' => $trade->id, 'module' => 'real'])</td>
+                        <td class="py-2 px-3" style="white-space:nowrap;">{{ $trade->symbol }} @include('trades._chart_button', ['id' => $trade->id, 'module' => 'real']) @include('trading.partials._size_light_tag')</td>
                         <td class="py-2 px-3">{{ $lbs[$trade->interval] ?? $trade->interval }}</td>
                         <td class="py-2 px-3">
                             <span style="color: {{ $trade->side === 'long' ? 'var(--color-profit)' : 'var(--color-loss)' }};">
@@ -267,6 +268,12 @@
         </table>
     </div>
 </div>
+@elseif (($sizeLights ?? []) !== [])
+{{-- p195 (D-120): sin posiciones abiertas también se ve con qué semáforo abre la próxima --}}
+<div class="rounded-lg border mb-4 px-4 py-3" style="background:var(--color-surface); border-color:var(--color-border-soft); display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px;">
+    <span class="text-xs font-medium" style="color:var(--color-text-secondary);">Sin posiciones abiertas</span>
+    @include('trading.partials._size_light_now')
+</div>
 @endif
 
 {{-- Historial --}}
@@ -310,7 +317,7 @@
                         @php $lbs = ['60'=>'H1','120'=>'H2','240'=>'H4','D'=>'D1','1'=>'1m','5'=>'5m','15'=>'15m']; @endphp
                         <tr class="border-b" style="border-color:var(--color-border-soft);">
                             @unless ($hideStrategy ?? false)<td class="py-2 px-3" style="color:var(--color-text-primary);">{{ trim(explode('—', $trade->strategy)[0]) }} @include('trades._config_button', ['id' => $trade->id, 'module' => 'real'])</td>@endunless
-                            <td class="py-2 px-3" style="white-space:nowrap;">{{ $trade->symbol }} @include('trades._chart_button', ['id' => $trade->id, 'module' => 'real'])</td>
+                            <td class="py-2 px-3" style="white-space:nowrap;">{{ $trade->symbol }} @include('trades._chart_button', ['id' => $trade->id, 'module' => 'real']) @include('trading.partials._size_light_tag')</td>
                             <td class="py-2 px-3">{{ $lbs[$trade->interval] ?? ($trade->interval ?? '—') }}</td>
                             <td class="py-2 px-3">
                                 <span style="color: {{ $trade->side === 'long' ? 'var(--color-profit)' : 'var(--color-loss)' }};">

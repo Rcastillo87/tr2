@@ -7,7 +7,7 @@
 ---
 
 ## ▶ Próxima sesión (empezar aquí)
-**Estado al 24-dic: `main` = `0968240` (p193); p194 (semáforo de 25, D-119) al instalarse.** Sigue de la gráfica: los indicadores de la estrategia (solo administración). Riesgo vigente (D-110): 0,3 % en la configuración de los 40 backtests y 0,6 % en Cruce de Medias Móviles · ZEC · 4 h (#203). Estrategias nuevas: «Tendencia con cortos» (#14, creada el 23-dic; decisión del dueño sobre Paper con el backtest de enero, que ya incluye diciembre: PF ≥ 1,2, diciembre en positivo en la mayoría de las monedas y ganancia en el total) y «Ruptura tras compresión» (#15, creada el 23-dic con un script por pedido del dueño). Búsqueda (D-114): marcar los enfoques en la ventana; las búsquedas de antes no tienen enfoque. Real (D-115): semáforo de tamaño encendido en todas las cuentas (25, y 5 mientras las junta / +2 / ×1,5 / ×0,5); en Bybit Demo la pérdida del mes y los trades abiertos están «sin límite» (lo eligió el dueño).
+**Estado al 24-dic: `main` = `8df211f` (p194); p195 (semáforo en la lista de Trading, D-120) al instalarse. Pedido por el dueño para después: automatizar la revisión del semáforo cuando cambien las estrategias.** Sigue de la gráfica: los indicadores de la estrategia (solo administración). Riesgo vigente (D-110): 0,3 % en la configuración de los 40 backtests y 0,6 % en Cruce de Medias Móviles · ZEC · 4 h (#203). Estrategias nuevas: «Tendencia con cortos» (#14, creada el 23-dic; decisión del dueño sobre Paper con el backtest de enero, que ya incluye diciembre: PF ≥ 1,2, diciembre en positivo en la mayoría de las monedas y ganancia en el total) y «Ruptura tras compresión» (#15, creada el 23-dic con un script por pedido del dueño). Búsqueda (D-114): marcar los enfoques en la ventana; las búsquedas de antes no tienen enfoque. Real (D-115): semáforo de tamaño encendido en todas las cuentas (25, y 5 mientras las junta / +2 / ×1,5 / ×0,5); en Bybit Demo la pérdida del mes y los trades abiertos están «sin límite» (lo eligió el dueño).
 (`revisar_p140_153.sh`: commits, logs, estructura de la base y servicios OK); p155 (Historial con el diseño de
 «Resultados de búsqueda», D-91) instalado el 09-dic: 101 Python + 61 PHP, 117 vistas. Decisiones vigentes:
 `docs/DECISIONES_DUENO.md` (hasta D-91). Pendiente del dueño: revisar en pantalla el Historial nuevo.
@@ -47,6 +47,14 @@
 ## 2026-11-13 (Bogotá) — Validación del Informe Maestro de Auditoría (13-nov)
 
 ## Después del ciclo 6
+
+### Semáforo en la lista de Trading — 24-dic · D-120 · p195
+- **p195:** etiqueta del semáforo de ahora por cuenta activa arriba de las abiertas y, junto a cada moneda, la del semáforo con
+  que abrió (de `config_snapshot`: `size_light_mult`, `risk_base_pct`, `risk_per_trade_pct`). Lo decide el servidor
+  (`viewAnalysisTools`). Una consulta más por página (`RiskLimits::lights`). BTC #192 y NEAR #193 (24-dic 15:01) son las primeras
+  con el dato (×1: abrieron minutos antes de reiniciar el motor con p194).
+- **Pruebas:** W7 de `size_light_laravel_test`; fragmentos compilados y ejecutados con casos reales; mutaciones 5/5. Regresión PHP 78.
+  Sin cambios en la base ni en el motor.
 
 ### Semáforo de 25 y tope por dirección descartado — 24-dic · D-119 · p194
 - **Estudio** (`/root/ml_lab/tope.py` y `semaforo2.py`, resultado en `pruebas_resultado.txt`): 2070 operaciones de las

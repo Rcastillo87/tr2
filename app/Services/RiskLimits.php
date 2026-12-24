@@ -111,7 +111,21 @@ final class RiskLimits
     /** p194 (D-119): escalón del semáforo de una sola cuenta. */
     public static function light(BrokerAccount $a): array
     {
-        return SizeLight::level(self::recentResults([(int) $a->id])[(int) $a->id] ?? [], SizeLight::settings($a));
+        return self::lights([$a])[(int) $a->id]['light'];
+    }
+
+    /** p195 (D-120): escalón y ajustes del semáforo de varias cuentas, en una consulta: [id => ['light', 'cfg', 'label']]. */
+    public static function lights(iterable $accounts): array
+    {
+        $accounts = collect($accounts);
+        $recent = self::recentResults($accounts->map(fn ($a) => (int) $a->id)->values()->all());
+        $out = [];
+        foreach ($accounts as $a) {
+            $cfg = SizeLight::settings($a);
+            $out[(int) $a->id] = ['light' => SizeLight::level($recent[(int) $a->id] ?? [], $cfg), 'cfg' => $cfg, 'label' => (string) $a->label];
+        }
+
+        return $out;
     }
 
     /**

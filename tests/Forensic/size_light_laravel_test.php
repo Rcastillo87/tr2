@@ -7,6 +7,7 @@
  * W4 «Límites de riesgo»: guardar valida los rangos y guarda los cinco ajustes; el mensaje dice cómo quedó
  * W5 panel: etiqueta en cada cuenta, cuadro «Semáforo de tamaño» en Editar, confirmación al encender o apagar
  * W6 modelo y migración
+ * W7 p195 (D-120): en Trading, el semáforo de ahora arriba y el de cada operación junto a la moneda; solo administración
  * PHP puro, sin Laravel. Uso: cd <raíz del proyecto> && php tests/Forensic/size_light_laravel_test.php
  */
 declare(strict_types=1);
@@ -68,6 +69,29 @@ if (! is_file("{$root}/app/Support/SizeLight.php")) {
         $c1 === ['🔴', 'Semáforo ×0,5 · últimas 25: −1', 'loss'] && $c2 === ['🟢', 'Semáforo ×1,5 · últimas 25: +2,5', 'profit']
         && $c3 === ['⚪', 'Semáforo ×1 · 4 de 25 cerradas', 'neutral'] && $L::chip($acc11, $D) === ['🔴', 'Semáforo ×0,5 · últimas 5: −2,47 · 11 de 25 cerradas', 'loss'] && $c4 === ['⏸', 'Semáforo apagado', 'muted'], [$c1, $c2, $c3, $c4]);
 }
+
+// ── W7 (p195)
+if (class_exists($L, false) && method_exists($L, 'tradeTag')) {
+    $check('W7: etiqueta de la operación: 🔴 ×0,5, ⚪ ×1, 🟢 ×1,5 con la cuenta del riesgo; antes del semáforo, nada',
+        $L::tradeTag(['size_light_mult' => 0.5, 'risk_base_pct' => 0.3, 'risk_per_trade_pct' => 0.15]) === ['🔴', '×0,5', 'loss', 'Semáforo al abrir: riesgo 0,3 % × 0,5 = 0,15 %']
+        && $L::tradeTag(['size_light_mult' => 1.0, 'risk_base_pct' => 0.3, 'risk_per_trade_pct' => 0.3])[1] === '×1' && $L::tradeTag(['size_light_mult' => '1.0'])[0] === '⚪'
+        && array_slice($L::tradeTag(['size_light_mult' => 1.5, 'risk_base_pct' => 0.15, 'risk_per_trade_pct' => 0.225]), 0, 3) === ['🟢', '×1,5', 'profit']
+        && str_ends_with($L::tradeTag(['size_light_mult' => 1.5, 'risk_base_pct' => 0.15, 'risk_per_trade_pct' => 0.225])[3], '= 0,225 %')
+        && $L::tradeTag(['risk_per_trade_pct' => 0.3]) === null && $L::tradeTag([]) === null);
+} else {
+    $check('W7: existe SizeLight::tradeTag', false);
+}
+$tci = $read('app/Http/Controllers/TradingController.php');
+$tix = $read('resources/views/trading/index.blade.php');
+$tag = $read('resources/views/trading/partials/_size_light_tag.blade.php');
+$now = $read('resources/views/trading/partials/_size_light_now.blade.php');
+$check('W7: solo administración, decidido en el servidor; solo cuentas propias activas; respeta el filtro de cuenta',
+    str_contains($tci, "\$showLight = Gate::allows('viewAnalysisTools');") && str_contains($tci, "\$sizeLights = \$showLight ? \\App\\Services\\RiskLimits::lights(BrokerAccount::where('user_id', \$user->id)->where('status', 'active')")
+    && str_contains($tci, "->when(\$filterAccount !== 'all', fn (\$q) => \$q->where('id', (int) \$filterAccount))") && str_starts_with(trim((string) preg_replace('/\{\{--.*?--\}\}/s', '', $tag)), '@if ($showLight ?? false)')
+    && str_contains($now, "@if ((\$sizeLights ?? []) !== [])"));
+$check('W7: la etiqueta en abiertas y cerradas, y el semáforo de ahora también sin posiciones abiertas; Paper no lo tiene',
+    substr_count($tix, "@include('trading.partials._size_light_tag')") === 2 && substr_count($tix, "@include('trading.partials._size_light_now')") === 2
+    && ! str_contains($read('resources/views/paper-trading/index.blade.php'), '_size_light_'));
 
 // ── W3
 $rl = $read('app/Services/RiskLimits.php');

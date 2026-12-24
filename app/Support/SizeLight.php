@@ -81,6 +81,26 @@ final class SizeLight
         return rtrim(rtrim(number_format($v, 2, ',', ''), '0'), ',');
     }
 
+    /**
+     * p195 (D-120): semáforo con que abrió una operación de Real, según su copia de configuración: [icono, «×0,5», tono, texto
+     * al pasar el mouse]. null si abrió antes del semáforo (p186).
+     */
+    public static function tradeTag(array $snapshot): ?array
+    {
+        $mult = $snapshot['size_light_mult'] ?? null;
+        if (! is_numeric($mult)) {
+            return null;
+        }
+        $mult = (float) $mult;
+        $pct = fn ($v) => rtrim(rtrim(number_format((float) $v, 3, ',', ''), '0'), ',') . ' %';
+        $base = $snapshot['risk_base_pct'] ?? null;
+        $used = $snapshot['risk_per_trade_pct'] ?? null;
+        [$icon, $tone] = $mult > 1 ? ['🟢', 'profit'] : ($mult < 1 ? ['🔴', 'loss'] : ['⚪', 'neutral']);
+
+        return [$icon, '×' . self::num($mult), $tone, 'Semáforo al abrir'
+            . (is_numeric($base) && is_numeric($used) ? ': riesgo ' . $pct($base) . ' × ' . self::num($mult) . ' = ' . $pct($used) : '')];
+    }
+
     /** Etiqueta del panel: [icono, texto, tono (profit | loss | neutral | muted)]. */
     public static function chip(array $light, array $cfg): array
     {
