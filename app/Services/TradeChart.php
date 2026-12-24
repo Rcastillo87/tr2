@@ -55,6 +55,9 @@ final class TradeChart
         if ($full && ! $open && ! str_starts_with((string) ($t->exit_reason ?? ''), 'take_profit')) {   // ya salió en el TP: nada que comparar
             $path['after'] = self::after($module, $t, $own, $end);
         }
+        if ($full) {
+            $path['moves'] = self::moves($module, (int) $t->id);
+        }
 
         return self::build($module, $t, $open, $own, $tf, $tfs, $candles, $btc, $path, $full);
     }
@@ -129,7 +132,34 @@ final class TradeChart
                 'seen' => max(0, intdiv($b - $end, $secs))];
     }
 
+    /** Movimientos del SL (p193: los anota un trigger de la base, desde el 24-dic). @return list<array{t: int, old: float, new: float, why: string}> */
+    private static function moves(string $module, int $id): array
+    {
+        return array_map(fn ($r) => ['t' => (int) $r->t, 'old' => (float) $r->old_sl, 'new' => (float) $r->new_sl, 'why' => (string) $r->why], DB::select(
+            'SELECT extract(epoch FROM at)::bigint AS t, old_sl, new_sl, why FROM trade_sl_moves WHERE module = ? AND trade_id = ? ORDER BY id', [$module, $id]));
+    }
+
     // ── cálculo (puro) ──
+
+    /**
+     * Escalera del SL sobre las velas: [vela, SL] (el último de cada vela). Si faltan los primeros movimientos (operación
+     * abierta antes de p193), empieza en el primero que se guardó. @return array{steps: list<array{0: int, 1: float}>, whole: bool}
+     */
+    public static function staircase(array $candles, ?int $entryBar, ?float $sl0, array $moves): array
+    {
+        if ($moves === [] || $entryBar === null) {
+            return ['steps' => [], 'whole' => true];
+        }
+        $whole = $sl0 !== null && abs($moves[0]['old'] - $sl0) <= max(1e-8, abs($sl0) * 1e-6);
+        $by = $whole ? [$entryBar => $sl0] : [];
+        $bar = $entryBar;
+        foreach ($moves as $m) {
+            $bar = max($bar, self::barAt($candles, $m['t']) ?? $entryBar);   // nunca hacia atrás
+            $by[$bar] = $m['new'];
+        }
+
+        return ['steps' => array_map(fn ($k, $v) => [$k, $v], array_keys($by), $by), 'whole' => $whole];
+    }
 
     /** Temporalidades que caben: más finas que lo que cabe en MAX_BARS no se ofrecen. Siempre queda al menos la de 1D. */
     public static function allowed(string $own, int $from, int $end): array
@@ -224,7 +254,11 @@ final class TradeChart
         $px = fn (float $v) => number_format($v, $dec, ',', '.');
         $m = self::money($module, $t);
         $snap = $full ? TradeConfigView::decode($t->config_snapshot ?? null) : [];
+        $moves = $full ? ($path['moves'] ?? []) : [];
         $sl0 = $full ? self::initialSl($module, $t) : null;
+        if ($sl0 === null && in_array('volatility', array_column($moves, 'why'), true)) {
+            $sl0 = $moves[0]['old'];   // Paper ensanchado por volatilidad: el SL con que abrió solo quedó en los movimientos
+        }
         $r = $sl0 !== null && abs($entry - $sl0) > 0 ? abs($entry - $sl0) : null;
         $pct = fn (float $p) => $dir * ($p - $entry) / $entry * 100;
         // En R para administración; en % para los demás (con R se deduce el SL)
@@ -251,6 +285,7 @@ final class TradeChart
 
         $entryBar = self::barAt($candles, self::epoch($t->entry_time)) ?? ($candles[0][0] ?? null);
         $exitBar = $exit === null ? null : self::barAt($candles, self::epoch($t->exit_time));
+        $stairs = self::staircase($candles, $entryBar, $sl0, $moves);
         $marks = [['kind' => 'entry', 'time' => $entryBar, 'text' => 'Entrada']];
         $far = fn (?array $x, int $sign) => $x && round($sign * ($r !== null ? $dir * ($x[1] - $entry) / $r : $pct($x[1])), 1) > 0;   // «0,0» no se marca
         if ($far($best, 1)) {
@@ -294,9 +329,9 @@ final class TradeChart
             'open' => $open, 'badge' => self::badge($t, $open, $end === null ? null : $unit($end, $resR), $end === null ? null : $pct($end), $m['net'], $full),
             'tf' => $tf, 'tfs' => $tfs, 'decimals' => $dec, 'candles' => array_map(fn ($c) => [$c[0], (float) $c[1], (float) $c[2], (float) $c[3], (float) $c[4], $c[5]], $candles),
             'uses_r' => $r !== null,
-            'btc' => $btc, 'exit_bar' => $exitBar, 'entry_bar' => $entryBar, 'marks' => $marks, 'levels' => $levels,
+            'btc' => $btc, 'exit_bar' => $exitBar, 'entry_bar' => $entryBar, 'marks' => $marks, 'levels' => $levels, 'sl_steps' => $stairs['steps'],
             'summary' => self::summary($open, $dir, $entry, $end, $best, $unit, $resR, $r, $full ? $after : null, $full ? (string) ($t->exit_reason ?? '') : '', self::TFS[$own] ?? $own . 'm'),
-            'values' => self::values($module, $t, $open, $own, $exit, $now, $sl0, $snap, $m, $path, $best, $worst, $px, $pct, $unit, $full),
+            'values' => self::values($module, $t, $open, $own, $exit, $now, $sl0, $snap, $m, $path, $best, $worst, $px, $pct, $unit, $full, $moves, $stairs['whole']),
         ];
     }
 
@@ -347,7 +382,7 @@ final class TradeChart
 
     /** Lista de valores de abajo: [etiqueta, valor, tono]. */
     private static function values(string $module, object $t, bool $open, string $own, ?float $exit, ?float $now, ?float $sl0, array $snap, array $m, array $path,
-                                   ?array $best, ?array $worst, \Closure $px, \Closure $pct, \Closure $unit, bool $full): array
+                                   ?array $best, ?array $worst, \Closure $px, \Closure $pct, \Closure $unit, bool $full, array $moves, bool $whole): array
     {
         $time = fn ($v) => (new \DateTimeImmutable((string) $v, new \DateTimeZone('UTC')))->setTimezone(new \DateTimeZone('America/Bogota'))->format('d/m/Y H:i');
         $p = fn (float $v) => self::signed($v, 1) . ' %';
@@ -367,6 +402,10 @@ final class TradeChart
             $out[] = ['SL inicial', $sl0 === null ? 'no se guardó' : $lvl($sl0), ''];
             if ($sl0 === null || abs($sl0 - (float) $t->sl) > max(1e-9, abs($sl0) * 1e-6)) {
                 $out[] = [$open ? 'SL ahora' : 'SL final', $lvl((float) $t->sl), ''];
+            }
+            if ($moves !== []) {
+                $n = count($moves);
+                $out[] = ['El SL se movió', ($n === 1 ? '1 vez · ' : "{$n} veces · último ") . $time('@' . $moves[$n - 1]['t']) . ($whole ? '' : ' · antes hubo otros sin guardar'), ''];
             }
             $out[] = ['TP', $lvl((float) $t->tp), ''];
             $be = is_numeric($t->be_level ?? null) ? (float) $t->be_level : 0.0;

@@ -112,7 +112,12 @@ function tcDraw(d, fresh) {
         const near = l.price <= hi + 1.5 * span && l.price >= lo - 1.5 * span, [color, style] = LV[l.key];
         const s = chart.addLineSeries({ color, lineStyle: style, lineWidth: 2, title: l.label, priceLineVisible: false, crosshairMarkerVisible: false, lastValueVisible: near,
             ...(near ? {} : { autoscaleInfoProvider: () => null }) });
-        s.setData([{ time: a + off, value: l.price }, { time: b + off, value: l.price }]);
+        // el SL, en escalera con cada movimiento guardado (p193); sin movimientos, una línea
+        const steps = l.key === 'sl' && d.sl_steps.length ? d.sl_steps.filter(p => p[0] >= a && p[0] <= b) : [];
+        if (steps.length) {
+            s.applyOptions({ lineType: LC.LineType.WithSteps });
+            s.setData([...steps, ...(steps[steps.length - 1][0] < b ? [[b, l.price]] : [])].map(p => ({ time: p[0] + off, value: p[1] })));
+        } else s.setData([{ time: a + off, value: l.price }, { time: b + off, value: l.price }]);
     });
     const MK = { entry: [d.long ? 'belowBar' : 'aboveBar', d.long ? 'arrowUp' : 'arrowDown', TC_COLOR.entry], exit: [d.long ? 'aboveBar' : 'belowBar', 'circle', TC_COLOR.entry],
         best: [d.long ? 'aboveBar' : 'belowBar', 'circle', TC_COLOR.up], worst: [d.long ? 'belowBar' : 'aboveBar', 'circle', TC_COLOR.down],
@@ -120,7 +125,9 @@ function tcDraw(d, fresh) {
     const lastBar = bars[bars.length - 1][0];
     candle.setMarkers(d.marks.filter(m => m.time <= lastBar).map(m => ({ time: m.time + off, position: MK[m.kind][0], shape: MK[m.kind][1], color: MK[m.kind][2], text: m.text })));
     const byTime = new Map(bars.map(c => [c[0] + off, c])), legend = document.getElementById('tcLegend');
-    const show = c => { legend.textContent = c ? `Abre ${price(c[1])} · Máx ${price(c[2])} · Mín ${price(c[3])} · Cierra ${price(c[4])}` : ''; };
+    const slAt = t => t >= d.entry_bar && (d.exit_bar === null || t <= d.exit_bar) ? d.sl_steps.filter(p => p[0] <= t).pop() : undefined;
+    const show = c => { const sl = c && slAt(c[0]);
+        legend.textContent = c ? `Abre ${price(c[1])} · Máx ${price(c[2])} · Mín ${price(c[3])} · Cierra ${price(c[4])}` + (sl ? ` · SL ${price(sl[1])}` : '') : ''; };
     chart.subscribeCrosshairMove(p => show(p.time !== undefined ? byTime.get(p.time) : null)); show(null);
     if (keep) chart.timeScale().setVisibleLogicalRange(keep);
     else if (bars.length > 220) {   // temporalidad fina: se abre cerca de la salida (o de ahora); el resto, moviendo

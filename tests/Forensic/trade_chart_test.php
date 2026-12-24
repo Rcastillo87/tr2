@@ -10,6 +10,7 @@
  * T7 load: Real solo con cuentas propias; velas de 1m sin el minuto de la salida; TP y SL en el mismo minuto = SL
  * T8 permisos, rutas, botón en las 4 tablas y librería con versión y huella fijas
  * T9 SL original de Paper: el de la señal manda sobre el fijo
+ * T10 p193 (D-118) escalera del SL: un punto por vela (el último), incompleta si faltan los primeros, solo administración
  * PHP puro, sin base. Uso: php tests/Forensic/trade_chart_test.php (desde la raíz)
  */
 declare(strict_types=1);
@@ -187,6 +188,29 @@ namespace {
         abs($V::originalSl('paper', $p([]), ['sl_pct' => 2, 'signal_sl_pct' => 5]) - 95.0) < 1e-9 && abs($V::originalSl('paper', $p([]), ['sl_pct' => 2]) - 98.0) < 1e-9
         && abs($V::originalSl('paper', $p(['side' => 'short', 'sl' => '99']), ['sl_pct' => 2, 'signal_sl_pct' => 5]) - 105.0) < 1e-9
         && $V::originalSl('paper', $p(['vol_widened' => true]), ['sl_pct' => 2, 'signal_sl_pct' => 5]) === null);
+
+    $mv = fn (int $hours, float $old, float $new, string $why = 'trailing') => ['t' => $t0 + $hours * $h, 'old' => $old, 'new' => $new, 'why' => $why];
+    $moves = [$mv(5, 98, 100, 'break_even'), $mv(9, 100, 101), $mv(10, 101, 102), $mv(17, 102, 104)];
+    $st = $build($trade(['sl' => '104', 'be_activated' => true]), false, ['moves' => $moves] + $path, true);
+    $check('T10 escalera 98 → 100 → 102 → 104 (dos movimientos en una vela: queda el último); «4 veces»; SL inicial y final',
+        $st['sl_steps'] === [[$t0, 98.0], [$t0 + 4 * $h, 100.0], [$t0 + 8 * $h, 102.0], [$t0 + 16 * $h, 104.0]]
+        && $val($st, 'El SL se movió') === '4 veces · último 10/12/2026 12:00' && $lvl($st)['SL inicial'] === 98.0 && $lvl($st)['SL final'] === 104.0, [$st['sl_steps'], $st['values']]);
+    $part = $build($trade(['sl' => '104']), false, ['moves' => array_slice($moves, 1)] + $path, true);
+    $vol = $build($trade(['sl' => '95', 'original_sl' => null, 'vol_widened' => true]), false, ['moves' => [$mv(5, 98, 95, 'volatility')]] + $path, true, 'paper');
+    $inv = $build($trade(['sl' => '104']), false, ['moves' => $moves] + $path, false);
+    $back = T::staircase($bars(20, 14400), $t0, 98.0, [$mv(9, 98, 100), $mv(5, 100, 101)]);
+    $check('T10b faltan los primeros: empieza en el primero guardado y lo dice; volatilidad en Paper: SL inicial del movimiento; inversionista: nada; nunca hacia atrás',
+        $part['sl_steps'][0] === [$t0 + 8 * $h, 102.0] && str_ends_with((string) $val($part, 'El SL se movió'), 'antes hubo otros sin guardar')
+        && $lvl($vol)['SL inicial'] === 98.0 && $vol['sl_steps'] === [[$t0, 98.0], [$t0 + 4 * $h, 95.0]]
+        && $inv['sl_steps'] === [] && $val($inv, 'El SL se movió') === null
+        && $back['steps'] === [[$t0, 98.0], [$t0 + 8 * $h, 101.0]] && $st['uses_r'], [$part['sl_steps'], $vol['levels'], $vol['sl_steps'], $back]);
+    DB::$log = [];
+    T::load('real', 7, null, false, [11]);
+    $asked = fn () => count(array_filter(DB::$log, fn ($q) => str_contains($q[0], 'trade_sl_moves')));
+    $n0 = $asked();
+    T::load('real', 7, null, true, [11]);
+    $check('T10c los movimientos se leen de la operación correcta y solo para administración',
+        $n0 === 0 && $asked() === 1 && array_values(array_filter(DB::$log, fn ($q) => str_contains($q[0], 'trade_sl_moves')))[0][1] === ['real', 7]);
 
     echo $fails === 0 ? "\nTODO OK\n" : "\n{$fails} FALLAS\n";
     exit($fails === 0 ? 0 : 1);

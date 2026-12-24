@@ -30,6 +30,42 @@ SET row_security = off;
 CREATE SCHEMA public;
 
 
+--
+-- Name: record_trade_sl_move(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.record_trade_sl_move() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+    m varchar(5) := CASE TG_TABLE_NAME WHEN 'real_trades' THEN 'real' ELSE 'paper' END;
+    moved_at timestamptz := now();
+BEGIN
+    BEGIN
+        IF TG_OP = 'DELETE' THEN
+            DELETE FROM trade_sl_moves WHERE module = m AND trade_id = OLD.id;
+            RETURN NULL;
+        END IF;
+        IF m = 'real' THEN
+            IF OLD.status = 'pending_open' OR NEW.original_sl IS DISTINCT FROM OLD.original_sl THEN
+                RETURN NULL;
+            END IF;
+        ELSIF NEW.last_monitored_at IS DISTINCT FROM OLD.last_monitored_at AND NEW.last_monitored_at IS NOT NULL THEN
+            moved_at := NEW.last_monitored_at AT TIME ZONE 'UTC';   -- el minuto evaluado (el motor pudo ir atrasado)
+        END IF;
+        INSERT INTO trade_sl_moves (module, trade_id, at, old_sl, new_sl, why) VALUES (m, NEW.id, moved_at, OLD.sl, NEW.sl,
+            CASE WHEN NEW.vol_widened AND NOT OLD.vol_widened THEN 'volatility'
+                 WHEN OLD.trailing_applied AND NOT NEW.trailing_applied THEN 'repair'
+                 WHEN NEW.be_activated AND NOT OLD.be_activated AND NEW.trailing_applied = OLD.trailing_applied THEN 'break_even'
+                 WHEN NEW.trailing_applied THEN 'trailing'
+                 ELSE 'other' END);
+    EXCEPTION WHEN OTHERS THEN
+        RAISE WARNING 'trade_sl_moves: no se anotó el SL de % #%: %', TG_TABLE_NAME, OLD.id, SQLERRM;
+    END;
+    RETURN NULL;
+END $$;
+
+
 SET default_tablespace = '';
 
 SET default_table_access_method = heap;
@@ -1045,6 +1081,37 @@ ALTER SEQUENCE public.strategy_config_changes_id_seq OWNED BY public.strategy_co
 
 
 --
+-- Name: trade_sl_moves; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.trade_sl_moves (
+    id bigint NOT NULL,
+    module character varying(5) NOT NULL,
+    trade_id bigint NOT NULL,
+    at timestamp with time zone NOT NULL,
+    old_sl numeric(20,8) NOT NULL,
+    new_sl numeric(20,8) NOT NULL,
+    why character varying(12) NOT NULL,
+    CONSTRAINT trade_sl_moves_module_check CHECK (((module)::text = ANY ((ARRAY['paper'::character varying, 'real'::character varying])::text[]))),
+    CONSTRAINT trade_sl_moves_why_check CHECK (((why)::text = ANY ((ARRAY['break_even'::character varying, 'trailing'::character varying, 'volatility'::character varying, 'repair'::character varying, 'other'::character varying])::text[])))
+);
+
+
+--
+-- Name: trade_sl_moves_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.trade_sl_moves ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.trade_sl_moves_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
 -- Name: users; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1527,6 +1594,14 @@ ALTER TABLE ONLY public.strategy_config_changes
 
 
 --
+-- Name: trade_sl_moves trade_sl_moves_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.trade_sl_moves
+    ADD CONSTRAINT trade_sl_moves_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: users users_email_unique; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1813,6 +1888,41 @@ CREATE INDEX sessions_user_id_index ON public.sessions USING btree (user_id);
 --
 
 CREATE INDEX strategy_config_changes_config_created ON public.strategy_config_changes USING btree (paper_strategy_config_id, created_at DESC);
+
+
+--
+-- Name: trade_sl_moves_trade_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX trade_sl_moves_trade_idx ON public.trade_sl_moves USING btree (module, trade_id, id);
+
+
+--
+-- Name: paper_trades paper_trades_sl_move; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER paper_trades_sl_move AFTER UPDATE OF sl ON public.paper_trades FOR EACH ROW WHEN ((old.sl IS DISTINCT FROM new.sl)) EXECUTE FUNCTION public.record_trade_sl_move();
+
+
+--
+-- Name: paper_trades paper_trades_sl_move_delete; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER paper_trades_sl_move_delete AFTER DELETE ON public.paper_trades FOR EACH ROW EXECUTE FUNCTION public.record_trade_sl_move();
+
+
+--
+-- Name: real_trades real_trades_sl_move; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER real_trades_sl_move AFTER UPDATE OF sl ON public.real_trades FOR EACH ROW WHEN ((old.sl IS DISTINCT FROM new.sl)) EXECUTE FUNCTION public.record_trade_sl_move();
+
+
+--
+-- Name: real_trades real_trades_sl_move_delete; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER real_trades_sl_move_delete AFTER DELETE ON public.real_trades FOR EACH ROW EXECUTE FUNCTION public.record_trade_sl_move();
 
 
 --
