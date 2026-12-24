@@ -1,0 +1,193 @@
+<?php
+/**
+ * p192 (dueño 24-dic, D-117): gráfica de velas de una operación, Paper y Real (App\Services\TradeChart).
+ * T1 compra cerrada: insignia y recuadro en R, «velas después», niveles, marcas y dinero
+ * T2 venta: el mejor momento es el mínimo; precio que cayó = ganancia
+ * T3 abierta: precio de ahora, sin salida ni dinero final; SL movido = «SL inicial» y «SL ahora»
+ * T4 inversionista / consultor: del servidor NO sale estrategia, SL, TP, BE, riesgo, semáforo, motivo ni nada en R
+ * T5 TP1 parcial de Paper: el dinero suma las dos partes
+ * T6 temporalidades: las que caben, la que se abre (≥ 12 velas dentro) y la ventana de velas
+ * T7 load: Real solo con cuentas propias; velas de 1m sin el minuto de la salida; TP y SL en el mismo minuto = SL
+ * T8 permisos, rutas, botón en las 4 tablas y librería con versión y huella fijas
+ * T9 SL original de Paper: el de la señal manda sobre el fijo
+ * PHP puro, sin base. Uso: php tests/Forensic/trade_chart_test.php (desde la raíz)
+ */
+declare(strict_types=1);
+
+namespace Illuminate\Support\Facades {
+    /** Doble de DB: anota las consultas y responde con lo que ponga la prueba. */
+    final class DB
+    {
+        public static ?object $trade = null;
+        /** @var array<int, array{0: string, 1: array}> */
+        public static array $log = [];
+        public static ?\Closure $answer = null;
+
+        public static function table(string $t): object
+        {
+            return new class($t) {
+                public array $where = [];
+                public function __construct(public string $t) {}
+                public function where(string $c, mixed $v): self { $this->where[$c] = [$v]; return $this; }
+                public function whereIn(string $c, array $v): self { $this->where[$c] = $v; return $this; }
+                public function first(): ?object
+                {
+                    foreach ($this->where as $c => $v) {
+                        if (! DB::$trade || ! in_array(DB::$trade->$c ?? null, $v, true)) {
+                            return null;
+                        }
+                    }
+
+                    return DB::$trade;
+                }
+            };
+        }
+
+        public static function select(string $sql, array $b = []): array { self::$log[] = [$sql, $b]; return (self::$answer)($sql, $b) ?? []; }
+        public static function selectOne(string $sql, array $b = []): ?object { return self::select($sql, $b)[0] ?? null; }
+    }
+}
+
+namespace {
+    use App\Services\TradeChart as T;
+    use Illuminate\Support\Facades\DB;
+
+    $root = getcwd();
+    spl_autoload_register(function (string $c) use ($root): void {
+        $f = $root . '/app/' . str_replace('\\', '/', substr($c, 4)) . '.php';
+        if (str_starts_with($c, 'App\\') && is_file($f)) {
+            require $f;
+        }
+    });
+    $read = fn (string $p) => (string) @file_get_contents("{$root}/{$p}");
+    $fails = 0;
+    $check = function (string $name, bool $ok, $d = '') use (&$fails): void {
+        $fails += $ok ? 0 : 1;
+        printf("%s  %s%s\n", $ok ? 'PASS' : 'FAIL', $name, $d !== '' && ! $ok ? '  -> ' . json_encode($d, JSON_UNESCAPED_UNICODE) : '');
+    };
+    if (! class_exists(T::class)) {
+        echo "FAIL  no existe App\\Services\\TradeChart\n";
+        exit(1);
+    }
+
+    $h = 3600;
+    $t0 = T::epoch('2026-12-10 00:00:00');
+    $bars = fn (int $n, int $s) => array_map(fn ($i) => [$t0 - 5 * $s + $i * $s, '100.10', '101.25', '99.50', '100.75', 10.0], range(0, $n - 1));
+    $trade = fn (array $x = []) => (object) array_merge([
+        'id' => 7, 'symbol' => 'SOLUSDT', 'interval' => '240', 'side' => 'long', 'strategy' => 'VWAP Secreta — SOL', 'status' => 'closed',
+        'entry_price' => '100', 'exit_price' => '104', 'sl' => '98', 'original_sl' => '98', 'tp' => '110', 'be_level' => '103', 'be_activated' => false,
+        'trailing_applied' => false, 'vol_widened' => false, 'size' => '10', 'original_size' => '10', 'pnl' => '40', 'net_pnl' => '37.5', 'commission' => '2', 'funding' => '0.5',
+        'entry_time' => '2026-12-10 00:00:00', 'exit_time' => '2026-12-10 20:00:00', 'exit_reason' => 'trailing_stop', 'regime' => 'TRENDING', 'entry_price_signal' => '99.9',
+        'broker_account_id' => 11, 'config_snapshot' => json_encode(['risk_per_trade_pct' => 0.45, 'size_light_mult' => 1.5, 'be_pct' => 3, 'sl_pct' => 2, 'strategy_code' => 'x']),
+    ], $x);
+    $path = ['extremes' => ['high' => [$t0 + 8 * $h, 108.0], 'low' => [$t0 + $h, 99.0]], 'btc' => 1.2, 'price' => null,
+             'after' => ['hit' => 'tp', 'time' => $t0 + 30 * $h, 'bars' => 3, 'seen' => 30]];
+    $tfs = T::allowed('240', $t0, $t0 + 20 * $h);
+    $build = fn (object $t, bool $open, array $p, bool $full, string $m = 'real') => T::build($m, $t, $open, '240', '240', $tfs, $bars(20, 14400), [], $p, $full);
+    $val = fn (array $d, string $k) => array_column($d['values'], 1, 0)[$k] ?? null;
+    $lvl = fn (array $d) => array_column($d['levels'], 'price', 'label');
+    $kinds = fn (array $d) => array_column($d['marks'], 'text', 'kind');
+
+    $d = $build($trade(), false, $path, true);
+    $check('T1 compra cerrada: +2,0 R; llegó a +4,0 R; devolvió el 50 %; TP 3 velas de 4h después; dinero y niveles',
+        $d['badge'] === ['text' => 'Cerrada por trailing · +2,0 R', 'tone' => 'profit']
+        && $d['summary'] === ['Llegó a +4,0 R y cerró en +2,0 R: devolvió el 50 % de lo que llevaba ganado.', '3 velas de 4h después habría tocado el TP.']
+        && $lvl($d) === ['Entrada' => 100.0, 'TP' => 110.0, 'BE' => 103.0, 'SL' => 98.0]
+        && $kinds($d) === ['entry' => 'Entrada', 'worst' => 'peor −0,5 R', 'best' => 'mejor +4,0 R', 'exit' => 'Salida', 'after' => 'aquí tocaba el TP']
+        && $val($d, 'Resultado neto') === '+$37,50' && $val($d, 'Comisión') === '−$2,00' && $val($d, 'Riesgo') === '0,45 % · semáforo ×1,5'
+        && $val($d, 'Entrada') === '100,00 · 09/12/2026 19:00' && $d['decimals'] === 2 && $d['strategy'] === 'VWAP Secreta' && $d['uses_r'] === true, $d);
+
+    $s = $build($trade(['side' => 'short', 'exit_price' => '96', 'sl' => '102', 'original_sl' => '102', 'tp' => '90']), false,
+        ['extremes' => ['high' => [$t0, 101.0], 'low' => [$t0 + 8 * $h, 95.0]], 'btc' => null, 'after' => null], true);
+    $check('T2 venta: el mejor momento es el mínimo (+2,5 R), el peor el máximo (−0,5 R); sin BTC no hay fila de BTC',
+        $s['side'] === 'Venta' && $kinds($s)['best'] === 'mejor +2,5 R' && $kinds($s)['worst'] === 'peor −0,5 R'
+        && $val($s, 'Lo mejor que llegó') === '+5,0 %' && $val($s, 'BTC en ese tiempo') === null, $s);
+
+    $o = $build($trade(['status' => 'open', 'exit_price' => null, 'exit_time' => null, 'pnl' => null, 'net_pnl' => null, 'exit_reason' => null, 'sl' => '101', 'be_activated' => true]),
+        true, ['extremes' => ['high' => [$t0 + 4 * $h, 103.0], 'low' => [$t0 + $h, 100.0]], 'btc' => null, 'price' => 105.0], true);
+    $check('T3 abierta: va en +2,5 R con el precio de ahora; SL inicial y SL ahora; sin salida ni dinero final; «0,0» no se marca',
+        $o['badge']['text'] === 'Abierta · +2,5 R' && $o['exit_bar'] === null && ! isset($kinds($o)['exit']) && ! isset($kinds($o)['worst'])
+        && $kinds($o)['best'] === 'mejor +2,5 R' && $lvl($o)['SL inicial'] === 98.0 && $lvl($o)['SL ahora'] === 101.0
+        && $val($o, 'Resultado neto') === null && str_starts_with((string) $val($o, 'Precio ahora'), '105,00 (+5,0 %'), $o);
+
+    $leaks = [];
+    foreach ([[$trade(['tp1_partial_time' => '2026-12-10 08:00:00']), false, $path], [$trade(['status' => 'open', 'exit_price' => null, 'exit_time' => null]), true, ['price' => 105.0] + $path]] as [$t, $isOpen, $p]) {
+        $i = $build($t, $isOpen, $p, false);
+        $json = json_encode($i, JSON_UNESCAPED_UNICODE);
+        foreach (['Secreta', 'VWAP', 'SL', 'TP', 'BE', 'Break', 'Riesgo', 'semáforo', 'trailing', 'Tendencia', 'Señal', 'parte', ' R', 'R"', '110', '99.9'] as $w) {
+            if (str_contains($json, $w)) {
+                $leaks[] = $w;
+            }
+        }
+        if ($i['strategy'] !== null || $i['uses_r'] || count($i['levels']) !== 1 || ! str_contains($i['badge']['text'], '%')) {
+            $leaks[] = 'campos';
+        }
+    }
+    $i = $build($trade(), false, $path, false);
+    $check('T4 inversionista: ni estrategia, SL, TP, BE, riesgo, motivo ni R; sí velas, entrada, salida, % y dinero',
+        $leaks === [] && $i['badge']['text'] === 'Cerrada · +4,0 %' && count($i['candles']) === 20 && isset($kinds($i)['exit'])
+        && $val($i, 'Resultado neto') === '+$37,50' && $i['summary'] === ['Llegó a +8,0 % y cerró en +4,0 %: devolvió el 50 % de lo que llevaba ganado.'], [$leaks, $i['badge'], $i['summary']]);
+
+    $m = T::money('paper', (object) ['pnl' => 10, 'commission' => 1, 'funding' => 0.5, 'size' => 5, 'tp1_partial_net' => 20, 'tp1_partial_commission' => 2, 'tp1_partial_funding' => 0.5, 'tp1_partial_size' => 5]);
+    $check('T5 TP1 parcial de Paper: neto 30, costos 4, antes de costos 34, tamaño 10; Real: el neto es net_pnl',
+        $m === ['gross' => 34.0, 'commission' => 3.0, 'funding' => 1.0, 'net' => 30.0, 'size' => 10.0] && T::money('real', $trade())['net'] === 37.5, $m);
+
+    $k = fn (array $a) => array_map('strval', array_keys($a));
+    $check('T6 1m solo si cabe; siempre 1D; se abre en la más grande con 12 velas dentro, nunca por encima de la propia; ventana 45/30',
+        $k($tfs) === ['1', '15', '60', '120', '240', 'D'] && $k(T::allowed('240', 0, 2 * 86400)) === ['15', '60', '120', '240', 'D'] && $k(T::allowed('60', 0, 900 * 86400)) === ['D']
+        && T::preferred($tfs, '240', 0, 20 * $h) === '60' && T::preferred($tfs, '240', 0, 48 * $h) === '240' && T::preferred($tfs, '240', 0, 60) === '1'
+        && T::preferred($tfs, '60', 0, 400 * $h) === '60' && T::window('60', 2 * $h + 5, 3 * $h) === [2 * $h - 45 * $h, 33 * $h],
+        [$k($tfs), $k(T::allowed('240', 0, 2 * 86400)), T::preferred($tfs, '240', 0, 20 * $h)]);
+
+    DB::$trade = $trade(['exit_time' => '2026-12-10 20:00:30']);
+    DB::$answer = function (string $sql, array $b) use ($bars, $t0, $h) {
+        return match (true) {
+            str_contains($sql, 'open, high')                                        => array_map(fn ($c) => (object) array_combine(['t', 'open', 'high', 'low', 'close', 'volume'], $c), $bars(20, 14400)),
+            str_contains($sql, 'high >= ?') || str_contains($sql, 'low <= ?') => [(object) ['t' => $t0 + 25 * $h]],   // TP y SL en el mismo minuto
+            str_contains($sql, 'SELECT close')                                       => [(object) ['close' => '5']],
+            str_contains($sql, 'high AS p')                                          => [(object) ['t' => $t0 + $h, 'p' => '108']],
+            str_contains($sql, 'low AS p')                                           => [(object) ['t' => $t0 + $h, 'p' => '99']],
+            default                                                                  => [],
+        };
+    };
+    $none = [T::load('real', 7, null, true, []), T::load('real', 7, null, true, [22]), T::load('real', 7, null, true), T::load('otro', 7, null, true, [11]), T::load('real', 8, null, true, [11])];
+    $noQueries = DB::$log === [];
+    $ok = T::load('real', 7, 'zzz', true, [11]);
+    $ext = array_values(array_filter(DB::$log, fn ($q) => str_contains($q[0], ' AS p ')));
+    $check('T7 Real ajena o sin cuentas = nada (ni consulta velas); el recorrido no usa el minuto de la salida; mismo minuto = SL',
+        array_filter($none) === [] && $noQueries && $ok !== null && $ok['tf'] === '60' && count($ext) === 2
+        && str_contains($ext[0][0], '"time" < to_timestamp(?)') && $ext[0][1][3] === $t0 + 20 * $h
+        && $ok['summary'][1] === '2 velas de 4h después habría tocado el SL inicial: salir antes ayudó.', [$none, $ext, $ok['summary'] ?? null, $ok['tf'] ?? null]);
+    DB::$log = [];
+    T::load('real', 7, null, false, [11]);
+    $check('T7b al inversionista no se le calcula lo que pasó con el TP y el SL',
+        array_filter(DB::$log, fn ($q) => str_contains($q[0], '>= ? ORDER') || str_contains($q[0], '<= ? ORDER')) === []);
+
+    $real = $read('app/Http/Controllers/TradingController.php');
+    $paper = $read('app/Http/Controllers/PaperTradingController.php');
+    $body = fn (string $src) => preg_match('/public function tradeChart\(.*?\n    \}/s', $src, $x) ? $x[0] : '';
+    $views = [$read('resources/views/trading/index.blade.php'), $read('resources/views/paper-trading/index.blade.php')];
+    $js = $read('resources/views/trades/_chart_js.blade.php');
+    $btn = $read('resources/views/trades/_chart_button.blade.php');
+    $check('T8 permisos: Real por cuenta propia, Paper por su permiso, detalle solo administración; rutas; botón en las 4 tablas sin @can',
+        str_contains($body($real), "Gate::authorize('viewRealTrading')") && str_contains($body($real), "BrokerAccount::where('user_id', \$request->user()->id)")
+        && str_contains($body($paper), "Gate::authorize('viewPaperTrading')")
+        && str_contains($body($real), "Gate::allows('viewAnalysisTools')") && str_contains($body($paper), "Gate::allows('viewAnalysisTools')")
+        && substr_count($read('routes/web.php'), "'tradeChart'])->whereNumber('trade')->name('trade-chart')") === 2
+        && substr_count($views[0], "trades._chart_button', ['id' => \$trade->id, 'module' => 'real']") === 2
+        && substr_count($views[1], "trades._chart_button', ['id' => \$trade->id, 'module' => 'paper']") === 2
+        && substr_count($views[0] . $views[1], "@include('trades._chart_js')") === 2 && ! str_contains($btn, '@can'));
+    $check('T8b librería con versión y huella fijas; datos como texto (sin HTML del servidor)',
+        str_contains($js, 'lightweight-charts@4.2.3/') && str_contains($js, 'sha384-stKllnUqA9AD0gsKCuUtf5XlqAW7PwIgDagoNsTWkjkBmJ/GZ/uHTgEBxdLV2VSK')
+        && str_contains($js, 's.integrity = TC_LIB.sri') && ! str_contains($js, 'innerHTML') && ! str_contains($js, 'attributionLogo'));
+
+    $V = App\Services\TradeConfigView::class;
+    $p = fn (array $x) => $trade(['be_activated' => true, 'sl' => '101', 'original_sl' => null] + $x);
+    $check('T9 SL original de Paper: 5 % de la señal (95), no el 2 % fijo (98); sin señal, el fijo; venta al otro lado',
+        abs($V::originalSl('paper', $p([]), ['sl_pct' => 2, 'signal_sl_pct' => 5]) - 95.0) < 1e-9 && abs($V::originalSl('paper', $p([]), ['sl_pct' => 2]) - 98.0) < 1e-9
+        && abs($V::originalSl('paper', $p(['side' => 'short', 'sl' => '99']), ['sl_pct' => 2, 'signal_sl_pct' => 5]) - 105.0) < 1e-9
+        && $V::originalSl('paper', $p(['vol_widened' => true]), ['sl_pct' => 2, 'signal_sl_pct' => 5]) === null);
+
+    echo $fails === 0 ? "\nTODO OK\n" : "\n{$fails} FALLAS\n";
+    exit($fails === 0 ? 0 : 1);
+}

@@ -190,7 +190,7 @@
                     @php $lbs = ['60'=>'H1','120'=>'H2','240'=>'H4','D'=>'D1','1'=>'1m','5'=>'5m','15'=>'15m']; @endphp
                     <tr class="border-b" style="border-color:var(--color-border-soft);">
                         <td class="py-2 px-3" style="color:var(--color-text-primary);">{{ trim(explode('—', $trade->strategy)[0]) }} @include('trades._config_button', ['id' => $trade->id, 'module' => 'paper'])</td>
-                        <td class="py-2 px-3">{{ $trade->symbol }}</td>
+                        <td class="py-2 px-3" style="white-space:nowrap;">{{ $trade->symbol }} @include('trades._chart_button', ['id' => $trade->id, 'module' => 'paper'])</td>
                         <td class="py-2 px-3">{{ $lbs[$trade->interval] ?? $trade->interval }}</td>
                         <td class="py-2 px-3">
                             <span style="color: {{ $trade->side === 'long' ? 'var(--color-profit)' : 'var(--color-loss)' }};">
@@ -268,7 +268,7 @@
                         @php $lbs = ['60'=>'H1','120'=>'H2','240'=>'H4','D'=>'D1','1'=>'1m','5'=>'5m','15'=>'15m']; @endphp
                         <tr class="border-b" style="border-color:var(--color-border-soft);">
                             <td class="py-2 px-3" style="color:var(--color-text-primary);">{{ trim(explode('—', $trade->strategy)[0]) }} @include('trades._config_button', ['id' => $trade->id, 'module' => 'paper'])</td>
-                            <td class="py-2 px-3">{{ $trade->symbol }}</td>
+                            <td class="py-2 px-3" style="white-space:nowrap;">{{ $trade->symbol }} @include('trades._chart_button', ['id' => $trade->id, 'module' => 'paper'])</td>
                             <td class="py-2 px-3">{{ $lbs[$trade->interval] ?? $trade->interval }}</td>
                             <td class="py-2 px-3">
                                 <span style="color: {{ $trade->side === 'long' ? 'var(--color-profit)' : 'var(--color-loss)' }};">
@@ -331,6 +331,7 @@
 <script>
 // p143 (D-84): pausar y encender Paper con SweetAlert
 @include('trades._config_modal_js')
+@include('trades._chart_js')
 const PAPER_SWAL = { background: '#11161F', color: '#E5E9F0', cancelButtonColor: '#232B38', customClass: { popup: 'rounded-xl border' } };
 function paperPause() {
     Swal.fire(Object.assign({}, PAPER_SWAL, {

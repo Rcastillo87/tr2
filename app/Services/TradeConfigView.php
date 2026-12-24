@@ -104,18 +104,19 @@ final class TradeConfigView
 
     /**
      * SL con que abrió, si después se movió (BE o trailing): Real lo guarda (original_sl); Paper se calcula con el SL % de
-     * la copia, salvo que el SL se haya ensanchado por volatilidad al abrir (vol_widened: ahí no se sabe). null si no se movió.
+     * la copia (el de la señal si lo trae), salvo que el SL se haya ensanchado por volatilidad al abrir (vol_widened: ahí no se sabe). null si no se movió.
      */
     public static function originalSl(string $module, object $t, array $snapshot): ?float
     {
         $sl = is_numeric($t->sl ?? null) ? (float) $t->sl : null;
         if ($module === 'real') {
             $o = is_numeric($t->original_sl ?? null) ? (float) $t->original_sl : null;
-        } elseif (! empty($t->vol_widened) || ! is_numeric($snapshot['sl_pct'] ?? null) || (float) $snapshot['sl_pct'] <= 0) {
-            $o = null;
         } else {
+            // p192: el SL de la señal (o por ATR) manda sobre el fijo, igual que al abrir (paper_trader.open_trade)
+            $pct = $snapshot['signal_sl_pct'] ?? $snapshot['sl_pct'] ?? null;
             $e = (float) $t->entry_price;
-            $o = ($t->side ?? 'long') === 'short' ? $e * (1 + $snapshot['sl_pct'] / 100) : $e * (1 - $snapshot['sl_pct'] / 100);
+            $o = ! empty($t->vol_widened) || ! is_numeric($pct) || (float) $pct <= 0 ? null
+                : $e * (1 + (($t->side ?? 'long') === 'short' ? 1 : -1) * $pct / 100);
         }
 
         return ($o !== null && $sl !== null && abs($o - $sl) > max(1e-9, abs($sl) * 1e-6)) ? $o : null;

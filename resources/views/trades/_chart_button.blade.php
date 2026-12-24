@@ -1,0 +1,3 @@
+{{-- p192 (D-117): botón 📈 «Ver gráfica» de una operación, abierta o cerrada; lo ven todos los que ven la tabla (la estrategia
+     y su configuración solo le llegan a administración: App\Services\TradeChart). Parámetros: id, module ('paper' | 'real'). --}}
+<button type="button" class="trade-chart-btn" data-chart="{{ (int) $id }}" data-chart-module="{{ $module === 'real' ? 'real' : 'paper' }}" onclick="showTradeChart(this)" title="Ver gráfica de la operación" aria-label="Ver gráfica de la operación" style="font-size:12px;margin-left:4px;padding:1px 5px;border-radius:4px;background:transparent;border:1px solid var(--color-border-strong);cursor:pointer;">📈</button>

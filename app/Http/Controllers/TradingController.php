@@ -448,6 +448,16 @@ class TradingController extends Controller
         return response()->json($result);
     }
 
+    /** p192 (D-117): gráfica de velas de una operación de una cuenta propia; estrategia y configuración, solo administración */
+    public function tradeChart(Request $request, int $trade)
+    {
+        Gate::authorize('viewRealTrading');
+        $data = \App\Services\TradeChart::load('real', $trade, is_string($request->query('tf')) ? $request->query('tf') : null,
+            Gate::allows('viewAnalysisTools'), BrokerAccount::where('user_id', $request->user()->id)->pluck('id')->map(fn ($v) => (int) $v)->all());
+
+        return $data === null ? response()->json(['message' => 'Operación no encontrada.'], 404) : response()->json($data);
+    }
+
     /** p173 (D-104): ventana «Configuración usada al abrir» de una operación (solo admin; datos en TradeConfigView) */
     public function tradeConfig(int $trade)
     {

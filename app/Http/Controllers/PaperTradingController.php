@@ -240,6 +240,16 @@ class PaperTradingController extends Controller
         return $months;
     }
 
+    /** p192 (D-117): gráfica de velas de una operación; estrategia y configuración, solo administración */
+    public function tradeChart(Request $request, int $trade)
+    {
+        Gate::authorize('viewPaperTrading');
+        $data = \App\Services\TradeChart::load('paper', $trade, is_string($request->query('tf')) ? $request->query('tf') : null,
+            Gate::allows('viewAnalysisTools'));
+
+        return $data === null ? response()->json(['message' => 'Operación no encontrada.'], 404) : response()->json($data);
+    }
+
     /** p173 (D-104): ventana «Configuración usada al abrir» de una operación (solo admin; datos en TradeConfigView) */
     public function tradeConfig(int $trade)
     {

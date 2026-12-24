@@ -7,7 +7,7 @@
 ---
 
 ## ▶ Próxima sesión (empezar aquí)
-**Estado al 24-dic: `main` = `a65008e` (p190); p191 (sin botón de Prueba final, D-116) al instalarse.** Corriendo en `/root/ml_lab`: `estudio_tope_y_semaforo.sh` (tope por dirección y revisión de la ventana de 15 del semáforo D-115; regla para cambiarla fijada antes de ver los números). Riesgo vigente (D-110): 0,3 % en la configuración de los 40 backtests y 0,6 % en Cruce de Medias Móviles · ZEC · 4 h (#203). Estrategias nuevas: «Tendencia con cortos» (#14, creada el 23-dic; decisión del dueño sobre Paper con el backtest de enero, que ya incluye diciembre: PF ≥ 1,2, diciembre en positivo en la mayoría de las monedas y ganancia en el total) y «Ruptura tras compresión» (#15, creada el 23-dic con un script por pedido del dueño). Búsqueda (D-114): marcar los enfoques en la ventana; las búsquedas de antes no tienen enfoque. Real (D-115): semáforo de tamaño encendido en todas las cuentas (15 / +2 / ×1,5 / ×0,5); en Bybit Demo la pérdida del mes y los trades abiertos están «sin límite» (lo eligió el dueño). Pendiente de investigar: tope de operaciones por dirección.
+**Estado al 24-dic: `main` = `6befded` (p191); p192 (gráfica de velas de cada operación, D-117) al instalarse.** Siguen de la gráfica: guardar cada movimiento del SL (cambia el motor) y los indicadores de la estrategia. Corriendo en `/root/ml_lab`: `estudio_tope_y_semaforo.sh` (tope por dirección y revisión de la ventana de 15 del semáforo D-115; regla para cambiarla fijada antes de ver los números). Riesgo vigente (D-110): 0,3 % en la configuración de los 40 backtests y 0,6 % en Cruce de Medias Móviles · ZEC · 4 h (#203). Estrategias nuevas: «Tendencia con cortos» (#14, creada el 23-dic; decisión del dueño sobre Paper con el backtest de enero, que ya incluye diciembre: PF ≥ 1,2, diciembre en positivo en la mayoría de las monedas y ganancia en el total) y «Ruptura tras compresión» (#15, creada el 23-dic con un script por pedido del dueño). Búsqueda (D-114): marcar los enfoques en la ventana; las búsquedas de antes no tienen enfoque. Real (D-115): semáforo de tamaño encendido en todas las cuentas (15 / +2 / ×1,5 / ×0,5); en Bybit Demo la pérdida del mes y los trades abiertos están «sin límite» (lo eligió el dueño). Pendiente de investigar: tope de operaciones por dirección.
 (`revisar_p140_153.sh`: commits, logs, estructura de la base y servicios OK); p155 (Historial con el diseño de
 «Resultados de búsqueda», D-91) instalado el 09-dic: 101 Python + 61 PHP, 117 vistas. Decisiones vigentes:
 `docs/DECISIONES_DUENO.md` (hasta D-91). Pendiente del dueño: revisar en pantalla el Historial nuevo.
@@ -47,6 +47,21 @@
 ## 2026-11-13 (Bogotá) — Validación del Informe Maestro de Auditoría (13-nov)
 
 ## Después del ciclo 6
+
+### Gráfica de velas de cada operación — 24-dic · D-117 · p192
+- **Pedido:** ver las velas de cada operación abierta o cerrada con todos sus valores, en Paper y Real; el inversionista
+  también, sin el nombre ni la configuración de la estrategia.
+- **p192:** `App\Services\TradeChart` (solo lectura: la operación y `ohlcv_data`; 9 consultas como máximo) y dos rutas
+  `/trades/{id}/chart`. El recorte por rol se hace en el servidor (`viewAnalysisTools`); en Real, solo cuentas de quien mira.
+  Mejor y peor momento con velas de 1m, sin el minuto de la salida; TP y SL en el mismo minuto = SL. Ventana con
+  lightweight-charts 4.2.3 (versión y huella fijas; se baja al abrir la primera gráfica; respaldo en unpkg), ◀ ▶ entre las
+  operaciones de la página, velas después de salir, línea de BTC y actualización cada 30 s en las abiertas.
+- **Corregido de paso:** en Paper, la ventana ⚙ mostraba mal el SL original de las estrategias que ponen su propio SL
+  (usaba el fijo de la configuración y no `signal_sl_pct`).
+- **Límite:** el recorrido del SL se ve como inicial y final; los pasos intermedios no se guardan todavía.
+- **Pruebas:** `trade_chart_test` (11 casos); mutaciones 16/16; consultas ejecutadas en una base local `trade_chart_test` con
+  datos inventados y ventana abierta en Chrome (administración, inversionista, celular, sin librería). Regresión PHP 78. Sin cambios en
+  la base ni en el motor; Horizon no se reinicia.
 
 ### Las etiquetas ordenan — 24-dic · D-116 · p187
 - **Pedido:** que las etiquetas dejen de filtrar y ordenen por lo seleccionado, con la Prueba final como orden de

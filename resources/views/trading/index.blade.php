@@ -198,7 +198,7 @@
                     @php $lbs = ['60'=>'H1','120'=>'H2','240'=>'H4','D'=>'D1','1'=>'1m','5'=>'5m','15'=>'15m']; @endphp
                     <tr class="border-b" style="border-color:var(--color-border-soft);">
                         @unless ($hideStrategy ?? false)<td class="py-2 px-3" style="color:var(--color-text-primary);">{{ trim(explode('—', $trade->strategy)[0]) }} @include('trades._config_button', ['id' => $trade->id, 'module' => 'real'])</td>@endunless
-                        <td class="py-2 px-3">{{ $trade->symbol }}</td>
+                        <td class="py-2 px-3" style="white-space:nowrap;">{{ $trade->symbol }} @include('trades._chart_button', ['id' => $trade->id, 'module' => 'real'])</td>
                         <td class="py-2 px-3">{{ $lbs[$trade->interval] ?? $trade->interval }}</td>
                         <td class="py-2 px-3">
                             <span style="color: {{ $trade->side === 'long' ? 'var(--color-profit)' : 'var(--color-loss)' }};">
@@ -310,7 +310,7 @@
                         @php $lbs = ['60'=>'H1','120'=>'H2','240'=>'H4','D'=>'D1','1'=>'1m','5'=>'5m','15'=>'15m']; @endphp
                         <tr class="border-b" style="border-color:var(--color-border-soft);">
                             @unless ($hideStrategy ?? false)<td class="py-2 px-3" style="color:var(--color-text-primary);">{{ trim(explode('—', $trade->strategy)[0]) }} @include('trades._config_button', ['id' => $trade->id, 'module' => 'real'])</td>@endunless
-                            <td class="py-2 px-3">{{ $trade->symbol }}</td>
+                            <td class="py-2 px-3" style="white-space:nowrap;">{{ $trade->symbol }} @include('trades._chart_button', ['id' => $trade->id, 'module' => 'real'])</td>
                             <td class="py-2 px-3">{{ $lbs[$trade->interval] ?? ($trade->interval ?? '—') }}</td>
                             <td class="py-2 px-3">
                                 <span style="color: {{ $trade->side === 'long' ? 'var(--color-profit)' : 'var(--color-loss)' }};">
@@ -487,6 +487,7 @@ setInterval(refreshLivePrices, 20000);
 const CLOSE_URL  = @json(route('trading.trades.close', '__ID__'));
 const STATUS_URL = @json(route('trading.trades.close-status', '__ID__'));
 @include('trades._config_modal_js')
+@include('trades._chart_js')
 const SWAL_BASE  = { background: '#11161F', color: '#E5E9F0', confirmButtonColor: '#4D8FE8', cancelButtonColor: '#232B38' };
 const escHtml = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 async function closeTradeFlow(btn) {
