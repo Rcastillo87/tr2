@@ -1,7 +1,7 @@
 <?php
 /**
  * D-71 (dueño, 25-nov): el perfil inversionista no ve nombres de estrategias.
- * - Dashboard: sin la sección «Estrategias — paper trading» (el resto igual).
+ * - Vista general (p199, D-126): su propia versión, sin estrategias, SL, TP, R, riesgo ni semáforo.
  * - Trading Real: sin el filtro de estrategia ni la columna «Estrategia» (abiertas y cerradas); el filtro por URL no se
  *   aplica. Admin y consultor: sin cambios.
  * PHP puro. Uso: cd <raíz del proyecto> && php tests/Forensic/investor_hides_strategies_test.php
@@ -19,13 +19,14 @@ $dash = $read('resources/views/dashboard/index.blade.php');
 $ctl = $read('app/Http/Controllers/TradingController.php');
 $tr = $read('resources/views/trading/index.blade.php');
 
-$check('D1: el dashboard oculta «Estrategias — paper trading» al inversionista', (bool) preg_match(
-    "/@unless \(auth\(\)->user\(\)\?->isInversionista\(\)\)\s*<div[^>]*>\s*<div[^>]*>\s*<h3[^>]*>Estrategias — paper trading<\/h3>/", $dash));
-$i = strpos($dash, 'Estrategias — paper trading');
-$check('D2: el ocultamiento termina antes del bloque del collector (no se lleva otras secciones)',
-    $i !== false && strpos($dash, '@endunless', $i) < strpos($dash, '{{-- 4. Data Collector'));
-$check('D3: los resúmenes del mes (Real y Paper) quedan como estaban (solo se pidió la sección de estrategias)',
-    substr_count($dash, 'isInversionista') === 1 && str_contains($dash, '— paper trading</h3>'));
+$ov = $read('app/Services/Overview.php');
+$a = (int) strpos($ov, 'private static function investor(');
+$inv = substr($ov, $a, strpos($ov, 'private static function consultant(') - $a);
+$check('D1: Vista general (p199): al inversionista no se le envía estrategia, tipo de salida, R, riesgo ni semáforo',
+    $a > 0 && ! preg_match("/'(strats|strat|reason|reasons|sl|tp|r|risk|open_risk|light|if_all|pairs|attention|cfg)' =>/", $inv)
+    && str_contains($inv, 'self::openRow($p, false)'));
+$check('D2: su pantalla no nombra estrategias, SL, TP ni R', ! preg_match('/strat|Estrategia|\bSL\b|\bTP\b|sem[aá]foro|arriesgado|\\\'R\\\'/iu', $read('resources/views/dashboard/_investor.blade.php')));
+$check('D3: cada perfil carga solo su pantalla', str_contains($dash, "@include('dashboard._' . \$o['role'])") && substr_count($dash, '@include(') === 3);
 $check('C1: el controlador ignora el filtro de estrategia del inversionista y avisa a la vista',
     str_contains($ctl, '$hideStrategy = (bool) $request->user()?->isInversionista();')
     && str_contains($ctl, "\$filterStrategy = \$hideStrategy ? 'all' : \$request->query('strategy', 'all');")

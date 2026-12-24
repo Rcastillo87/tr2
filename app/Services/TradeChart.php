@@ -214,7 +214,10 @@ final class TradeChart
         return $known || ! $touched ? (float) $t->sl : null;
     }
 
-    /** Dinero de la operación: Real ya trae el total; Paper guarda el cierre y el TP1 parcial por separado (cada uno neto). */
+    /**
+     * Dinero de la operación: Real ya trae el total; Paper guarda el cierre y el TP1 parcial por separado (cada uno neto). El
+     * tamaño es el de apertura: al cerrar una parte, `size` no cambia (p199: antes se sumaba la parte otra vez en Paper).
+     */
     public static function money(string $module, object $t): array
     {
         $n = fn ($v) => is_numeric($v) ? (float) $v : null;
@@ -223,7 +226,7 @@ final class TradeChart
         $fund = (float) ($t->funding ?? 0) + ($real ? 0 : (float) ($t->tp1_partial_funding ?? 0));
         $net = $real ? $n($t->net_pnl ?? $t->pnl ?? null) : ($n($t->pnl ?? null) === null ? null : (float) $t->pnl + (float) ($t->tp1_partial_net ?? 0));
         $gross = $real ? $n($t->pnl ?? null) : ($net === null ? null : $net + $comm + $fund);
-        $size = $real ? ($n($t->original_size ?? null) ?? (float) $t->size) : (float) $t->size + (float) ($t->tp1_partial_size ?? 0);
+        $size = $real ? ($n($t->original_size ?? null) ?? (float) $t->size) : (float) $t->size;
 
         return ['gross' => $gross, 'commission' => $comm, 'funding' => $fund, 'net' => $net, 'size' => $size];
     }
@@ -462,7 +465,7 @@ final class TradeChart
         return $out;
     }
 
-    private static function reason(string $r): string
+    public static function reason(string $r): string
     {
         return ['stop_loss' => 'stop loss', 'break_even' => 'break-even', 'trailing_stop' => 'trailing', 'take_profit_1' => 'take profit',
                 'opposite_signal' => 'señal contraria', 'time_exit' => 'tiempo máximo', 'time_exit_profit' => 'tiempo máximo en ganancia',

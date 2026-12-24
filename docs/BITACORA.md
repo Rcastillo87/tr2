@@ -7,7 +7,7 @@
 ---
 
 ## ▶ Próxima sesión (empezar aquí)
-**Estado al 24-dic: `main` = `c101f57` (p197); p198 (indicadores en la gráfica y notas de ayuda, D-123/D-124) al instalarse.** Sin pendientes de programación; las estrategias las lleva el dueño (D-125). Riesgo vigente (D-110): 0,3 % en la configuración de los 40 backtests y 0,6 % en Cruce de Medias Móviles · ZEC · 4 h (#203). Estrategias nuevas: «Tendencia con cortos» (#14, creada el 23-dic; decisión del dueño sobre Paper con el backtest de enero, que ya incluye diciembre: PF ≥ 1,2, diciembre en positivo en la mayoría de las monedas y ganancia en el total) y «Ruptura tras compresión» (#15, creada el 23-dic con un script por pedido del dueño). Búsqueda (D-114): marcar los enfoques en la ventana; las búsquedas de antes no tienen enfoque. Real (D-115): semáforo de tamaño encendido en todas las cuentas (automático: 11 días de sus suscripciones, y 5 mientras las junta / +2 / ×1,5 / ×0,5); en Bybit Demo la pérdida del mes y los trades abiertos están «sin límite» (lo eligió el dueño).
+**Estado al 24-dic: `main` = `b2acd59` (p198); p199 (Vista general por perfil, D-126) al instalarse.** Sin pendientes de programación; las estrategias las lleva el dueño (D-125). Riesgo vigente (D-110): 0,3 % en la configuración de los 40 backtests y 0,6 % en Cruce de Medias Móviles · ZEC · 4 h (#203). Estrategias nuevas: «Tendencia con cortos» (#14, creada el 23-dic; decisión del dueño sobre Paper con el backtest de enero, que ya incluye diciembre: PF ≥ 1,2, diciembre en positivo en la mayoría de las monedas y ganancia en el total) y «Ruptura tras compresión» (#15, creada el 23-dic con un script por pedido del dueño). Búsqueda (D-114): marcar los enfoques en la ventana; las búsquedas de antes no tienen enfoque. Real (D-115): semáforo de tamaño encendido en todas las cuentas (automático: 11 días de sus suscripciones, y 5 mientras las junta / +2 / ×1,5 / ×0,5); en Bybit Demo la pérdida del mes y los trades abiertos están «sin límite» (lo eligió el dueño).
 (`revisar_p140_153.sh`: commits, logs, estructura de la base y servicios OK); p155 (Historial con el diseño de
 «Resultados de búsqueda», D-91) instalado el 09-dic: 101 Python + 61 PHP, 117 vistas. Decisiones vigentes:
 `docs/DECISIONES_DUENO.md` (hasta D-91). Pendiente del dueño: revisar en pantalla el Historial nuevo.
@@ -43,6 +43,15 @@
 ## 2026-11-13 (Bogotá) — Validación del Informe Maestro de Auditoría (13-nov)
 
 ## Después del ciclo 6
+
+### Vista general por perfil — 24-dic · D-126 · p199
+- **Datos:** `Overview::for` (caché 30 s por usuario y cuenta) y cuentas puras en `OverviewStats`. El mercado sale de una consulta con
+  límite de tiempo; una falla del motor no se guarda. Precios y 24 h en vivo por el canal público de Bybit, con respaldo cada minuto.
+- **Corregido de p192:** en Paper con cierre parcial, la gráfica sumaba dos veces la parte cerrada al calcular R.
+- **Ajuste de p198:** la gráfica ya no muestra las cuentas internas del VWAP (precio típico, acumulados, desviación).
+- **Pruebas:** por primera vez con Laravel completo en local (PHP 8.4, PostgreSQL, Chrome; tres perfiles, escritorio y celular): encontró
+  un error 500 a la segunda visita (la caché no devuelve objetos), corregido antes de entregar. `overview_test` (nueva); mutaciones 19/19.
+  Regresión 110 Python + 79 PHP. El motor no cambia ni se reinicia.
 
 ### Indicadores en la gráfica y notas de ayuda — 24-dic · D-123, D-124 · p198
 - **Indicadores:** `GET /v1/trade-indicators/{módulo}/{id}` en el motor (solo SELECT; velas cerradas; 500 de historia como en vivo;

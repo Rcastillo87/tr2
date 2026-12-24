@@ -271,7 +271,8 @@ Detalle por punto en `docs/BITACORA.md` («Cierre del ciclo 6», con SHA); regla
   retorno en 12 de 15, p119); fechas reales de cada tramo de la búsqueda (p122); «24 meses» son 24, un solo retorno,
   DD guardado y estrellas con una sola fórmula en todas las pantallas (D-70, p123).
 - **Suscripciones Real siguen a Paper** (D-69, p120): implementar en Paper no agrega nada a Real; fuera de Paper = fuera
-  de Real. **Inversionista sin nombres de estrategias** en dashboard, Trading y Cuentas (D-71, D-72, p124–p125).
+  de Real. **Inversionista sin nombres de estrategias** en Vista general, Trading y Cuentas (D-71, D-72, p124–p125). **Vista
+  general por perfil** (D-126, p199): `App\Services\Overview` recorta en el servidor; en caché solo arreglos, nunca objetos.
 - **Esquema:** regenerado y vigilado por `schema_sync_test` (C6-06, p121; regla en §6.5).
 
 ### Después del ciclo 6, 30 nov – 09 dic 2026 (p127–p156) **[V7.7]**
@@ -306,7 +307,7 @@ Detalle en `docs/BITACORA.md` («Sesión del 30-nov», «Sesión del 02-dic» y 
 - **Limpieza general (D-88, p152):** fuera código, rutas, vistas, comandos y endpoints del motor sin uso, la exportación
   a Excel (`phpoffice/phpspreadsheet` sigue en composer.json: quitarlo pide `composer remove`) y los documentos cerrados.
 - **Funding en pantalla:** pospuesto hasta que el dueño lo pida (D-90).
-- **Regresión vigente:** 110 Python + 78 PHP (desde p198) (lista en `docs/CERTIFICACION_AUDITORIA.md`).
+- **Regresión vigente:** 110 Python + 79 PHP (desde p199) (lista en `docs/CERTIFICACION_AUDITORIA.md`).
 
 ---
 

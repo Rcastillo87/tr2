@@ -352,7 +352,8 @@ En `tests/Forensic/`. Las `.py` se corren desde `python-engine/` (`venv/bin/pyth
 | `minute_tail_test.py` | Final sin velas de 1m con la serie detenida (Paper) |
 | `secrets_exposure_test.py`, `safe_log_body_test.php` | Las claves del broker no salen en un 422 del motor ni en `laravel.log`; el motor no usa el `APP_KEY` de Laravel (R-05, R-07) |
 | `live_trades_delete_static_test.php`, `real_config_gate_test.php`* (sección G) | No se borra una suscripción ni una cuenta con operaciones abiertas o sin confirmar (`orphaned`) (R-04) |
-| `dashboard_prices_static_test.php` | Precios del dashboard: consulta acotada al último día con respaldo sin límite; mismo resultado que antes (R-03); una falla de precios en vivo no se guarda en caché (R-15) |
+| `dashboard_prices_static_test.php` | Precios del dashboard: una consulta acotada para todas las monedas (R-03, D-126); una falla de precios en vivo no se guarda en caché (R-15) |
+| `overview_test.php` | Vista general por perfil: fechas de Colombia, sumas, curva y caída, calendario, meses, riesgo y qué recibe cada perfil (D-126) |
 | `manual_position_test.py` | Con una posición manual en la moneda el bot no abre; al cerrarse evalúa la señal vigente (D-19). D-18 en `broker_events_test.py` D4–D5 |
 | `backtest_gaps_test.py` | Huecos en las velas: el backtest corre igual y el Log de Errores dice cuántos y el mayor, con fechas (D-36) |
 | `tp_cleanup_test.py` | TP2–TP4 eliminados (D-31): sin residuos, `calculate_tp1` igual al TP1 anterior, JSON y pedidos viejos se ignoran |
@@ -399,7 +400,7 @@ En `tests/Forensic/`. Las `.py` se corren desde `python-engine/` (`venv/bin/pyth
 
 \* Integración: Laravel + base real dentro de una transacción que se revierte; corren al instalar su parche.
 
-Regresión oficial (110 Python + 78 PHP, al 24-dic, desde p198): lista en `docs/CERTIFICACION_AUDITORIA.md`.
+Regresión oficial (110 Python + 79 PHP, al 24-dic, desde p199): lista en `docs/CERTIFICACION_AUDITORIA.md`.
 
 ---
 

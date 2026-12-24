@@ -234,6 +234,7 @@ function tcIndicators(d) {
     g.values.forEach(([k, pane, v]) => cell(k, v === null ? '—' : tcIndFmt(d, pane, v) + (pane === 'price' ? (g.close >= v ? ' · precio arriba' : ' · precio abajo') : '')));
     box.append(grid);
 }
+const TC_HELPER = /^(typical|tpv|cum_\w+|\w+_std_dev)$/;
 const tcIndFmt = (d, pane, v) => (v < 0 ? '−' : '') + (pane === 'price' ? tcNum(v, d.decimals) : Math.abs(v) >= 1000 ? tcNum(v, 0) : Math.abs(v) >= 1 || v === 0 ? tcNum(v, 2) : Math.abs(v).toLocaleString('es-CO', { maximumSignificantDigits: 3 }));
 async function tcIndLoad(it, key) {
     let data = null, error = null;
@@ -241,6 +242,10 @@ async function tcIndLoad(it, key) {
         const r = await fetch(TRADE_IND_URL[it.module].replace('__ID__', encodeURIComponent(it.id)), { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
         const j = await r.json().catch(() => ({})); if (r.ok && Array.isArray(j.cols)) data = j; else error = j.message || 'HTTP ' + r.status;
     } catch (e) { error = 'sin conexión'; }
+    if (data) {   // p199: las cuentas internas del VWAP no son indicadores (`signal.values` va en el mismo orden que `cols`)
+        const keep = data.cols.map(c => !TC_HELPER.test(c.key));
+        data.cols = data.cols.filter((c, n) => keep[n]); if (data.signal) data.signal.values = data.signal.values.filter((v, n) => keep[n]);
+    }
     if (!tc.ind || tc.ind.key !== key || !document.getElementById('tcIndBar')) return;   // pasó a otra operación o cerró
     if (data || !tc.ind.data) { tc.ind.data = data; tc.ind.error = error; }              // un fallo al refrescar no borra lo que ya se ve
     if (tc.data && tc.chart && tc.s) tcIndicators(tc.data);

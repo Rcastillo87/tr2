@@ -46,7 +46,7 @@ if (is_file($f)) {
 
 // B. Cableado
 $tc = (string) file_get_contents("{$root}/app/Http/Controllers/TradingController.php");
-$dc = (string) file_get_contents("{$root}/app/Http/Controllers/DashboardController.php");
+$dc = (string) file_get_contents("{$root}/app/Services/Overview.php");
 $check('B1: Trading: «Ganadoras» y «Perdedoras» filtran con el neto (no con el bruto)',
     str_contains($tc, "\$closedQuery->whereRaw(RealPnl::NET_SQL . ' > 0');")
     && str_contains($tc, "\$closedQuery->whereRaw(RealPnl::NET_SQL . ' <= 0');")
@@ -55,7 +55,7 @@ $check('B2: Trading: KPI con RealPnl::stats y curva con RealPnl::of; sin el salt
     str_contains($tc, '$kpi          = RealPnl::stats($closedTrades);') && str_contains($tc, 'RealPnl::of($trade)')
     && ! str_contains($tc, "sum('net_pnl') ?:"));
 $check('B3: Dashboard: el bloque de Real usa el mismo criterio (antes ganadoras con el bruto)',
-    str_contains($dc, '\App\Support\RealPnl::stats((clone $closedRealMonth)->get') && ! str_contains($dc, "closedRealMonth)->where('pnl', '>', 0)"));
+    str_contains($dc, '$net = RealPnl::of($t);') && ! preg_match("/'net' => \(float\) \\\$t->pnl/", $dc));
 
 echo "\nRESULTADO: " . ($fails === 0 ? 'TODO OK' : "{$fails} FALLO(S)") . "\n";
 exit($fails === 0 ? 0 : 1);

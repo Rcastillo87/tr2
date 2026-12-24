@@ -132,7 +132,7 @@ namespace {
         $leaks === [] && $i['badge']['text'] === 'Cerrada · +4,0 %' && count($i['candles']) === 20 && isset($kinds($i)['exit'])
         && $val($i, 'Resultado neto') === '+$37,50' && $i['summary'] === ['Llegó a +8,0 % y cerró en +4,0 %: devolvió el 50 % de lo que llevaba ganado.'], [$leaks, $i['badge'], $i['summary']]);
 
-    $m = T::money('paper', (object) ['pnl' => 10, 'commission' => 1, 'funding' => 0.5, 'size' => 5, 'tp1_partial_net' => 20, 'tp1_partial_commission' => 2, 'tp1_partial_funding' => 0.5, 'tp1_partial_size' => 5]);
+    $m = T::money('paper', (object) ['pnl' => 10, 'commission' => 1, 'funding' => 0.5, 'size' => 10, 'tp1_partial_net' => 20, 'tp1_partial_commission' => 2, 'tp1_partial_funding' => 0.5, 'tp1_partial_size' => 5]);
     $check('T5 TP1 parcial de Paper: neto 30, costos 4, antes de costos 34, tamaño 10; Real: el neto es net_pnl',
         $m === ['gross' => 34.0, 'commission' => 3.0, 'funding' => 1.0, 'net' => 30.0, 'size' => 10.0] && T::money('real', $trade())['net'] === 37.5, $m);
 

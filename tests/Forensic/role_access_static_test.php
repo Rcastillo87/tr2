@@ -74,8 +74,11 @@ $check('el menú muestra Paper, Real y Estrategias/Backtest con los mismos permi
     str_contains($nav, "'paper-trading.index'") && substr_count($nav, 'canViewPaperTrading()') >= 2
     && substr_count($nav, 'canViewRealTrading()') >= 2 && substr_count($nav, 'canViewAnalysisTools()') >= 2);
 $dash = (string) file_get_contents($root . '/resources/views/dashboard/index.blade.php');
-$check('dashboard: bloque Real con viewRealTrading, enlace a Paper con viewPaperTrading, administración con manageUsers',
-    str_contains($dash, "@can('viewRealTrading')") && str_contains($dash, "@can('viewPaperTrading')") && str_contains($dash, "@can('manageUsers')"));
+$ov = (string) file_get_contents($root . '/app/Services/Overview.php');
+$check('dashboard (p199): una versión por perfil decidida en el servidor, solo cuentas propias; Data collector con manageUsers',
+    str_contains($dash, "@include('dashboard._' . \$o['role'])") && str_contains($dash, "@can('manageUsers')")
+    && str_contains($ov, "\$u->canViewAnalysisTools() ? 'admin' : (\$u->isInversionista() ? 'investor' : 'consultant')")
+    && str_contains($ov, "BrokerAccount::where('user_id', \$u->id)") && ! str_contains($ov, 'BrokerAccount::find'));
 
 echo "\nRESULTADO: " . ($fails === 0 ? 'TODO OK' : "{$fails} FALLO(S)") . "\n";
 exit($fails === 0 ? 0 : 1);
