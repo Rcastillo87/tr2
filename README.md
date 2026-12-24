@@ -89,7 +89,7 @@ python-engine/
 resources/views/                           Blade (param-search/, notifications/, layouts/bell*)
 routes/web.php · routes/console.php        rutas y tareas programadas
 tests/Forensic/                            pruebas forenses (ver §7)
-docs/PROMPT_MAESTRO.md                     instrucciones para quien retome el proyecto (V7.3)
+docs/PROMPT_MAESTRO.md                     instrucciones para quien retome el proyecto (V7.8)
 docs/BITACORA.md                           bitácora de cambios (incluye base de datos y servidor)
 docs/CERTIFICACION_AUDITORIA.md            estado de los 70 hallazgos de las auditorías externas (parche y prueba de cada uno)
 docs/DECISIONES_DUENO.md                   decisiones del dueño vigentes (consultar antes de preguntar; no se cambian sin su pedido)
@@ -150,7 +150,7 @@ Tick cada minuto (`PaperTradingTickJob`, único). Misma estrategia, comisión, s
 - **Límites de riesgo por cuenta** (pérdida máxima del mes y trades abiertos; pausa de 1–30 días al llegar a la pérdida máxima y opción «sin límite», D-66), editables por el dueño en `/trading/accounts`. **Avisos de broker** (`broker_events`) en la campana del dueño.
 
 ### Data Collector (`/collector`)
-- 12 monedas (BTC, ETH, SOL, XRP, ZEC, HYPE, ENA, DOGE, SUI, NEAR, 1000PEPE, LINK) × 1m, 5m, 15m, 1h, 2h, 4h, 1D = **84 series**, historia desde 2024-06-01 (BNB desactivado; sus velas se conservan).
+- 12 monedas (BTC, ETH, SOL, XRP, ZEC, HYPE, ENA, DOGE, SUI, NEAR, 1000PEPE, LINK) × 1m, 5m, 15m, 1h, 2h, 4h, 1D = **84 series**, historia desde 2024-06-01 (BNB estuvo desactivada y volvió en diciembre: la lista vigente es la de `/collector`).
 - Cada minuto: `CollectOhlcvDataJob` → `/v1/collector/run` (4 series en paralelo, UPSERT; nunca dos corridas a la vez).
 - **Funding:** la reparación diaria de las 04:00 lo pone al día para las monedas activas; si una pasa de 30 h sin funding, aviso «Funding atrasado» en la campana (se cierra solo).
 - **Vigilante** (`collector:watchdog`, cron cada 5 min, no depende de Horizon): revisa el motor, el atraso real de cada serie y si la cola corre el collector. Si algo se atrasa, corre el collector directo. Reinicia el motor o Horizon tras 3 revisiones seguidas con falla (máximo 1 vez cada 30 min por servicio) si está habilitado en `.env`.
@@ -353,6 +353,7 @@ En `tests/Forensic/`. Las `.py` se corren desde `python-engine/` (`venv/bin/pyth
 | `secrets_exposure_test.py`, `safe_log_body_test.php` | Las claves del broker no salen en un 422 del motor ni en `laravel.log`; el motor no usa el `APP_KEY` de Laravel (R-05, R-07) |
 | `live_trades_delete_static_test.php`, `real_config_gate_test.php`* (sección G) | No se borra una suscripción ni una cuenta con operaciones abiertas o sin confirmar (`orphaned`) (R-04) |
 | `dashboard_prices_static_test.php` | Precios del dashboard: una consulta acotada para todas las monedas (R-03, D-126); una falla de precios en vivo no se guarda en caché (R-15) |
+| `search_speed_parity_test.py` | La búsqueda rápida da lo mismo que la regla minuto a minuto y no prueba menos (D-127) |
 | `overview_test.php` | Vista general por perfil: fechas de Colombia, sumas, curva y caída, calendario, meses, riesgo y qué recibe cada perfil (D-126) |
 | `manual_position_test.py` | Con una posición manual en la moneda el bot no abre; al cerrarse evalúa la señal vigente (D-19). D-18 en `broker_events_test.py` D4–D5 |
 | `backtest_gaps_test.py` | Huecos en las velas: el backtest corre igual y el Log de Errores dice cuántos y el mayor, con fechas (D-36) |
@@ -400,7 +401,7 @@ En `tests/Forensic/`. Las `.py` se corren desde `python-engine/` (`venv/bin/pyth
 
 \* Integración: Laravel + base real dentro de una transacción que se revierte; corren al instalar su parche.
 
-Regresión oficial (110 Python + 79 PHP, al 24-dic, desde p199): lista en `docs/CERTIFICACION_AUDITORIA.md`.
+Regresión oficial (111 Python + 79 PHP, al 24-dic, desde p200): lista en `docs/CERTIFICACION_AUDITORIA.md`.
 
 ---
 

@@ -28,75 +28,48 @@ def calculate_metrics(trades: list[dict], initial_balance: float = 10000.0) -> d
     if not trades:
         return _empty_metrics()
 
-    df = pd.DataFrame(trades)
+    # p200: con arreglos de numpy (la búsqueda llama a esto miles de veces); mismos números que con pandas
+    # (tests/Forensic/reference/metrics_ref.py)
+    pnl = np.array([t['pnl'] for t in trades], dtype=float)
+    win = pnl > 0
+    wins, losses = pnl[win], pnl[~win]
+    total_trades = len(pnl)
 
-    total_trades = len(df)
-    wins   = df[df['pnl'] > 0]
-    losses = df[df['pnl'] <= 0]
-
-    win_rate = len(wins) / total_trades * 100 if total_trades > 0 else 0.0
-
-    gross_profit = wins['pnl'].sum()
-    gross_loss   = abs(losses['pnl'].sum())
-
+    win_rate = len(wins) / total_trades * 100
+    gross_profit = wins.sum()
+    gross_loss   = abs(losses.sum())
     profit_factor = (gross_profit / gross_loss) if gross_loss > 0 else float('inf') if gross_profit > 0 else 0.0
-
-    avg_win  = wins['pnl'].mean() if len(wins) > 0 else 0.0
-    avg_loss = losses['pnl'].mean() if len(losses) > 0 else 0.0
+    avg_win  = wins.mean() if len(wins) else 0.0
+    avg_loss = losses.mean() if len(losses) else 0.0
 
     # Promedios en % reales (relativos al balance en el momento del trade),
     # para no confundir con el monto absoluto en USDT (que crece por compounding)
-    avg_win_pct  = wins['pnl_pct'].mean() if len(wins) > 0 and 'pnl_pct' in wins.columns else 0.0
-    avg_loss_pct = losses['pnl_pct'].mean() if len(losses) > 0 and 'pnl_pct' in losses.columns else 0.0
+    avg_win_pct = avg_loss_pct = 0.0
+    if 'pnl_pct' in trades[0]:
+        pct = np.array([t['pnl_pct'] for t in trades], dtype=float)
+        avg_win_pct  = pct[win].mean() if len(wins) else 0.0
+        avg_loss_pct = pct[~win].mean() if len(losses) else 0.0
 
     # Expectancy: ganancia promedio esperada por operación
-    expectancy = (df['pnl'].mean())
+    expectancy = pnl.mean()
 
     # Equity curve para Sharpe y Drawdown
-    equity = initial_balance + df['pnl'].cumsum()
-    equity_with_start = pd.concat([pd.Series([initial_balance]), equity], ignore_index=True)
-
-    # Sharpe con retornos PERIODICOS (diarios), no por trade.
-    # Anualizar por trade con sqrt(252) es incorrecto: asume un trade por dia
-    # habil, lo cual infla el Sharpe ~2-3x cuando hay pocos trades por anio.
-    sharpe_ratio = 0.0
-    try:
-        if 'exit_time' in df.columns and len(df) >= 2:
-            df_s = df.copy()
-            df_s['exit_dt'] = pd.to_datetime(df_s['exit_time'])
-            daily_pnl = df_s.groupby(df_s['exit_dt'].dt.date)['pnl'].sum()
-            # Todos los días del período (los días sin cierres cuentan como 0%): sin esto el
-            # Sharpe solo veía días con operaciones y salía inflado.
-            all_days = pd.date_range(daily_pnl.index.min(), daily_pnl.index.max(), freq='D').date
-            daily_pnl = daily_pnl.reindex(all_days, fill_value=0.0)
-            if len(daily_pnl) >= 2:
-                equity_prev = initial_balance + daily_pnl.cumsum().shift(1, fill_value=0.0)
-                daily_returns = daily_pnl / equity_prev
-                std = daily_returns.std()
-                if std > 1e-8:
-                    sharpe_ratio = (daily_returns.mean() / std) * np.sqrt(365)
-                    sharpe_ratio = float(np.clip(sharpe_ratio, -100, 100))
-    except Exception:
-        sharpe_ratio = 0.0
+    equity = np.concatenate([[float(initial_balance)], initial_balance + np.cumsum(pnl)])
+    sharpe_ratio = _daily_sharpe(trades, pnl, initial_balance)
 
     # Max Drawdown
-    running_max = equity_with_start.cummax()
-    drawdown = (equity_with_start - running_max) / running_max * 100
-    max_drawdown = abs(drawdown.min())
+    running_max = np.maximum.accumulate(equity)
+    max_drawdown = abs(((equity - running_max) / running_max * 100).min())
 
     # Win rate por régimen (si está disponible)
     win_rate_by_regime = {}
-    if 'regime' in df.columns:
-        for regime in df['regime'].dropna().unique():
-            regime_trades = df[df['regime'] == regime]
-            regime_wins   = regime_trades[regime_trades['pnl'] > 0]
-            win_rate_by_regime[regime] = {
-                "trades":   len(regime_trades),
-                "win_rate": round(len(regime_wins) / len(regime_trades) * 100, 2) if len(regime_trades) > 0 else 0.0,
-                "pnl":      round(float(regime_trades['pnl'].sum()), 2),
-            }
+    regimes = [t.get('regime') for t in trades]
+    for regime in dict.fromkeys(r for r in regimes if r is not None):
+        mask = np.array([r == regime for r in regimes])
+        n, w = int(mask.sum()), int((mask & win).sum())
+        win_rate_by_regime[regime] = {"trades": n, "win_rate": round(w / n * 100, 2), "pnl": round(float(pnl[mask].sum()), 2)}
 
-    final_balance = float(equity_with_start.iloc[-1])
+    final_balance = float(equity[-1])
     total_return_pct = (final_balance - initial_balance) / initial_balance * 100
 
     return {
@@ -112,8 +85,8 @@ def calculate_metrics(trades: list[dict], initial_balance: float = 10000.0) -> d
         "expectancy":        round(float(expectancy), 2),
         "sharpe_ratio":      round(float(sharpe_ratio), 2),
         "max_drawdown_pct":  round(float(max_drawdown), 2),
-        "total_pnl":         round(float(df['pnl'].sum()), 2),
-        "total_funding":     round(float(df['funding'].sum()), 2) if 'funding' in df.columns else 0.0,  # + = pagado
+        "total_pnl":         round(float(pnl.sum()), 2),
+        "total_funding":     round(sum(float(t.get('funding') or 0.0) for t in trades), 2),  # + = pagado
         "gross_profit":      round(float(gross_profit), 4),   # para el PF combinado de varios símbolos
         "gross_loss":        round(float(gross_loss), 4),
         "total_return_pct":  round(float(total_return_pct), 2),
@@ -121,6 +94,30 @@ def calculate_metrics(trades: list[dict], initial_balance: float = 10000.0) -> d
         "final_balance":     round(final_balance, 2),
         "win_rate_by_regime": win_rate_by_regime,
     }
+
+
+def _daily_sharpe(trades: list[dict], pnl: np.ndarray, initial_balance: float) -> float:
+    """
+    Sharpe con retornos PERIODICOS (diarios), no por trade: anualizar por trade con sqrt(252) asume un trade por dia
+    habil, lo cual infla el Sharpe ~2-3x cuando hay pocos trades por anio. Cuentan todos los días del período (los días
+    sin cierres, 0 %): sin esto solo veía días con operaciones y salía inflado.
+    """
+    if len(trades) < 2 or 'exit_time' not in trades[0]:
+        return 0.0
+    try:
+        times = [t['exit_time'] for t in trades]
+        if not all(hasattr(x, 'toordinal') for x in times):
+            times = list(pd.to_datetime(pd.Series(times)))
+        days = np.array([x.toordinal() for x in times])
+        daily = np.bincount(days - days.min(), weights=pnl)
+        if len(daily) < 2:
+            return 0.0
+        equity_prev = initial_balance + np.concatenate([[0.0], np.cumsum(daily)[:-1]])
+        returns = daily / equity_prev
+        std = returns.std(ddof=1)
+        return float(np.clip(returns.mean() / std * np.sqrt(365), -100, 100)) if std > 1e-8 else 0.0
+    except Exception:
+        return 0.0
 
 
 def _empty_metrics() -> dict:

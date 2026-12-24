@@ -126,7 +126,7 @@ def same(a, b):
     return ''
 
 
-def compare(label, make, df, minute_df, funding, trade_from):
+def compare(label, make, df, minute_df, funding, trade_from, shared=None):
     global T_REF, T_NEW
     t = time.time()
     r1 = RefEngine(strategy=make(), df=df, initial_balance=10000.0, risk_per_trade_pct=1.0, minute_df=minute_df,
@@ -134,7 +134,7 @@ def compare(label, make, df, minute_df, funding, trade_from):
     T_REF += time.time() - t
     t = time.time()
     r2 = BacktestEngine(strategy=make(), df=df, initial_balance=10000.0, risk_per_trade_pct=1.0, minute_df=minute_df,
-                        trade_from=trade_from, funding=funding).run()
+                        trade_from=trade_from, funding=funding, shared=shared).run()
     T_NEW += time.time() - t
     r2['metrics'].pop('max_drawdown_floating_pct', None)   # Fase 12 · 4A: métrica nueva (la referencia V3 no la tiene)
     d = same(r1, break_even_as_stop_loss(exit_minute_as_bar(without_end_of_data(r2), r1), r1))

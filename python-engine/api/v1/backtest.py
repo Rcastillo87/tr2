@@ -9,6 +9,7 @@ import asyncpg
 from db import get_pool as shared_get_pool
 import pandas as pd
 import logging
+import math
 from dataclasses import dataclass, field
 import os
 from typing import Optional
@@ -236,21 +237,23 @@ def build_monthly_breakdown(trades: list[dict], initial_balance: float,
         for p in pd.period_range(start.replace(tzinfo=None), (end - timedelta(seconds=1)).replace(tzinfo=None), freq='M'):
             rows[str(p)] = {"month": str(p), "total_trades": 0, "wins": 0, "losses": 0,
                             "win_rate": 0.0, "total_pnl": 0.0, "total_pnl_pct": 0.0}
-    if trades:
-        df = pd.DataFrame(trades)
-        df['month'] = pd.to_datetime(df['entry_time'], utc=True).dt.strftime('%Y-%m')
-        for month, group in df.groupby('month'):
-            total = len(group)
-            wins = int((group['pnl'] > 0).sum())
-            rows[month] = {
-                "month":         month,
-                "total_trades":  int(total),
-                "wins":          wins,
-                "losses":        int(total - wins),
-                "win_rate":      round(wins / total * 100, 2) if total else 0.0,
-                "total_pnl":     round(float(group['pnl'].sum()), 4),
-                "total_pnl_pct": round(float(group['pnl_pct'].sum()), 4),
-            }
+    groups: dict[str, list[dict]] = {}
+    for t in trades:
+        ts = pd.Timestamp(t['entry_time'])
+        ts = ts.tz_convert('UTC') if ts.tzinfo is not None else ts
+        groups.setdefault(f"{ts.year:04d}-{ts.month:02d}", []).append(t)
+    for month, group in groups.items():
+        total = len(group)
+        wins = sum(1 for t in group if t['pnl'] > 0)
+        rows[month] = {
+            "month":         month,
+            "total_trades":  total,
+            "wins":          wins,
+            "losses":        total - wins,
+            "win_rate":      round(wins / total * 100, 2),
+            "total_pnl":     round(math.fsum(t['pnl'] for t in group), 4),
+            "total_pnl_pct": round(math.fsum(t['pnl_pct'] for t in group), 4),
+        }
     return [rows[k] for k in sorted(rows)]
 
 

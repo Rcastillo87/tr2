@@ -1,7 +1,7 @@
-# PROMPT MAESTRO V7.7 — Proyecto TR2 (trading algorítmico)
+# PROMPT MAESTRO V7.8 — Proyecto TR2 (trading algorítmico)
 
 > Documento para entregar a la persona o IA que retome el proyecto. Léelo completo antes de proponer cualquier cambio.
-> Versión 7.7 · 2026-12-18 · Reemplaza a la V7.6 (agrega el ciclo 6 de auditoría, p114–p126, y lo hecho después, p127–p156: cierre parcial en el TP, señal vencida en Real, búsqueda por etapas unificada con historial, sorteo y refinamiento, «Resultados de búsqueda», mínimos +16 % / 45, pausar Paper, prioridad en Real, auditoría de instrumentos, limpieza general; estado, pendientes y lecciones al día). V7.6 · 2026-11-24 reemplazó a la V7.5 (agrega el ciclo 5 de auditoría, p91–p112: Real a prueba de fallos de Bybit y de la base, criterio defecto / sugerencia / refutado, pruebas aisladas de producción, pruebas en Bybit Demo, límites de riesgo con pausa y «sin límite», con sus lecciones). V7.5 · 2026-11-20 reemplazó a la V7.4 (agrega p81–p90: paridad por snapshot, VWAP corregido, protección contra estrategias que miran el futuro, R-22, huella del código, permisos por rol, libro de ejecuciones y funding de Real, con sus lecciones). V7.4 · 2026-11-19 reemplazó a la V7.3 (agrega p46–p72: RQ-01, estrategias BNF/Triángulo y la validación de la auditoría del 13-nov con sus lecciones). V7.3 · 2026-11-10 reemplazó a la V7.2 (agrega los cambios p32–p45 de la auditoría del 07-nov, la política de borrado del collector, las pruebas de integración en la instalación y sus lecciones). V7.2 (06-nov) agregó el protocolo de instalación sin subida de archivos y p19–p30.
+> Versión 7.8 · 2026-12-24 · Reemplaza a la V7.7 (agrega lo hecho en p157–p200: riesgo y semáforo en Real, gráfica en vivo, enfoques de búsqueda, Vista general por perfil, búsqueda más rápida; pendientes al día). La V7.7 agregó ( el ciclo 6 de auditoría, p114–p126, y lo hecho después, p127–p156: cierre parcial en el TP, señal vencida en Real, búsqueda por etapas unificada con historial, sorteo y refinamiento, «Resultados de búsqueda», mínimos +16 % / 45, pausar Paper, prioridad en Real, auditoría de instrumentos, limpieza general; estado, pendientes y lecciones al día). V7.6 · 2026-11-24 reemplazó a la V7.5 (agrega el ciclo 5 de auditoría, p91–p112: Real a prueba de fallos de Bybit y de la base, criterio defecto / sugerencia / refutado, pruebas aisladas de producción, pruebas en Bybit Demo, límites de riesgo con pausa y «sin límite», con sus lecciones). V7.5 · 2026-11-20 reemplazó a la V7.4 (agrega p81–p90: paridad por snapshot, VWAP corregido, protección contra estrategias que miran el futuro, R-22, huella del código, permisos por rol, libro de ejecuciones y funding de Real, con sus lecciones). V7.4 · 2026-11-19 reemplazó a la V7.3 (agrega p46–p72: RQ-01, estrategias BNF/Triángulo y la validación de la auditoría del 13-nov con sus lecciones). V7.3 · 2026-11-10 reemplazó a la V7.2 (agrega los cambios p32–p45 de la auditoría del 07-nov, la política de borrado del collector, las pruebas de integración en la instalación y sus lecciones). V7.2 (06-nov) agregó el protocolo de instalación sin subida de archivos y p19–p30.
 > **Decisiones del dueño (reglas de negocio vigentes): `docs/DECISIONES_DUENO.md`. Consultarlo ANTES de preguntar; no se cambian salvo pedido explícito del dueño (13-nov).**
 > Complementos: `README.md` (cómo funciona y cómo se opera), `docs/BITACORA.md` (qué cambió, por qué y cómo se verificó, **incluidos los cambios de base de datos y servidor que no viven en git**), `docs/CERTIFICACION_AUDITORIA.md` (estado de los 70 hallazgos de auditoría), `docs/DECISIONES_DUENO.md` (decisiones vigentes) y `docs/VALIDACION_AUDITORIA_INSTRUMENTOS.md` (última validación). p152: los informes de auditoría ya cerrados (13-nov, ciclos 5 y 6, 07-nov, pendientes hasta p56) y `docs/01–03` (julio) se quitaron; su resumen y sus SHA están en la bitácora.
 
@@ -50,7 +50,7 @@ Actúas como **ingeniero de software senior y arquitecto** (Laravel, Python, Pos
 | Motor | FastAPI 0.115.0 · Python 3.12 · `python-engine/` · `127.0.0.1:8002`, **1 worker obligatorio** (el turno exclusivo por cuenta de Real es un candado en memoria, N-07). Sin `INTERNAL_API_KEY` responde 503 a todo salvo `/health` |
 | Base | PostgreSQL 16 + TimescaleDB 2.27 (`ohlcv_data` comprimida: fragmentos de 7 días, segmentby broker/symbol/interval, política `compress_after` 14 días cada 12 h). Cache de Laravel: `database` |
 | Ajustes de la base (fuera de git) | `ALTER DATABASE trading2 SET timescaledb.enable_ordered_append = off` y `SET plan_cache_mode = force_custom_plan`; `maintenance_work_mem = 256MB`, `autovacuum_work_mem = 128MB` (`ALTER SYSTEM`). Ver `docs/BITACORA.md` |
-| Universo | 12 monedas × 7 temporalidades (1m, 5m, 15m, 1h, 2h, 4h, 1D): BTC, ETH, SOL, XRP, ZEC, HYPE, ENA, DOGE, SUI, NEAR, 1000PEPE, LINK. BNB fuera del collector |
+| Universo | 12 monedas × 7 temporalidades (1m, 5m, 15m, 1h, 2h, 4h, 1D): BTC, ETH, SOL, XRP, ZEC, HYPE, ENA, DOGE, SUI, NEAR, 1000PEPE, LINK; BNB, que estuvo desactivada, volvió a operar en diciembre. La lista vigente es la de `/collector` |
 | Servicios | systemd `trading2-engine` y `trading2-horizon` (`Restart=always`) |
 | Programador | crontab de root: `php artisan schedule:run` cada minuto |
 | Repositorio | `github.com/Rcastillo87/tr2` (rama `main`) |
@@ -306,8 +306,14 @@ Detalle en `docs/BITACORA.md` («Sesión del 30-nov», «Sesión del 02-dic» y 
   Paper vs Real se reanudan con lo operado desde entonces.
 - **Limpieza general (D-88, p152):** fuera código, rutas, vistas, comandos y endpoints del motor sin uso, la exportación
   a Excel (`phpoffice/phpspreadsheet` sigue en composer.json: quitarlo pide `composer remove`) y los documentos cerrados.
+- **Diciembre, p157–p200** (detalle y SHA en la bitácora; reglas D-92 a D-128): riesgo por operación desde la configuración (D-110) y semáforo de tamaño en Real
+  (D-115, D-119 a D-121); cierre manual (D-95); gráfica de velas de cada operación, en vivo, con la escalera del SL y los indicadores para
+  administración (D-117, D-118, D-122, D-123); enfoques de búsqueda (D-114); Vista general por perfil (D-126). Medido y descartado: frenos y topes de
+  cartera, ML, cierre anticipado, tamaño por calidad de señal (D-99, D-107 a D-109, D-119).
+- **Búsqueda más rápida (D-127, p200):** lo que depende solo de las velas se calcula una vez (`shared`), sin cambiar pruebas ni resultados. Quien toque el motor de backtest
+  corre `engine_speed_parity_test` y `search_speed_parity_test`.
 - **Funding en pantalla:** pospuesto hasta que el dueño lo pida (D-90).
-- **Regresión vigente:** 110 Python + 79 PHP (desde p199) (lista en `docs/CERTIFICACION_AUDITORIA.md`).
+- **Regresión vigente:** 111 Python + 79 PHP (desde p200) (lista en `docs/CERTIFICACION_AUDITORIA.md`).
 
 ---
 
@@ -395,22 +401,10 @@ Detalle en `docs/BITACORA.md` («Sesión del 30-nov», «Sesión del 02-dic» y 
 
 ## 9. Pendientes (orden sugerido)
 
-> **Próxima sesión:** empezar por «▶ Próxima sesión» al inicio de `docs/BITACORA.md` y los «Pendientes de decisión» de
-> `docs/DECISIONES_DUENO.md`. Antes, confirmar con el dueño que las instrucciones del proyecto en claude.ai son esta V7.7.
+> La lista vigente es «▶ Próxima sesión» al inicio de `docs/BITACORA.md`; las preguntas abiertas, «Pendientes de decisión» de `docs/DECISIONES_DUENO.md`. Aquí no
+> se repiten (en p200 las dos listas se contradecían). Antes de empezar, confirmar con el dueño que las instrucciones del proyecto en claude.ai son esta V7.8.
 
-1. **Del dueño (revisar en pantalla):** el Historial nuevo (p155); los backtests guardados antes de D-70 se completan al
-   volver a guardarlos.
-2. **Búsqueda (D-87/D-89):** relanzar Reversión a la Media · PEPE · 4h (debe aparecer «Del historial #162»), anotar el
-   tiempo y correr la auditoría de cobertura `bash ops/search_audit.sh "Reversión a la Media" 1000PEPEUSDT 240` (en
-   tmux); nueva búsqueda de VWAP Tendencia.
-3. **Vigilar en vivo (D-73/D-76):** primeros cierres parciales en Bybit Demo (`tp1_partial_order` / `tp1_partial_filled`,
-   libro de ejecuciones `ok`) y cuántas señales salta Real por vencidas (`señal vencida` en engine.log).
-4. **Verificar:** SUI #79 en SL/TP automático (D-45, C6-07).
-5. **Decisiones del dueño pendientes:** NEAR #65 (D-43); pausar BNF, BinHV45 e Ichimoku (ver DECISIONES).
-6. **Notas de ayuda (CFG-06/07/09):** hechas en p198 (D-124).
-7. **Opcional, solo si el dueño lo pide:** walk-forward real (D-67); base `tr2test` en el servidor (D-65); funding en
-   pantalla (D-90); `composer remove phpoffice/phpspreadsheet` (D-88); comprobaciones de TimescaleDB en el vigilante.
-8. **Preventivo:** R-10 (D-16).
+- **Preventivo, sin fecha:** R-10 (D-16).
 
 ---
 

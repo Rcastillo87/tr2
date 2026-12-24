@@ -17,6 +17,8 @@ Costos: comisión en entrada y salida + slippage por lado en TODAS las ejecucion
 Rendimiento (mismos resultados, bit a bit, que la referencia tests/Forensic/reference/engine_v3_ref.py):
 velas sin posición ni señal sin trabajo, índices de 1m precalculados, _scan salta en bloque (numpy) los minutos
 donde no puede pasar nada y aplica la regla de _step minuto a minuto desde cada evento.
+p200: con el máximo y el mínimo de los minutos de cada vela se sabe sin recorrerlos si puede pasar algo (_quiet), y lo que solo
+depende de las velas (fechas, régimen, ATR, minutos de cada vela) se calcula una vez por búsqueda (shared).
 """
 
 import logging
@@ -88,9 +90,13 @@ class BacktestEngine:
         minute_df: pd.DataFrame | None = None,
         trade_from=None,
         funding=None,
+        shared: dict | None = None,
     ):
+        # p200: dict del llamador para reutilizar entre backtests lo que solo depende de las velas. Contrato: mismas velas (y
+        # las de las señales iguales a ellas), mismo 1m, temporalidad y trade_from. Sin él, cada backtest calcula lo suyo.
+        self._shared            = shared
         self.strategy           = strategy
-        self.df                 = df.reset_index(drop=True).copy()
+        self.df                 = df.reset_index(drop=True).copy() if shared is None else df
         self.initial_balance    = initial_balance
         self.balance            = initial_balance
         self.risk_per_trade_pct = risk_per_trade_pct
@@ -128,6 +134,56 @@ class BacktestEngine:
             self._m_time, self._m_high, self._m_low, self._m_close = _minute_arrays(minute_df)
 
     # ─────────────────────────────── helpers ───────────────────────────────
+
+    def _once(self, key, make):
+        """make() una sola vez por `shared` (p200); sin él, siempre."""
+        if self._shared is None:
+            return make()
+        if key not in self._shared:
+            self._shared[key] = make()
+        return self._shared[key]
+
+    def _minute_ranges(self) -> tuple:
+        """(desde, hasta, máximo, mínimo) de las velas de 1m de cada vela principal: [desde, hasta) en _m_time. El máximo y
+        el mínimo solo valen en las velas con todos sus minutos."""
+        lo = np.searchsorted(self._m_time, self._bar_t, side='left')
+        hi = np.searchsorted(self._m_time, self._bar_t + np.timedelta64(int(self.interval_minutes), 'm'), side='left')
+        cuts = np.column_stack([lo, hi]).ravel()   # reduceat: [lo, hi) en las posiciones pares
+        top = np.maximum.reduceat(np.append(self._m_high, np.nan), cuts)[::2]
+        low = np.minimum.reduceat(np.append(self._m_low, np.nan), cuts)[::2]
+        return lo, hi, top, low
+
+    def _quiet(self, pos: dict, high: float, low: float, atr: float | None) -> bool:
+        """
+        True si en una vela cuyos minutos no pasan de `high` ni bajan de `low` no puede pasar nada: ni SL, ni TP, ni
+        break-even, ni un movimiento del trailing (lo mismo que _next_event = None, mirando solo los extremos: cada condición
+        crece con el precio). Ante cualquier duda (trailing propio o escalonado, precio vacío) False: se recorre.
+        """
+        if not self._fast_trailing or self._trail_mode == 'stepped' or not (low <= high):
+            return False
+        long = pos['side'] == 'long'
+        sl, tp, be_level, entry = pos['sl'], pos['tp1'], pos['be_level'], pos['entry_price']
+        if (low <= sl) if long else (high >= sl):
+            return False
+        if tp is not None and ((high >= tp) if long else (low <= tp)):
+            return False
+        if not pos['be_activated'] and ((high >= be_level) if long else (low <= be_level)):
+            return False
+        if self._trail_mode is None or not self._trailing_on(pos):
+            return True
+        price = high if long else low
+        gain = (price - entry) / entry * 100 if long else (entry - price) / entry * 100
+        if gain <= self._trail_buf:
+            return True
+        if round(sl, 8) != sl:
+            return False
+        if self._trail_mode == 'fixed':
+            d = entry * self.strategy.trailing_distance_pct / 100
+        elif atr and atr > 0:
+            d = atr * self.strategy.trailing_atr_mult
+        else:
+            return True   # ATR sin valor: el trailing no propone nada
+        return not (price - d > sl if long else price + d < sl)
 
     def _fill(self, price: float, side: str, is_entry: bool) -> float:
         """Precio ejecutado con slippage en contra (compra más cara, venta más barata)."""
@@ -251,6 +307,9 @@ class BacktestEngine:
             if not block:
                 j = 0
             else:
+                done = self._trail_sweep(pos, highs[k:], lows[k:], long, entry, tp, be_level, mode, buf, atr)
+                if done is not None:
+                    return (None, None, None) if done[0] is None else (k + done[0], done[1], done[2])
                 j = self._next_event(pos, highs[k:], lows[k:], long, entry, tp, be_level, mode, buf, atr)
                 if j is None:
                     return None, None, None
@@ -292,6 +351,48 @@ class BacktestEngine:
                 k += 1
                 break              # vuelve al salto en bloque con el SL actualizado
         return None, None, None
+
+    def _trail_sweep(self, pos: dict, hs: np.ndarray, ls: np.ndarray, long: bool, entry: float, tp, be_level: float,
+                     mode, buf: float, atr: float | None) -> tuple | None:
+        """
+        p200: el resto de la vela de una sola pasada con trailing fijo o ATR (antes, un salto por cada movimiento del SL). El SL
+        vigente en cada minuto es el mayor entre el de partida y los candidatos de los minutos ANTERIORES; sale en el
+        primero que lo toca (o que toca el TP: el SL manda en el mismo minuto). Deja pos como la regla minuto a minuto y
+        devuelve (índice o None, nivel, motivo). None = no aplica y sigue el camino de siempre: otro trailing, break-even por
+        activarse en este tramo, SL sin redondear, o un precio tan pegado al SL que el redondeo a 8 decimales decide.
+        """
+        if mode not in ('fixed', 'atr'):
+            return None
+        sl = pos['sl']
+        if round(sl, 8) != sl or (not pos['be_activated'] and ((hs >= be_level).any() if long else (ls <= be_level).any())):
+            return None
+        prices, against = (hs, ls) if long else (ls, hs)
+        gain = ((prices - entry) / entry * 100) if long else ((entry - prices) / entry * 100)
+        cand = self._trail_candidates(long, entry, prices, gain, atr)
+        if cand is None:
+            return None
+        worst = -np.inf if long else np.inf
+        best = (np.maximum if long else np.minimum).accumulate(np.where(gain > buf, cand, worst))
+        before = np.empty(len(best))   # SL vigente al empezar cada minuto
+        before[0], before[1:] = sl, best[:-1]
+        before = np.maximum(before, sl) if long else np.minimum(before, sl)
+        gap = (against - before) if long else (before - against)
+        hit = gap <= 0
+        if tp is not None:
+            at_tp = (hs >= tp) if long else (ls <= tp)
+            hit = hit | at_tp
+        j = int(hit.argmax())
+        out = bool(hit[j])
+        if (np.abs(gap[1:j + 1] if out else gap[1:]) <= 2e-8).any():
+            return None
+        last = best[j - 1] if out and j else (worst if out else best[-1])
+        new_sl = (max if long else min)(sl, round(float(last), 8)) if np.isfinite(last) else sl
+        if new_sl != sl:
+            pos['sl'] = new_sl
+            pos['trailing_applied'] = True
+        if not out:
+            return None, None, None
+        return (j, pos['sl'], self._stop_reason(pos)) if gap[j] <= 0 else (j, tp, 'take_profit_1')
 
     def _next_event(self, pos: dict, hs: np.ndarray, ls: np.ndarray, long: bool, entry: float, tp, be_level: float,
                     mode, buf: float, atr: float | None) -> int | None:
@@ -420,18 +521,17 @@ class BacktestEngine:
 
         df = s.with_levels(s.compute_signals(self.df))   # D-45: niveles automáticos (si el modo está activo)
         n = len(df)
-        times  = pd.to_datetime(df['time'])
+        times  = self._once('times', lambda: pd.to_datetime(df['time']))
         opens  = df['open'].to_numpy(dtype=float)
         highs  = df['high'].to_numpy(dtype=float)
         lows   = df['low'].to_numpy(dtype=float)
         closes = df['close'].to_numpy(dtype=float)
-        self._bar_t = pd.to_datetime(df['time'], utc=True).dt.tz_convert(None).to_numpy(dtype='datetime64[ns]')
+        self._bar_t = self._once('bar_t', lambda: pd.to_datetime(df['time'], utc=True).dt.tz_convert(None).to_numpy(dtype='datetime64[ns]'))
         self._bar_open = opens
-        bar_times = list(times)   # Timestamps (lo mismo que times.iloc[i], sin el costo de pandas por vela)
-        m_lo = m_hi = m_full = None   # velas de 1m de cada vela grande: [m_lo[i], m_hi[i]) en _m_time
+        bar_times = self._once('bar_times', lambda: list(times))   # Timestamps (lo mismo que times.iloc[i], sin el costo de pandas por vela)
+        m_lo = m_hi = m_full = m_top = m_low = None   # velas de 1m de cada vela grande: [m_lo[i], m_hi[i]) en _m_time
         if self._m_time is not None:
-            m_lo = np.searchsorted(self._m_time, self._bar_t, side='left')
-            m_hi = np.searchsorted(self._m_time, self._bar_t + np.timedelta64(int(self.interval_minutes), 'm'), side='left')
+            m_lo, m_hi, m_top, m_low = self._once('minutes', self._minute_ranges)
             # NUEVO-01: una vela a la que le faltan minutos no está cubierta: se evalúa como vela completa con SL
             # primero (igual que sin 1m, y que Paper ante un hueco permanente). Revisar solo los minutos presentes
             # podía no ver un SL tocado en los que faltan.
@@ -444,13 +544,13 @@ class BacktestEngine:
         if self.regime_data:
             regimes = np.array([self.regime_data.get(str(t), "TRENDING") for t in df['time']])
         else:
-            regimes = compute_regimes(df, getattr(s, 'regime_adx_trending', 25),
-                                      getattr(s, 'regime_adx_ranging', 20),
-                                      getattr(s, 'regime_ambiguous_as', 'RANGING'))
+            limits = (getattr(s, 'regime_adx_trending', 25), getattr(s, 'regime_adx_ranging', 20),
+                      getattr(s, 'regime_ambiguous_as', 'RANGING'))
+            regimes = self._once(('regimes', *limits), lambda: compute_regimes(df, *limits))
 
         needs_atr = getattr(s, 'volatility_protection_mode', None) is not None or getattr(s, 'trailing_mode', None) == 'atr'
-        atr = calculate_atr(df).to_numpy() if needs_atr else None
-        atr_avg = pd.Series(atr).rolling(50).mean().to_numpy() if needs_atr else None
+        atr = self._once('atr', lambda: calculate_atr(df).to_numpy()) if needs_atr else None
+        atr_avg = self._once('atr_avg', lambda: pd.Series(atr).rolling(50).mean().to_numpy()) if needs_atr else None
 
         first_trade_idx = 1
         if self.trade_from is not None:  # velas previas: solo calentamiento de indicadores
@@ -459,7 +559,7 @@ class BacktestEngine:
                 tf = tf.tz_localize('UTC')
             elif times.dt.tz is None and tf.tzinfo is not None:
                 tf = tf.tz_convert('UTC').tz_localize(None)
-            first_trade_idx = max(1, int((times < tf).sum()))
+            first_trade_idx = self._once('first', lambda: max(1, int((times < tf).sum())))
         if m_full is not None:
             self.minute_fallback_bars = int((~m_full[first_trade_idx:]).sum())
         step = timedelta(minutes=self.interval_minutes)
@@ -524,7 +624,10 @@ class BacktestEngine:
             bar_atr = float(atr[i]) if needs_atr and not np.isnan(atr[i]) else None  # al cierre de i
             level = reason = exit_span = scan_k = None
             a, b = (int(m_lo[i]), int(m_hi[i])) if m_lo is not None else (0, 0)
-            if a < b and m_full[i]:
+            inside = a < b and m_full[i]   # la vela tiene todos sus minutos
+            if inside and self._quiet(pos, m_top[i], m_low[i], trail_atr):
+                pass   # ningún minuto de esta vela puede cerrar la posición ni mover el SL
+            elif inside:
                 k0 = a
                 while k0 < b:
                     k, level, reason = self._scan(pos, self._m_high[k0:b], self._m_low[k0:b], trail_atr)
@@ -564,9 +667,10 @@ class BacktestEngine:
             # Drawdown flotante de esta vela: peor precio hasta la salida (con 1m, los minutos hasta el que la disparó;
             # una salida por SL no se vive más allá del nivel de salida)
             long_pos = pos['side'] == 'long'
-            if a < b and m_full[i]:
-                hi_end = a + scan_k + 1 if scan_k is not None else b
-                worst = self._m_low[a:hi_end].min() if long_pos else self._m_high[a:hi_end].max()
+            if inside and scan_k is None:   # todos los minutos de la vela
+                worst = m_low[i] if long_pos else m_top[i]
+            elif inside:
+                worst = self._m_low[a:a + scan_k + 1].min() if long_pos else self._m_high[a:a + scan_k + 1].max()
             else:
                 worst = lows[i] if long_pos else highs[i]
             if reason in (STOP_LOSS, TRAILING_STOP, BREAK_EVEN):   # el stop corta la caída en su nivel

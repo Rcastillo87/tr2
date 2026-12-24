@@ -25,8 +25,11 @@ import hashlib
 import json
 import math
 import os
+import pickle
 import resource
+import shutil
 import sys
+import tempfile
 import time
 import traceback
 from datetime import date, datetime, timedelta, timezone
@@ -73,6 +76,7 @@ AUTO_KEYS = ('sl_level_mode', 'tp_level_mode', 'sl_atr_mult', 'sl_min_pct', 'sl_
 
 DATA: dict = {}           # (símbolo, intervalo) -> BacktestData | None
 SIGNAL_CACHE: dict = {}
+SHARED: dict = {}          # p200: (símbolo, intervalo) -> lo que solo depende de las velas (BacktestEngine shared)
 
 
 class Cancelled(Exception):
@@ -168,11 +172,53 @@ async def _load(pool, symbols, intervals, start, end, log):
         log(f"  {sym}: " + " · ".join(parts))
 
 
+class CandleStore:
+    """
+    p200: en la búsqueda por temporalidad cada etapa recorre todas las monedas, y no caben juntas en memoria (~300 MB cada
+    una). La primera vez se leen de la base y se guardan en una carpeta temporal privada; las demás etapas las leen de ahí:
+    las mismas velas para todas las etapas y sin repetir consultas. Si el disco no alcanza, se lee de la base como antes.
+    La carpeta se borra al terminar, y al empezar se borra la de una búsqueda que haya muerto (solo corre una a la vez).
+    """
+    ROOT = '/var/tmp'            # disco (en algunos servidores /tmp es memoria)
+    PREFIX = 'tr2_busqueda_'
+    MIN_FREE_MB = 3000
+
+    def __init__(self, load, root: str | None = None):
+        self._load, self._root = load, Path(root or self.ROOT)
+        for old in self._root.glob(self.PREFIX + '*'):
+            shutil.rmtree(old, ignore_errors=True)
+        self._dir = None
+        self._saved: set = set()
+
+    def load(self, sym: str) -> None:
+        if sym in self._saved:
+            with open(self._dir / sym, 'rb') as f:
+                DATA.update(pickle.load(f))
+            return
+        self._load(sym)
+        try:
+            if shutil.disk_usage(self._root).free < self.MIN_FREE_MB * 1024 * 1024:
+                return
+            self._dir = self._dir or Path(tempfile.mkdtemp(prefix=self.PREFIX, dir=self._root))   # solo la lee su dueño
+            with open(self._dir / sym, 'wb') as f:
+                pickle.dump({k: v for k, v in DATA.items() if k[0] == sym}, f, protocol=pickle.HIGHEST_PROTOCOL)
+            self._saved.add(sym)
+        except OSError as e:
+            print(f"Velas de {sym} sin guardar en disco ({e}): se leerán de la base en cada etapa.", file=sys.stderr)
+
+    def close(self) -> None:
+        if self._dir:
+            shutil.rmtree(self._dir, ignore_errors=True)
+            self._dir, self._saved = None, set()
+
+
 def drop_data(symbols):
     for key in [k for k in DATA if k[0] in symbols]:
         DATA.pop(key, None)
     for key in [k for k in SIGNAL_CACHE if k[1] in symbols]:
         SIGNAL_CACHE.pop(key, None)
+    for key in [k for k in SHARED if k[0] in symbols]:
+        SHARED.pop(key, None)
 
 
 def synthetic_data(symbols, intervals, months):
@@ -272,6 +318,13 @@ def segment_cuts(start, end) -> list:
     return [lo + (hi - lo) * CHOOSE_SHARE, lo + (hi - lo) * (CHOOSE_SHARE + ACCEPT_SHARE)]
 
 
+def same_candles(sig: pd.DataFrame, df: pd.DataFrame) -> bool:
+    """¿Las señales traen las mismas velas que los datos? Una estrategia puede devolver otras (quitar filas, cambiar
+    precios): entonces lo compartido no sirve y cada combinación de señales calcula lo suyo."""
+    cols = ('time', 'open', 'high', 'low', 'close', 'volume')
+    return len(sig) == len(df) and all(c in sig and np.array_equal(sig[c].to_numpy(), df[c].to_numpy()) for c in cols)
+
+
 def evaluate_segments(name, code, scfg, sym, iv, configs, start, cuts, end, tick=None):
     """
     Un (estrategia, intervalo, símbolo) con varias configuraciones. Por configuración: (i, tramos, métricas del periodo
@@ -296,12 +349,13 @@ def evaluate_segments(name, code, scfg, sym, iv, configs, start, cuts, end, tick
                (cfg['volume_filter_period'], cfg['volume_filter_mult']) if cfg['volume_filter'] else None,
                s.btc_filter_applies())
         if key not in SIGNAL_CACHE:
-            SIGNAL_CACHE[key] = s.compute_signals(data.df)
-        cached = SIGNAL_CACHE[key]
-        s.compute_signals = lambda _df, c=cached: c.copy()   # mismas señales: solo cambian SL/TP/gestión
+            sig = s.compute_signals(data.df.copy())   # como el backtest: una estrategia puede escribir en lo que recibe
+            SIGNAL_CACHE[key] = (sig, SHARED.setdefault((sym, iv), {}) if same_candles(sig, data.df) else {})
+        cached, shared = SIGNAL_CACHE[key]
+        s.compute_signals = lambda _df, c=cached: c   # mismas señales: solo cambian SL/TP/gestión (el motor no las toca)
         res = BacktestEngine(strategy=s, df=data.df, initial_balance=INITIAL, risk_per_trade_pct=RISK_PCT,
                              minute_df=data.minute_df, trade_from=max(start, data.trade_from) if data.trade_from else start,
-                             funding=data.funding).run()
+                             funding=data.funding, shared=shared).run()
         trades, m = res['trades'], res['metrics']
         breakdown = build_monthly_breakdown(trades, INITIAL, start, end)
         by_month = {x['month']: x['total_pnl_pct'] for x in breakdown}
@@ -627,6 +681,7 @@ def run_mode(run_id: int, max_minutes: float) -> int:
     if row is None:
         print(f"La búsqueda #{run_id} no existe o ya no está en cola.", file=sys.stderr)
         return 2
+    store_candles = None
     try:
         intervals = [str(x) for x in json.loads(row['intervals'])]
         search = [str(x) for x in json.loads(row['search_symbols'])]
@@ -716,11 +771,13 @@ def run_mode(run_id: int, max_minutes: float) -> int:
         else:
             # Por temporalidad: cada etapa ordena con la suma de TODAS las monedas -> una pasada por moneda y etapa
             units = [(iv, tuple(search)) for iv in intervals]
+            store_candles = CandleStore(lambda sym: loop.run_until_complete(
+                load_data([sym], intervals, start, end, log=lambda *_: None, close=False)))
 
             def eval_stage(st, cands):
                 for sym in search:
                     rep.set(force=True, note=f"Etapa {st} · {sym}: cargando velas")
-                    loop.run_until_complete(load_data([sym], intervals, start, end, log=lambda *_: None, close=False))
+                    store_candles.load(sym)
                     for u, cs in cands.items():
                         if DATA.get((sym, u[0])) is not None:
                             eval_unit(st, u[0], sym, cs)
@@ -791,6 +848,8 @@ def run_mode(run_id: int, max_minutes: float) -> int:
         print(tb, file=sys.stderr)
         return 1
     finally:
+        if store_candles:
+            store_candles.close()
         loop.run_until_complete(conn.close())
         try:
             from db import close_pools

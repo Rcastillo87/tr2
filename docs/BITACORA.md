@@ -7,42 +7,50 @@
 ---
 
 ## ▶ Próxima sesión (empezar aquí)
-**Estado al 24-dic: `main` = `b2acd59` (p198); p199 (Vista general por perfil, D-126) al instalarse.** Sin pendientes de programación; las estrategias las lleva el dueño (D-125). Riesgo vigente (D-110): 0,3 % en la configuración de los 40 backtests y 0,6 % en Cruce de Medias Móviles · ZEC · 4 h (#203). Estrategias nuevas: «Tendencia con cortos» (#14, creada el 23-dic; decisión del dueño sobre Paper con el backtest de enero, que ya incluye diciembre: PF ≥ 1,2, diciembre en positivo en la mayoría de las monedas y ganancia en el total) y «Ruptura tras compresión» (#15, creada el 23-dic con un script por pedido del dueño). Búsqueda (D-114): marcar los enfoques en la ventana; las búsquedas de antes no tienen enfoque. Real (D-115): semáforo de tamaño encendido en todas las cuentas (automático: 11 días de sus suscripciones, y 5 mientras las junta / +2 / ×1,5 / ×0,5); en Bybit Demo la pérdida del mes y los trades abiertos están «sin límite» (lo eligió el dueño).
-(`revisar_p140_153.sh`: commits, logs, estructura de la base y servicios OK); p155 (Historial con el diseño de
-«Resultados de búsqueda», D-91) instalado el 09-dic: 101 Python + 61 PHP, 117 vistas. Decisiones vigentes:
-`docs/DECISIONES_DUENO.md` (hasta D-91). Pendiente del dueño: revisar en pantalla el Historial nuevo.
-0. **Búsqueda (D-87/D-89):** relanzar Reversión a la Media · PEPE · 4h (debe aparecer «Del historial #162») y anotar el
-   tiempo; correr la auditoría de cobertura `bash ops/search_audit.sh "Reversión a la Media" 1000PEPEUSDT 240` (en tmux)
-   y revisar el informe. Mínimos nuevos: +16 % y 45 operaciones (en diario y 4h habrá menos resultados).
-0. **Historial (p155):** los backtests guardados antes de D-70 (25-nov) salen sin tramos ni alerta y con retorno «≈»;
-   se completan al volver a guardarlos (opción (a) del dueño). Si algo se ve mal en el servidor: `p155_revertir.sh`.
-0. **Datos desde cero (D-78, 02-dic):** sin operaciones ni búsquedas anteriores; las comparaciones Paper vs Real se
-   reanudan con lo que se opere desde ahora. Respaldos en `/root/respaldos/limpieza_…json` e `historial_…json`.
-0. **Vigilar en vivo (D-73/D-76):** primer cierre parcial en Bybit Demo (las 6 configs al 50 %; DOGE #59 y ETH #68
-   inactivas) y las señales que Real salte por vencidas (`señal vencida` en engine.log): si son muchas, revisar.
-0. **Búsqueda por etapas (D-75, p132):** correr una búsqueda nueva y revisar la primera: tiempo real (estimado ×2,5),
-   filas con etapa/zona y cierre en el TP; comparar con la anterior de la misma estrategia.
-0. **Tendencias largas (D-73):** cierre parcial del 50 % en el TP en 6 configs, en Paper y Real (p129). Vigilar en la
-   Demo los primeros parciales reales (auditoría `tp1_partial_order` / `tp1_partial_filled`, libro de ejecuciones `ok`).
-   El formulario de backtest ya tiene «Cierre en el TP» (y «trailing solo para el resto»): volver a guardar no lo pierde
-   (revisado 06-dic).
-1. **Del dueño, en curso:** revisar con capturas un backtest de una moneda y otro de varias (D-70: 24 meses reales, un
-   solo retorno, DD guardado). Los backtests de las configs ya se volvieron a correr y guardar (25-nov).
-2. **Verificar:** SUI #79 en SL/TP automático (D-45, C6-07): en la lectura de cierre seguía fijo; LINK #64 y PEPE #69 ya
-   están en automático.
-3. **Pendientes de antes:** nueva búsqueda de VWAP Tendencia; decidir NEAR #65 (D-43); pantalla con boceto: explicar
-   la separación maestra/config/suscripción (CFG-06/07/09). Funding en pantalla: pospuesto hasta que el dueño lo pida
-   (D-90). (`cross` y «código anterior» en Paper: p153. Excel y `docs/01–03`: quitados en p152.)
-4. **Opcional:** walk-forward real (D-67); base `tr2test` en el servidor (D-65, el dueño no la quiso).
-5. **Seguridad:** sin cambios (los `.env` 664 dentro de `/home/tr2` 770; no poner 600).
-- **Tarea manual del dueño:** pegar `docs/PROMPT_MAESTRO.md` (V7.7, p157) en las instrucciones del proyecto «Ruben
-  Castillo» de claude.ai. No se puede hacer por script.
+**Estado al 24-dic (noche): `main` = `0bdab29` (p199, instalado y verificado); p200 (búsqueda más rápida, D-127) al instalarse.** Decisiones
+vigentes: `docs/DECISIONES_DUENO.md` (hasta D-128). Regresión: 111 Python + 79 PHP.
+
+**Lo que rige hoy**
+- **Riesgo (D-110):** 0,3 % por operación en las configuraciones de los backtests y 0,6 % en Cruce de Medias Móviles · ZEC · 4 h (#203). Las
+  operaciones abiertas antes del cambio (SUI y XRP, 1 %) siguen con el suyo hasta cerrar.
+- **Semáforo (D-115, D-119, D-121):** encendido en todas las cuentas; cuántas mira es automático (11 días de sus suscripciones) y 5 mientras las junta;
+  suma de +2 o más → ×1,5; suma negativa → ×0,5. En Bybit Demo la pérdida del mes y los trades abiertos están «sin límite» (lo eligió el dueño).
+- **Estrategias:** las lleva el dueño (D-125); no volver a preguntar por NEAR #65, BNF, BinHV45 ni Ichimoku. En enero él decide «Tendencia con
+  cortos» (#14) con el backtest que incluya diciembre (PF ≥ 1,2, diciembre en positivo en la mayoría de las monedas y ganancia en el total) y prueba
+  «Ruptura tras compresión» (#15).
+
+**Por hacer**
+1. **Propuesto el 24-dic, sin respuesta del dueño:** recuadro «Listo para dinero real» en Vista general (100 operaciones cerradas en Real demo, 3 meses, Real
+   parecido a Paper, límite de pérdida del mes encendido). Con boceto antes de programar. No existe hoy ninguna regla escrita para pasar a dinero real.
+2. **Vigilar en vivo:** que la próxima operación de Real abra con el semáforo vigente (🔴 = 0,15 %); el primer cierre parcial en Bybit Demo
+   (`tp1_partial_order` / `tp1_partial_filled`, libro de ejecuciones `ok`); cuántas señales salta Real por vencidas (`señal vencida` en engine.log).
+3. **Opcional, solo si el dueño lo pide:** walk-forward real (D-67), base `tr2test` en el servidor (D-65), funding en pantalla (D-90),
+   `composer remove phpoffice/phpspreadsheet` (D-88).
+4. **Manual del dueño:** pegar `docs/PROMPT_MAESTRO.md` (V7.8) en las instrucciones del proyecto «Ruben Castillo» de claude.ai (el 24-dic están vacías).
+
+**Para tener en cuenta:** los backtests guardados antes de D-70 (25-nov) salen sin tramos ni alerta y con retorno «≈» hasta volver a guardarlos; no hay
+operaciones ni búsquedas anteriores al 02-dic (D-78); los `.env` quedan 664 dentro de `/home/tr2` 770 (no poner 600).
 
 ---
 
 ## 2026-11-13 (Bogotá) — Validación del Informe Maestro de Auditoría (13-nov)
 
 ## Después del ciclo 6
+
+### Búsqueda más rápida, con las mismas pruebas — 24-dic · D-127 · p200
+- **Qué era lento:** en cada backtest de la búsqueda se volvía a calcular lo que no depende de la configuración (régimen, ADX, ATR, fechas, minutos de cada
+  vela), las métricas pasaban por pandas y el trailing recorría la misma vela una vez por cada movimiento del SL.
+- **Cambio:** `BacktestEngine(shared=…)` calcula una vez por moneda y temporalidad; `_quiet` descarta de un vistazo las velas donde no puede pasar nada (con el
+  máximo y el mínimo de sus minutos); `_trail_sweep` resuelve el trailing fijo o ATR en una pasada; métricas y meses con numpy. En la búsqueda por
+  temporalidad, `CandleStore` guarda las velas en `/var/tmp` (carpeta privada que se borra) y se leen de la base una sola vez por moneda, no en cada etapa.
+- **No cambia:** cuántas configuraciones se prueban, cómo se eligen ni ningún resultado. Una estrategia que cambia las velas calcula lo suyo aparte.
+- **Medido en local, datos simulados de 24 meses:** búsqueda completa de 2 monedas en 4 h, código de p199 contra p200: por moneda 1.968 pruebas, 85 → 26 s; por
+  temporalidad 2.036 pruebas, 88 → 28 s; el resultado guardado, idéntico en las dos. Leyendo de PostgreSQL
+  (con `run-id`, 2 monedas): por temporalidad 250 → 67 s, por moneda 159 → 65 s, también idéntico. Falta el tiempo en el servidor.
+- **Pruebas:** `search_speed_parity_test` (nueva: 380 backtests y 6.000 velas sueltas contra la regla minuto a minuto; métricas contra la versión de antes en
+  `reference/metrics_ref.py`) y `engine_speed_parity_test`. Regresión 111 Python + 79 PHP. Motor reiniciado (comparte el cálculo del backtest).
+- **Revisión general del 24-dic:** ninguna pantalla repite consultas (máximo 3 iguales; 20 en Trading). No se corren dos búsquedas a la vez: el servidor tiene 2
+  núcleos y le quitaría CPU al motor. Bitácora, prompt y README puestos al día (pendientes viejos, BNB, decisión D-128).
 
 ### Vista general por perfil — 24-dic · D-126 · p199
 - **Datos:** `Overview::for` (caché 30 s por usuario y cuenta) y cuentas puras en `OverviewStats`. El mercado sale de una consulta con
