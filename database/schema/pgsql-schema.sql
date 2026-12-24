@@ -160,6 +160,7 @@ CREATE TABLE public.broker_accounts (
     size_light_up_r numeric(5,2) DEFAULT 2 NOT NULL,
     size_light_up_mult numeric(4,2) DEFAULT 1.5 NOT NULL,
     size_light_down_mult numeric(4,2) DEFAULT 0.5 NOT NULL,
+    size_light_auto boolean DEFAULT true NOT NULL,
     CONSTRAINT broker_accounts_account_type_check CHECK (((account_type)::text = ANY ((ARRAY['real'::character varying, 'demo'::character varying])::text[]))),
     CONSTRAINT broker_accounts_loss_pause_days_check CHECK (((loss_pause_days IS NULL) OR ((loss_pause_days >= 1) AND (loss_pause_days <= 30)))),
     CONSTRAINT broker_accounts_max_monthly_loss_chk CHECK (((max_monthly_loss_pct >= (1)::numeric) AND (max_monthly_loss_pct <= (30)::numeric))),

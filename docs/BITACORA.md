@@ -7,7 +7,7 @@
 ---
 
 ## ▶ Próxima sesión (empezar aquí)
-**Estado al 24-dic: `main` = `8df211f` (p194); p195 (semáforo en la lista de Trading, D-120) al instalarse. Pedido por el dueño para después: automatizar la revisión del semáforo cuando cambien las estrategias.** Sigue de la gráfica: los indicadores de la estrategia (solo administración). Riesgo vigente (D-110): 0,3 % en la configuración de los 40 backtests y 0,6 % en Cruce de Medias Móviles · ZEC · 4 h (#203). Estrategias nuevas: «Tendencia con cortos» (#14, creada el 23-dic; decisión del dueño sobre Paper con el backtest de enero, que ya incluye diciembre: PF ≥ 1,2, diciembre en positivo en la mayoría de las monedas y ganancia en el total) y «Ruptura tras compresión» (#15, creada el 23-dic con un script por pedido del dueño). Búsqueda (D-114): marcar los enfoques en la ventana; las búsquedas de antes no tienen enfoque. Real (D-115): semáforo de tamaño encendido en todas las cuentas (25, y 5 mientras las junta / +2 / ×1,5 / ×0,5); en Bybit Demo la pérdida del mes y los trades abiertos están «sin límite» (lo eligió el dueño).
+**Estado al 24-dic: `main` = `44d8307` (p195); p196 (ventana automática del semáforo, D-121) al instalarse.** Sigue de la gráfica: los indicadores de la estrategia (solo administración). Riesgo vigente (D-110): 0,3 % en la configuración de los 40 backtests y 0,6 % en Cruce de Medias Móviles · ZEC · 4 h (#203). Estrategias nuevas: «Tendencia con cortos» (#14, creada el 23-dic; decisión del dueño sobre Paper con el backtest de enero, que ya incluye diciembre: PF ≥ 1,2, diciembre en positivo en la mayoría de las monedas y ganancia en el total) y «Ruptura tras compresión» (#15, creada el 23-dic con un script por pedido del dueño). Búsqueda (D-114): marcar los enfoques en la ventana; las búsquedas de antes no tienen enfoque. Real (D-115): semáforo de tamaño encendido en todas las cuentas (automático: 11 días de sus suscripciones, y 5 mientras las junta / +2 / ×1,5 / ×0,5); en Bybit Demo la pérdida del mes y los trades abiertos están «sin límite» (lo eligió el dueño).
 (`revisar_p140_153.sh`: commits, logs, estructura de la base y servicios OK); p155 (Historial con el diseño de
 «Resultados de búsqueda», D-91) instalado el 09-dic: 101 Python + 61 PHP, 117 vistas. Decisiones vigentes:
 `docs/DECISIONES_DUENO.md` (hasta D-91). Pendiente del dueño: revisar en pantalla el Historial nuevo.
@@ -47,6 +47,14 @@
 ## 2026-11-13 (Bogotá) — Validación del Informe Maestro de Auditoría (13-nov)
 
 ## Después del ciclo 6
+
+### Semáforo automático según las suscripciones — 24-dic · D-121 · p196
+- **p196:** columna `broker_accounts.size_light_auto` (automático por defecto; una cuenta con otro número a mano sigue en manual).
+  El motor calcula la ventana en la misma lectura de la cuenta (`size_light.ACCOUNT_SQL`, con `avg_monthly_trades` de
+  `paper_strategy_configs`); Laravel, con la misma cuenta (`RiskLimits::paces`), una consulta para todas las cuentas. En «Límites de
+  riesgo» › Editar: Automático / Manual (escribir el número pasa a manual); guardar conserva el número.
+- **Pruebas:** L10 de `size_light_test`, W8 de `size_light_laravel_test`; motor y Laravel ejecutados contra la misma base local con
+  resultado igual en 3 cuentas; formulario abierto en Chrome; mutaciones 10/10. Regresión 109 Python + 78 PHP. Motor reiniciado.
 
 ### Semáforo en la lista de Trading — 24-dic · D-120 · p195
 - **p195:** etiqueta del semáforo de ahora por cuenta activa arriba de las abiertas y, junto a cada moneda, la del semáforo con

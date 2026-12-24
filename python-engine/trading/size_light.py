@@ -16,11 +16,26 @@ diciembre −8,2 % contra −12,6 %. Revisado el 24-dic con una posición por mo
 caída 66 contra 46 con 15 y 34 sin semáforo; mirar 5, 50. La misma regla en Laravel: App\\Support\\SizeLight (pruebas: size_light_test.py).
 """
 
-DEFAULTS = {'enabled': True, 'window': 25, 'up_r': 2.0, 'up_mult': 1.5, 'down_mult': 0.5}
+DEFAULTS = {'enabled': True, 'auto': True, 'window': 25, 'up_r': 2.0, 'up_mult': 1.5, 'down_mult': 0.5}
 # Rangos válidos (los mismos CHECK de la base y la validación del formulario)
 LIMITS = {'window': (5, 100), 'up_r': (0.0, 20.0), 'up_mult': (1.0, 3.0), 'down_mult': (0.1, 1.0)}
 
 WARMUP = 5   # p194: cuántas mira mientras no hay `window` cerradas
+
+# p196 (D-121): en automático, `window` = las operaciones de AUTO_DAYS días según los trades al mes de las suscripciones
+# activas (avg_monthly_trades de cada configuración, de su backtest). ONE_PER_COIN: parte que queda con una posición por
+# moneda. Las dos salen del estudio del 24-dic: 2070 operaciones → 1695; 25 era lo mejor con ~68 al mes ≈ 11 días.
+AUTO_DAYS = 11
+ONE_PER_COIN = 0.82
+AUTO_RANGE = (5, 40)   # lo que probó el estudio
+
+# Ajustes de la cuenta. size_light_monthly: suma de trades al mes de sus suscripciones activas (una configuración sin el dato
+# cuenta como el promedio de las demás); NULL sin suscripciones o sin ningún dato: manda el número de la cuenta.
+ACCOUNT_SQL = ("SELECT size_light_enabled, size_light_auto, size_light_window, size_light_up_r, size_light_up_mult, size_light_down_mult,"
+               " (SELECT avg(c.avg_monthly_trades) * count(*) FROM real_strategy_subscriptions s"
+               " LEFT JOIN paper_strategy_configs c ON c.id = s.paper_strategy_config_id"
+               " WHERE s.broker_account_id = b.id AND s.status = 'active' AND NOT s.retire_on_close) AS size_light_monthly"
+               " FROM broker_accounts b WHERE b.id = $1")
 
 # Cerradas de la cuenta, de la más nueva a la más vieja. Solo las que guardan su SL inicial (original_sl): con el SL
 # ya movido a break-even la distancia sería ~0 y el resultado en R, absurdo. Se piden de más por si alguna no sirve.
@@ -36,6 +51,15 @@ def trade_r(net, size, entry, sl) -> float | None:
         return float(net) / risk if risk > 0 else None
     except (TypeError, ValueError):
         return None
+
+
+def auto_window(monthly) -> int | None:
+    """Cuántas mirar según los trades al mes de las suscripciones; None si no se sabe."""
+    try:
+        n = float(monthly) * ONE_PER_COIN * AUTO_DAYS / 30
+    except (TypeError, ValueError):
+        return None
+    return max(AUTO_RANGE[0], min(AUTO_RANGE[1], int(n + 0.5))) if n > 0 else None
 
 
 def settings(row: dict | None) -> dict:
@@ -54,6 +78,10 @@ def settings(row: dict | None) -> dict:
         lo, hi = LIMITS[key]
         if lo <= val <= hi:
             out[key] = int(val) if key == 'window' else val
+    if row.get('size_light_auto') is not None:
+        out['auto'] = bool(row['size_light_auto'])
+    if out['auto']:
+        out['window'] = auto_window(row.get('size_light_monthly')) or out['window']
     return out
 
 

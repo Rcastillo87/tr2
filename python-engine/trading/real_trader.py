@@ -1780,9 +1780,7 @@ class RealTrader:
         columnas (base sin migrar) o la lectura falla, riesgo normal: el semáforo nunca impide operar."""
         try:
             async with self.pool.acquire() as conn:
-                row = await conn.fetchrow(
-                    "SELECT size_light_enabled, size_light_window, size_light_up_r, size_light_up_mult,"
-                    " size_light_down_mult FROM broker_accounts WHERE id = $1", account_id)
+                row = await conn.fetchrow(size_light.ACCOUNT_SQL, account_id)
                 cfg = size_light.settings(dict(row) if row else None)
                 if not cfg['enabled']:
                     return size_light.level([], cfg)

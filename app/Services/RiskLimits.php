@@ -78,7 +78,7 @@ final class RiskLimits
             ->orderBy('id')->get(['id', 'broker_account_id', 'symbol', 'status'])
             ->groupBy('broker_account_id')->map(fn ($g) => (array) $g->first());
 
-        $recent = self::recentResults($ids);   // p186 (D-115)
+        $lights = self::lights($accounts);   // p186 (D-115)
 
         $next = $sinceUtc->copy()->timezone(self::TZ)->addMonth()->locale('es')->isoFormat('D [de] MMMM');
         $out = [];
@@ -100,9 +100,10 @@ final class RiskLimits
                 'period_balance'    => $a->loss_period_balance !== null ? (float) $a->loss_period_balance : null,
             ], (float) ($pnl[$a->id] ?? 0), (int) ($open[$a->id] ?? 0), $month, $sinceUtc->getTimestamp(), time(), $options, $next,
                 $unresolved[$a->id] ?? null);
-            $cfg = SizeLight::settings($a);   // p186 (D-115)
-            $out[$a->id]['light_cfg'] = $cfg;
-            $out[$a->id]['light'] = SizeLight::level($recent[$a->id] ?? [], $cfg);
+            $l = $lights[(int) $a->id];   // p186 (D-115)
+            $out[$a->id]['light_cfg'] = $l['cfg'];
+            $out[$a->id]['light'] = $l['light'];
+            $out[$a->id]['light_pace'] = $l['pace'];
         }
 
         return $out;
@@ -114,15 +115,39 @@ final class RiskLimits
         return self::lights([$a])[(int) $a->id]['light'];
     }
 
-    /** p195 (D-120): escalón y ajustes del semáforo de varias cuentas, en una consulta: [id => ['light', 'cfg', 'label']]. */
+    /** p195 (D-120): escalón y ajustes del semáforo de varias cuentas, en dos consultas: [id => ['light', 'cfg', 'pace', 'label']]. */
     public static function lights(iterable $accounts): array
     {
         $accounts = collect($accounts);
-        $recent = self::recentResults($accounts->map(fn ($a) => (int) $a->id)->values()->all());
+        $ids = $accounts->map(fn ($a) => (int) $a->id)->values()->all();
+        $recent = self::recentResults($ids);
+        $paces = self::paces($ids);
         $out = [];
         foreach ($accounts as $a) {
-            $cfg = SizeLight::settings($a);
-            $out[(int) $a->id] = ['light' => SizeLight::level($recent[(int) $a->id] ?? [], $cfg), 'cfg' => $cfg, 'label' => (string) $a->label];
+            $pace = $paces[(int) $a->id] ?? null;
+            $cfg = SizeLight::settings($a, $pace['monthly'] ?? null);
+            $out[(int) $a->id] = ['pace' => $pace, 'light' => SizeLight::level($recent[(int) $a->id] ?? [], $cfg), 'cfg' => $cfg, 'label' => (string) $a->label];
+        }
+
+        return $out;
+    }
+
+    /**
+     * p196 (D-121): trades al mes que suman las suscripciones activas de cada cuenta (la misma cuenta del motor,
+     * size_light.ACCOUNT_SQL). @return array<int, array{subs: int, monthly: ?float}>
+     */
+    public static function paces(array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+        $rows = DB::select('SELECT s.broker_account_id AS id, count(*) AS subs, avg(c.avg_monthly_trades) * count(*) AS monthly'
+            . ' FROM real_strategy_subscriptions s LEFT JOIN paper_strategy_configs c ON c.id = s.paper_strategy_config_id'
+            . ' WHERE s.broker_account_id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')'
+            . " AND s.status = 'active' AND NOT s.retire_on_close GROUP BY s.broker_account_id", array_values($ids));
+        $out = [];
+        foreach ($rows as $r) {
+            $out[(int) $r->id] = ['subs' => (int) $r->subs, 'monthly' => $r->monthly === null ? null : (float) $r->monthly];
         }
 
         return $out;

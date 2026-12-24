@@ -46,7 +46,7 @@
                     <span style="color:var(--color-text-muted);">/ sin límite</span>
                     @endif
                 </span>
-                <span title="Semáforo de tamaño: suma de las últimas {{ $lc['window'] }} operaciones cerradas en veces lo arriesgado. ≥ +{{ \App\Support\SizeLight::num($lc['up_r']) }} → riesgo ×{{ \App\Support\SizeLight::num($lc['up_mult']) }}; en negativo → ×{{ \App\Support\SizeLight::num($lc['down_mult']) }}; si no, ×1. Mientras junta {{ $lc['window'] }}, mira las últimas {{ min($lc['window'], \App\Support\SizeLight::WARMUP) }}. Solo las órdenes nuevas."
+                <span title="Semáforo de tamaño ({{ $lc['auto'] ? 'automático' : 'manual' }}): suma de las últimas {{ $lc['window'] }} operaciones cerradas en veces lo arriesgado. ≥ +{{ \App\Support\SizeLight::num($lc['up_r']) }} → riesgo ×{{ \App\Support\SizeLight::num($lc['up_mult']) }}; en negativo → ×{{ \App\Support\SizeLight::num($lc['down_mult']) }}; si no, ×1. Mientras junta {{ $lc['window'] }}, mira las últimas {{ min($lc['window'], \App\Support\SizeLight::WARMUP) }}. Solo las órdenes nuevas."
                       style="padding:1px 8px; border-radius:999px; border:1px solid var(--color-border-strong); color:{{ $lColor }};">{{ $lIcon }} {{ $lText }}</span>
                 <span style="display:inline-flex; align-items:center; gap:5px; color:{{ $stateColor }};"><span style="width:6px; height:6px; border-radius:50%; background:{{ $stateColor }};"></span>{{ $stateLabel }}</span>
                 <button type="button" onclick="toggleRiskEdit({{ $account->id }})" style="margin-left:auto; font-size:10px; padding:3px 10px; border-radius:4px; border:1px solid var(--color-border-strong); background:transparent; color:var(--color-text-secondary);">Editar</button>
@@ -93,10 +93,18 @@
                         <span style="color:var(--color-text-muted); font-size:10px;">· sube o baja el riesgo según cómo van las últimas operaciones de la cuenta</span>
                     </label>
                     <div style="display:flex; flex-wrap:wrap; gap:8px 14px;">
-                        <label style="display:flex; flex-direction:column; gap:3px; font-size:10px; color:var(--color-text-muted);">
-                            Mirar las últimas ({{ implode('–', \App\Support\SizeLight::LIMITS['window']) }})
-                            <span><input type="number" name="size_light_window" value="{{ $lc['window'] }}" min="5" max="100" step="1" required class="font-mono" style="width:70px; {{ $inputStyle }}"> operaciones</span>
-                        </label>
+                        {{-- p196 (D-121): automático según las suscripciones activas, o el número a mano (el servidor calcula y guarda) --}}
+                        <div role="radiogroup" aria-label="Cuántas operaciones mira el semáforo" style="flex-basis:100%; display:flex; flex-direction:column; gap:5px; font-size:11px; color:var(--color-text-secondary);">
+                            <span style="font-size:10px; color:var(--color-text-muted);">Mirar las últimas</span>
+                            <label style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                                <input type="radio" name="size_light_auto" value="1" @checked($lc['auto'])> <b style="color:var(--color-text-primary);">Automático:</b> {{ \App\Support\SizeLight::autoText($r['light_pace'] ?? null) }}
+                            </label>
+                            <label style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                                <input type="radio" name="size_light_auto" value="0" @checked(! $lc['auto'])> <b style="color:var(--color-text-primary);">Manual:</b>
+                                <input type="number" name="size_light_window" value="{{ $account->size_light_window ?? \App\Support\SizeLight::DEFAULTS['window'] }}" min="5" max="100" step="1" required class="font-mono" style="width:70px; {{ $inputStyle }}"
+                                       onfocus="this.form.querySelector('input[name=size_light_auto][value=\'0\']').checked = true"> operaciones ({{ implode('–', \App\Support\SizeLight::LIMITS['window']) }})
+                            </label>
+                        </div>
                         <label style="display:flex; flex-direction:column; gap:3px; font-size:10px; color:var(--color-text-muted);">
                             Subir si suman ≥ (0–20)
                             <span><input type="number" name="size_light_up_r" value="{{ $lc['up_r'] + 0 }}" min="0" max="20" step="0.5" required class="font-mono" style="width:70px; {{ $inputStyle }}"> veces lo arriesgado</span>

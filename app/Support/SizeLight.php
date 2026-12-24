@@ -11,8 +11,12 @@ namespace App\Support;
  */
 final class SizeLight
 {
-    public const DEFAULTS = ['enabled' => true, 'window' => 25, 'up_r' => 2.0, 'up_mult' => 1.5, 'down_mult' => 0.5];
+    public const DEFAULTS = ['enabled' => true, 'auto' => true, 'window' => 25, 'up_r' => 2.0, 'up_mult' => 1.5, 'down_mult' => 0.5];
     public const WARMUP = 5;   // p194: cuántas mira mientras no hay `window` cerradas (igual que el motor)
+    /** p196 (D-121): modo automático, igual que el motor (ver size_light.py): operaciones de AUTO_DAYS días. */
+    public const AUTO_DAYS = 11;
+    public const ONE_PER_COIN = 0.82;
+    public const AUTO_RANGE = [5, 40];
     /** Rangos válidos: los mismos CHECK de la base y del motor. */
     public const LIMITS = ['window' => [5, 100], 'up_r' => [0.0, 20.0], 'up_mult' => [1.0, 3.0], 'down_mult' => [0.1, 1.0]];
 
@@ -27,8 +31,33 @@ final class SizeLight
         return $risk > 0 ? (float) $net / $risk : null;
     }
 
-    /** Ajustes de la cuenta con sus valores por defecto si faltan o están fuera de rango. */
-    public static function settings(object|array $account): array
+    /** Cuántas mirar según los trades al mes de las suscripciones activas; null si no se sabe. */
+    public static function autoWindow(mixed $monthly): ?int
+    {
+        $n = is_numeric($monthly) ? (float) $monthly * self::ONE_PER_COIN * self::AUTO_DAYS / 30 : 0.0;
+
+        return $n > 0 ? max(self::AUTO_RANGE[0], min(self::AUTO_RANGE[1], (int) ($n + 0.5))) : null;
+    }
+
+    /** «25 operaciones (22 suscripciones · unas 68 al mes · cerca de 11 días)» o por qué no se puede calcular. */
+    public static function autoText(?array $pace): string
+    {
+        $w = self::autoWindow($pace['monthly'] ?? null);
+        if ($w === null) {
+            return 'sin suscripciones activas con trades al mes: usa el número manual';
+        }
+        $real = (float) $pace['monthly'] * self::ONE_PER_COIN;
+        $days = (int) round($w / $real * 30);
+
+        return "{$w} operaciones (" . $pace['subs'] . ($pace['subs'] === 1 ? ' suscripción' : ' suscripciones') . ' · unas '
+            . number_format(max(1, round($real)), 0, ',', '.') . ' al mes · cerca de ' . $days . ($days === 1 ? ' día)' : ' días)');
+    }
+
+    /**
+     * Ajustes de la cuenta con sus valores por defecto si faltan o están fuera de rango. 'window' = cuántas mira de verdad (en
+     * automático, según $monthly: trades al mes de sus suscripciones activas).
+     */
+    public static function settings(object|array $account, mixed $monthly = null): array
     {
         $a = (array) ($account instanceof \Illuminate\Database\Eloquent\Model ? $account->getAttributes() : $account);
         $out = self::DEFAULTS;
@@ -42,6 +71,13 @@ final class SizeLight
             if (is_numeric($v) && (float) $v >= $lo && (float) $v <= $hi) {
                 $out[$k] = $k === 'window' ? (int) $v : (float) $v;
             }
+        }
+        $auto = $a['size_light_auto'] ?? null;
+        if ($auto !== null) {
+            $out['auto'] = is_string($auto) && in_array(strtolower($auto), ['t', 'f'], true) ? strtolower($auto) === 't' : filter_var($auto, FILTER_VALIDATE_BOOLEAN);
+        }
+        if ($out['auto']) {
+            $out['window'] = self::autoWindow($monthly) ?? $out['window'];
         }
 
         return $out;

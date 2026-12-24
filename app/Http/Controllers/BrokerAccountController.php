@@ -129,6 +129,7 @@ class BrokerAccountController extends Controller
             'loss_pause_days'        => ['nullable', 'integer', 'min:1', 'max:30'],
             // p186 (D-115): semáforo de tamaño (los mismos rangos de la base y del motor: SizeLight::LIMITS)
             'size_light_enabled'     => ['nullable', 'boolean'],
+            'size_light_auto'        => ['required', 'boolean'],   // p196 (D-121): automático o el número a mano
             'size_light_window'      => ['required', 'integer', 'min:' . SizeLight::LIMITS['window'][0], 'max:' . SizeLight::LIMITS['window'][1]],
             'size_light_up_r'        => ['required', 'numeric', 'min:' . SizeLight::LIMITS['up_r'][0], 'max:' . SizeLight::LIMITS['up_r'][1]],
             'size_light_up_mult'     => ['required', 'numeric', 'min:' . SizeLight::LIMITS['up_mult'][0], 'max:' . SizeLight::LIMITS['up_mult'][1]],
@@ -153,6 +154,7 @@ class BrokerAccountController extends Controller
             'open_trades_limit_enabled' => $openOn,
             'loss_pause_days'           => $days,
             'size_light_enabled'        => $request->boolean('size_light_enabled'),   // p186 (D-115)
+            'size_light_auto'           => $request->boolean('size_light_auto'),
             'size_light_window'         => (int) $validated['size_light_window'],
             'size_light_up_r'           => round((float) $validated['size_light_up_r'], 2),
             'size_light_up_mult'        => round((float) $validated['size_light_up_mult'], 2),
@@ -163,8 +165,9 @@ class BrokerAccountController extends Controller
             . ($days ? ", pausa de {$days} día(s) al llegar" : ', hasta fin de mes al llegar') : 'pérdida sin límite';
         $open = $openOn ? "{$validated['max_open_trades']} trades abiertos como máximo" : 'trades abiertos sin límite';
 
+        $looks = SizeLight::settings($account, \App\Services\RiskLimits::paces([(int) $account->id])[(int) $account->id]['monthly'] ?? null)['window'];
         $light = $request->boolean('size_light_enabled')
-            ? "semáforo encendido (últimas {$validated['size_light_window']}: ≥ +" . SizeLight::num((float) $validated['size_light_up_r'])
+            ? 'semáforo encendido (' . ($request->boolean('size_light_auto') ? 'automático, ' : '') . "últimas {$looks}: ≥ +" . SizeLight::num((float) $validated['size_light_up_r'])
               . ' → ×' . SizeLight::num((float) $validated['size_light_up_mult']) . ', en negativo → ×' . SizeLight::num((float) $validated['size_light_down_mult']) . ')'
             : 'semáforo apagado (riesgo normal)';
 

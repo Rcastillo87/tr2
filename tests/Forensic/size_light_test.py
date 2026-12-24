@@ -5,6 +5,8 @@ L2 level: suma < 0 → ×0,5; ≥ +2 → ×1,5; en medio (0 incluido) → ×1; j
 L3 level: mira solo las últimas N (la más nueva primero; los None no cuentan); mientras junta N, las últimas 5 (p194,
    D-119); con menos de 5, ×1
 L4 settings: valores por defecto (25, +2, ×1,5, ×0,5, encendido); fuera de rango o sin columna = por defecto
+L10 p196 (D-121): en automático la ventana sale de los trades al mes de las suscripciones activas (11 días, entre 5 y 40);
+    sin el dato o en manual, el número de la cuenta; mismas constantes en Laravel
 L5 apply: riesgo de la suscripción × escalón, sin pasar de 100
 L6 RealTrader.size_light: lee la cuenta y sus cerradas; apagado no lee operaciones; si la lectura falla, ×1
 L7 open_trade: la orden sale ×1,5 / ×0,5 / ×1 según el escalón y lo deja en la auditoría y la foto de la operación
@@ -78,12 +80,24 @@ if sl:
           and sl.level([1.0] * 5, dict(D, window=5, up_r=6.0))['level'] == 'normal')
 
     check('L4 por defecto: encendido, últimas 25, +2, ×1,5 y ×0,5',
-          sl.DEFAULTS == {'enabled': True, 'window': 25, 'up_r': 2.0, 'up_mult': 1.5, 'down_mult': 0.5}
+          sl.DEFAULTS == {'enabled': True, 'auto': True, 'window': 25, 'up_r': 2.0, 'up_mult': 1.5, 'down_mult': 0.5}
           and sl.settings(None) == sl.DEFAULTS)
     s2 = sl.settings({'size_light_enabled': False, 'size_light_window': 20, 'size_light_up_r': '4',
                       'size_light_up_mult': 9, 'size_light_down_mult': 0.0})
     check('L4 lee la cuenta; un valor fuera de rango (×9, ×0) queda en el de por defecto',
-          s2 == {'enabled': False, 'window': 20, 'up_r': 4.0, 'up_mult': 1.5, 'down_mult': 0.5}, s2)
+          s2 == {'enabled': False, 'auto': True, 'window': 20, 'up_r': 4.0, 'up_mult': 1.5, 'down_mult': 0.5}, s2)
+
+    aw = getattr(sl, 'auto_window', lambda m: 'NO EXISTE')
+    check('L10 83,6 al mes en backtests (68,6 con una por moneda) → 25; la mitad → 13; pocas → 5; muchas → 40; sin dato → None',
+          [aw(83.6), aw(41.8), aw(5), aw(500), aw(None), aw(0), aw('x')] == [25, 13, 5, 40, None, None, None],
+          [aw(83.6), aw(41.8), aw(5), aw(500), aw(None), aw(0), aw('x')])
+    acc = {'size_light_auto': True, 'size_light_window': 30, 'size_light_monthly': 41.8}
+    check('L10 automático usa el cálculo; manual, el número; automático sin suscripciones, el número',
+          sl.settings(acc)['window'] == 13 and sl.settings(dict(acc, size_light_auto=False))['window'] == 30
+          and sl.settings(dict(acc, size_light_auto=False))['auto'] is False and sl.settings(dict(acc, size_light_monthly=None))['window'] == 30)
+    check('L10 la lectura: solo suscripciones activas que no están terminando, de esa cuenta; sin dato = promedio de las demás',
+          "s.broker_account_id = b.id AND s.status = 'active' AND NOT s.retire_on_close" in getattr(sl, 'ACCOUNT_SQL', '')
+          and 'avg(c.avg_monthly_trades) * count(*)' in sl.ACCOUNT_SQL)
 
     check('L5 0,3 × 1,5 = 0,45; 0,3 × 0,5 = 0,15; 0,6 × 1,5 = 0,9; nunca más de 100',
           sl.apply(0.3, up) == 0.45 and sl.apply(0.3, down) == 0.15 and sl.apply(0.6, up) == 0.9
@@ -190,8 +204,13 @@ check('L7 open_trade: el semáforo se aplica tras validar el riesgo y antes de c
 php = read('app/Support/SizeLight.php')
 mig = read('database/sql-migrations/2026_12_23_02_size_light.up.sql')
 mig25 = read('database/sql-migrations/2026_12_24_02_size_light_25.up.sql')
+check('L10 las mismas constantes y la misma cuenta en Laravel',
+      'AUTO_DAYS = 11;' in php and 'ONE_PER_COIN = 0.82;' in php and 'AUTO_RANGE = [5, 40];' in php
+      and (not sl or (getattr(sl, 'AUTO_DAYS', 0), getattr(sl, 'ONE_PER_COIN', 0), getattr(sl, 'AUTO_RANGE', 0)) == (11, 0.82, (5, 40)))
+      and "avg(c.avg_monthly_trades) * count(*) AS monthly" in read('app/Services/RiskLimits.php')
+      and "AND s.status = 'active' AND NOT s.retire_on_close GROUP BY" in read('app/Services/RiskLimits.php'))
 check('L9 Laravel con los mismos valores por defecto y rangos que el motor',
-      "WARMUP = 5;" in php and (not sl or sl.WARMUP == 5) and "DEFAULTS = ['enabled' => true, 'window' => 25, 'up_r' => 2.0, 'up_mult' => 1.5, 'down_mult' => 0.5]" in php
+      "WARMUP = 5;" in php and (not sl or sl.WARMUP == 5) and "DEFAULTS = ['enabled' => true, 'auto' => true, 'window' => 25, 'up_r' => 2.0, 'up_mult' => 1.5, 'down_mult' => 0.5]" in php
       and "LIMITS = ['window' => [5, 100], 'up_r' => [0.0, 20.0], 'up_mult' => [1.0, 3.0], 'down_mult' => [0.1, 1.0]]" in php
       and (not sl or sl.LIMITS == {'window': (5, 100), 'up_r': (0.0, 20.0), 'up_mult': (1.0, 3.0), 'down_mult': (0.1, 1.0)}))
 check('L9 la base: encendido por defecto, 25 desde p194 (pasan las que estaban en 15 o 5), +2 / ×1,5 / ×0,5 y los mismos rangos',

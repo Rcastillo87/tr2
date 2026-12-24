@@ -8,6 +8,7 @@
  * W5 panel: etiqueta en cada cuenta, cuadro «Semáforo de tamaño» en Editar, confirmación al encender o apagar
  * W6 modelo y migración
  * W7 p195 (D-120): en Trading, el semáforo de ahora arriba y el de cada operación junto a la moneda; solo administración
+ * W8 p196 (D-121): ventana automática según las suscripciones activas, o manual; mismos casos que el motor
  * PHP puro, sin Laravel. Uso: cd <raíz del proyecto> && php tests/Forensic/size_light_laravel_test.php
  */
 declare(strict_types=1);
@@ -59,7 +60,7 @@ if (! is_file("{$root}/app/Support/SizeLight.php")) {
     $s2 = $L::settings(['size_light_enabled' => false, 'size_light_window' => 20, 'size_light_up_r' => '4', 'size_light_up_mult' => 9,
         'size_light_down_mult' => 0.0]);
     $check('W2: por defecto encendido 25 / +2 / ×1,5 / ×0,5; fuera de rango queda en el de por defecto; lee «f» de la base',
-        $L::settings([]) === $D && $s2 === ['enabled' => false, 'window' => 20, 'up_r' => 4.0, 'up_mult' => 1.5, 'down_mult' => 0.5]
+        $L::settings([]) === $D && $s2 === ['enabled' => false, 'auto' => true, 'window' => 20, 'up_r' => 4.0, 'up_mult' => 1.5, 'down_mult' => 0.5]
         && $L::settings(['size_light_enabled' => 'f'])['enabled'] === false && $L::settings(['size_light_enabled' => 't'])['enabled'] === true && $L::settings((object) ['size_light_window' => 30])['window'] === 30, $s2);
     $c1 = $L::chip($down, $D);
     $c2 = $L::chip($up, $D);
@@ -69,6 +70,31 @@ if (! is_file("{$root}/app/Support/SizeLight.php")) {
         $c1 === ['🔴', 'Semáforo ×0,5 · últimas 25: −1', 'loss'] && $c2 === ['🟢', 'Semáforo ×1,5 · últimas 25: +2,5', 'profit']
         && $c3 === ['⚪', 'Semáforo ×1 · 4 de 25 cerradas', 'neutral'] && $L::chip($acc11, $D) === ['🔴', 'Semáforo ×0,5 · últimas 5: −2,47 · 11 de 25 cerradas', 'loss'] && $c4 === ['⏸', 'Semáforo apagado', 'muted'], [$c1, $c2, $c3, $c4]);
 }
+
+// ── W8 (p196)
+if (class_exists($L, false) && method_exists($L, 'autoWindow')) {
+    $acc = ['size_light_auto' => true, 'size_light_window' => 30];
+    $check('W8: 83,6 → 25; 41,8 → 13; 5 → 5; 500 → 40; sin dato null (los mismos casos del motor)',
+        array_map([$L, 'autoWindow'], [83.6, 41.8, 5, 500, null, 0, 'x']) === [25, 13, 5, 40, null, null, null]);
+    $check('W8: automático usa el cálculo; manual («f» de la base) el número; automático sin dato, el número',
+        $L::settings($acc, 41.8)['window'] === 13 && $L::settings(['size_light_auto' => 'f'] + $acc, 41.8)['window'] === 30
+        && $L::settings(['size_light_auto' => false] + $acc, 41.8)['auto'] === false && $L::settings($acc, null)['window'] === 30);
+    $check('W8: el texto dice de dónde sale',
+        $L::autoText(['subs' => 22, 'monthly' => 83.6]) === '25 operaciones (22 suscripciones · unas 69 al mes · cerca de 11 días)'
+        && str_contains($L::autoText(null), 'usa el número manual') && str_contains($L::autoText(['subs' => 1, 'monthly' => 4.0]), '5 operaciones (1 suscripción · unas 3 al mes'),
+        [$L::autoText(['subs' => 22, 'monthly' => 83.6]), $L::autoText(['subs' => 1, 'monthly' => 4.0])]);
+} else {
+    $check('W8: existe SizeLight::autoWindow', false);
+}
+$v8 = $read('resources/views/trading/partials/risk_limits.blade.php');
+$m8 = $read('database/sql-migrations/2026_12_24_03_size_light_auto.up.sql');
+$check('W8: Editar con automático / manual (escribir el número pasa a manual); se valida y se guarda',
+    substr_count($v8, 'type="radio" name="size_light_auto"') === 2 && str_contains($v8, "SizeLight::autoText(\$r['light_pace'] ?? null)")
+    && str_contains($v8, 'value="{{ $account->size_light_window ??') && str_contains($read('app/Http/Controllers/BrokerAccountController.php'), "'size_light_auto'        => ['required', 'boolean'],")
+    && str_contains($read('app/Http/Controllers/BrokerAccountController.php'), "'size_light_auto'           => \$request->boolean('size_light_auto'),"));
+$check('W8: migración: automático por defecto; una cuenta con otro número a mano sigue en manual; una sola vez',
+    str_contains($m8, 'size_light_auto boolean NOT NULL DEFAULT true') && str_contains($m8, 'SET size_light_auto = false WHERE size_light_window <> 25')
+    && str_contains($m8, "column_name = 'size_light_auto') THEN") && str_contains($read('database/schema/pgsql-schema.sql'), 'size_light_auto boolean DEFAULT true NOT NULL'));
 
 // ── W7 (p195)
 if (class_exists($L, false) && method_exists($L, 'tradeTag')) {
@@ -96,10 +122,10 @@ $check('W7: la etiqueta en abiertas y cerradas, y el semáforo de ahora también
 // ── W3
 $rl = $read('app/Services/RiskLimits.php');
 $check('W3: una consulta para todas las cuentas, con la misma lectura del motor (cerradas con SL inicial, más nuevas primero)',
-    str_contains($rl, "\$recent = self::recentResults(\$ids);") && str_contains($rl, 'row_number() OVER (PARTITION BY broker_account_id ORDER BY exit_time DESC, id DESC) AS rn')
+    str_contains($rl, "\$lights = self::lights(\$accounts);") && str_contains($rl, "\$recent = self::recentResults(\$ids);") && str_contains($rl, 'row_number() OVER (PARTITION BY broker_account_id ORDER BY exit_time DESC, id DESC) AS rn')
     && str_contains($rl, "AND status = 'closed' AND exit_time IS NOT NULL AND original_sl IS NOT NULL) x WHERE rn <= ?")
     && str_contains($rl, 'COALESCE(net_pnl, pnl, 0) AS net, COALESCE(original_size, size) AS size, entry_price,')
-    && str_contains($rl, "\$out[\$a->id]['light'] = SizeLight::level(\$recent[\$a->id] ?? [], \$cfg);"));
+    && str_contains($rl, "\$out[\$a->id]['light'] = \$l['light'];") && str_contains($rl, 'SizeLight::level($recent[(int) $a->id] ?? [], $cfg)'));
 
 // ── W3b (p194)
 $list = $read('resources/views/trading/partials/subscriptions_list.blade.php');
@@ -115,7 +141,7 @@ $check('W4: guardar valida los rangos de SizeLight::LIMITS y guarda los cinco aj
     && str_contains($ctl, "'size_light_down_mult'   => ['required', 'numeric', 'min:' . SizeLight::LIMITS['down_mult'][0], 'max:' . SizeLight::LIMITS['down_mult'][1]],")
     && str_contains($ctl, "'size_light_enabled'        => \$request->boolean('size_light_enabled'),")
     && str_contains($ctl, "'size_light_up_mult'        => round((float) \$validated['size_light_up_mult'], 2),"));
-$check('W4: el mensaje dice si quedó encendido (con sus valores) o apagado', str_contains($ctl, '"semáforo encendido (últimas {$validated[\'size_light_window\']}: ≥ +"')
+$check('W4: el mensaje dice si quedó encendido (con sus valores) o apagado', str_contains($ctl, '"últimas {$looks}: ≥ +"') && str_contains($ctl, "'automático, '")
     && str_contains($ctl, "'semáforo apagado (riesgo normal)'"));
 
 // ── W5
@@ -135,7 +161,7 @@ $m = $read('app/Models/BrokerAccount.php');
 $mig = $read('database/sql-migrations/2026_12_23_02_size_light.up.sql');
 $down = $read('database/sql-migrations/2026_12_23_02_size_light.down.sql');
 $check('W6: modelo, migración idempotente con su reversa y esquema al día',
-    str_contains($m, "'size_light_enabled', 'size_light_window', 'size_light_up_r', 'size_light_up_mult', 'size_light_down_mult',")
+    str_contains($m, "'size_light_enabled', 'size_light_auto', 'size_light_window', 'size_light_up_r', 'size_light_up_mult', 'size_light_down_mult',")
     && str_contains($m, "'size_light_enabled' => 'boolean',") && str_contains($mig, 'ADD COLUMN IF NOT EXISTS size_light_enabled boolean NOT NULL DEFAULT true')
     && str_contains($mig, "WHERE conname = 'broker_accounts_size_light_chk'") && str_contains($down, 'DROP COLUMN IF EXISTS size_light_down_mult')
     && str_contains($read('database/schema/pgsql-schema.sql'), 'size_light_window smallint DEFAULT 25 NOT NULL')
