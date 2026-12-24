@@ -7,7 +7,7 @@
 ---
 
 ## ▶ Próxima sesión (empezar aquí)
-**Estado al 23-dic: `main` = `5082409` (p184); p185 (enfoques en la búsqueda, D-114) al instalarse.** Riesgo vigente (D-110): 0,3 % en la configuración de los 40 backtests y 0,6 % en Cruce de Medias Móviles · ZEC · 4 h (#203). Estrategias nuevas: «Tendencia con cortos» (#14, creada el 23-dic; decisión del dueño sobre Paper con el backtest de enero, que ya incluye diciembre: PF ≥ 1,2, diciembre en positivo en la mayoría de las monedas y ganancia en el total) y «Ruptura tras compresión» (#15, creada el 23-dic con un script por pedido del dueño). Búsqueda (D-114): marcar los enfoques en la ventana; las búsquedas de antes no tienen enfoque.
+**Estado al 23-dic: `main` = `0458162` (p185); p186 (semáforo de tamaño en Real, D-115) al instalarse.** Riesgo vigente (D-110): 0,3 % en la configuración de los 40 backtests y 0,6 % en Cruce de Medias Móviles · ZEC · 4 h (#203). Estrategias nuevas: «Tendencia con cortos» (#14, creada el 23-dic; decisión del dueño sobre Paper con el backtest de enero, que ya incluye diciembre: PF ≥ 1,2, diciembre en positivo en la mayoría de las monedas y ganancia en el total) y «Ruptura tras compresión» (#15, creada el 23-dic con un script por pedido del dueño). Búsqueda (D-114): marcar los enfoques en la ventana; las búsquedas de antes no tienen enfoque. Real (D-115): semáforo de tamaño encendido en todas las cuentas (15 / +2 / ×1,5 / ×0,5); en Bybit Demo la pérdida del mes y los trades abiertos están «sin límite» (lo eligió el dueño). Pendiente de investigar: tope de operaciones por dirección.
 (`revisar_p140_153.sh`: commits, logs, estructura de la base y servicios OK); p155 (Historial con el diseño de
 «Resultados de búsqueda», D-91) instalado el 09-dic: 101 Python + 61 PHP, 117 vistas. Decisiones vigentes:
 `docs/DECISIONES_DUENO.md` (hasta D-91). Pendiente del dueño: revisar en pantalla el Historial nuevo.
@@ -47,6 +47,29 @@
 ## 2026-11-13 (Bogotá) — Validación del Informe Maestro de Auditoría (13-nov)
 
 ## Después del ciclo 6
+
+### Semáforo de tamaño en Real — 23-dic · D-115 · p186
+- **Pedido:** el dueño propuso bajar el riesgo por rachas (1 → 0,6 tras 3 perdidas → 0,3 tras 2 más; y al revés con 3 y 2
+  ganadas) y pidió muestrear para hallar los mejores puntos de quiebre.
+- **Prueba** (`/root/ml_lab/semaforo.py`, solo lectura, por línea de comandos, 4 min): las 2066 operaciones de las 22
+  configuraciones activas (dic-2024 → 22-dic-2026) en una cuenta; 199 semáforos (rachas L/W, «plata» de las últimas N con
+  umbral T, tres juegos de escalones, por configuración o por cuenta); se eligen con 15 meses y se miden en los 10 que no vio.
+  **Por cuenta mejora ganancia ÷ caída en 99 de 99; por configuración, en 6 de 99.** Mejor familia: plata de las últimas
+  15 (21–23 contra 12,4 fijo). La regla del dueño por cuenta también mejora (41,3 contra 34,9 en todo el periodo). Escalones
+  0,45 / 0,3 / 0,15: +251 % / caída 11,5 % / diciembre −8,2 % contra +197 % / 15,9 % / −12,6 % (los totales están inflados:
+  configuraciones elegidas mirando casi todo el periodo; vale la comparación). Con 1 / 0,6 / 0,3 diciembre −16,8 %.
+- **p186:** `trading/size_light.py` (regla pura) y `RealTrader.size_light` (lee los ajustes y las últimas cerradas con SL
+  inicial de la cuenta; si falla, ×1). `open_trade` multiplica el riesgo validado antes de calcular el tamaño; la foto de
+  la operación guarda `risk_per_trade_pct` (el usado), `risk_base_pct` y `size_light_mult`, y la auditoría «opened» el
+  escalón. Columnas `broker_accounts.size_light_*` (encendido, 15, 2, 1,5, 0,5; CHECK de rangos). Panel «Límites de
+  riesgo»: etiqueta 🟢/⚪/🔴 con la suma de las últimas 15 (App\Support\SizeLight, la misma regla; una consulta para todas
+  las cuentas) y cuadro «Semáforo de tamaño» en Editar (encender o apagar pide confirmación). Pruebas nuevas
+  `size_light_test` (20 casos) y `size_light_laravel_test` (13); mutaciones 12/12. Regresión 108 Python + 76 PHP. Motor
+  reiniciado (sin órdenes pendientes).
+- **Revisado y descartado el mismo día** (documento de opciones del dueño): bajar tamaño al perder y pausar estrategias ya
+  estudiados (no mejoraban); semáforo de régimen global (ya hay filtro por configuración, y apagaría las de tendencia);
+  pasar a demo al perder X % (ya existe la pérdida máxima con pausa). Tope por dirección: pendiente (el dueño duda: las
+  operaciones duran horas y la señal bloqueada se pierde por D-76).
 
 ### Enfoques en la búsqueda — 23-dic · D-114 · p185
 - **Pedido:** volver a «máxima ganancia, mayor consistencia, máximo win rate, drawdown bajo» y que la búsqueda se

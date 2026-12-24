@@ -1,0 +1,107 @@
+<?php
+/**
+ * p186 (dueño 23-dic, D-115): semáforo de tamaño por cuenta de Real, lado Laravel.
+ * W1 SizeLight: la misma regla que el motor (resultado en R, escalón, ventana, apagado) con los mismos casos
+ * W2 SizeLight: ajustes de la cuenta (por defecto, fuera de rango, apagado) y la etiqueta del panel
+ * W3 RiskLimits: lee las últimas cerradas de todas las cuentas en una consulta (la misma lectura del motor) y da el escalón
+ * W4 «Límites de riesgo»: guardar valida los rangos y guarda los cinco ajustes; el mensaje dice cómo quedó
+ * W5 panel: etiqueta en cada cuenta, cuadro «Semáforo de tamaño» en Editar, confirmación al encender o apagar
+ * W6 modelo y migración
+ * PHP puro, sin Laravel. Uso: cd <raíz del proyecto> && php tests/Forensic/size_light_laravel_test.php
+ */
+declare(strict_types=1);
+
+$root = getcwd();
+$fails = 0;
+$check = function (string $name, bool $ok, $d = '') use (&$fails): void {
+    $fails += $ok ? 0 : 1;
+    printf("%s  %s%s\n", $ok ? 'PASS' : 'FAIL', $name, $d !== '' && ! $ok ? '  -> ' . json_encode($d, JSON_UNESCAPED_UNICODE) : '');
+};
+$read = fn (string $p): string => (string) @file_get_contents("{$root}/{$p}");
+
+$L = 'App\Support\SizeLight';
+if (! is_file("{$root}/app/Support/SizeLight.php")) {
+    $check('W0: existe App\Support\SizeLight', false);
+} else {
+    require "{$root}/app/Support/SizeLight.php";
+    $D = $L::DEFAULTS;
+    $fifteen = fn (array $v) => array_merge($v, array_fill(0, 15 - count($v), 0.0));
+
+    // ── W1 (los mismos casos de size_light_test.py)
+    $check('W1: SL tocado = −1; +2; sin distancia, sin tamaño o datos malos = null', $L::tradeR(-10, 2, 100, 95) === -1.0
+        && $L::tradeR(20, 2, 100, 105) === 2.0 && $L::tradeR(5, 2, 100, 100) === null && $L::tradeR(5, 0, 100, 95) === null
+        && $L::tradeR(null, 1, 100, 95) === null && $L::tradeR('x', 1, 100, 95) === null);
+    $down = $L::level($fifteen([-1.0]), $D);
+    $up = $L::level($fifteen([1.0, 1.5]), $D);
+    $mid = $L::level($fifteen([1.0, 0.5]), $D);
+    $check('W1: en negativo ×0,5; ≥ +2 ×1,5; +1,5 ×1; justo +2 sube; suma 0 normal',
+        [$down['mult'], $down['level'], $down['total']] === [0.5, 'down', -1.0] && [$up['mult'], $up['level'], $up['total']] === [1.5, 'up', 2.5]
+        && [$mid['mult'], $mid['level']] === [1.0, 'normal'] && $L::level($fifteen([2.0]), $D)['level'] === 'up'
+        && $L::level($fifteen([]), $D)['level'] === 'normal', [$down, $up, $mid]);
+    $warm = $L::level(array_fill(0, 14, 2.0), $D);
+    $none = $L::level(array_merge(array_fill(0, 5, null), array_fill(0, 14, 1.0)), $D);
+    $check('W1: últimas 15 primero; con 14 medibles ×1; los null no cuentan; apagado ×1',
+        $L::level(array_merge(array_fill(0, 15, -1.0), array_fill(0, 10, 9.0)), $D)['total'] === -15.0
+        && [$warm['level'], $warm['n']] === ['warmup', 14] && [$none['level'], $none['n']] === ['warmup', 14]
+        && $L::level($fifteen([-5.0]), ['enabled' => false] + $D)['level'] === 'off');
+    $check('W1: ventana y umbral cambiables (5 que suman +5: sube con +5, no con +6)',
+        $L::level(array_fill(0, 5, 1.0), ['window' => 5, 'up_r' => 5.0] + $D)['level'] === 'up'
+        && $L::level(array_fill(0, 5, 1.0), ['window' => 5, 'up_r' => 6.0] + $D)['level'] === 'normal');
+
+    // ── W2
+    $s2 = $L::settings(['size_light_enabled' => false, 'size_light_window' => 20, 'size_light_up_r' => '4', 'size_light_up_mult' => 9,
+        'size_light_down_mult' => 0.0]);
+    $check('W2: por defecto encendido 15 / +2 / ×1,5 / ×0,5; fuera de rango queda en el de por defecto; lee «f» de la base',
+        $L::settings([]) === $D && $s2 === ['enabled' => false, 'window' => 20, 'up_r' => 4.0, 'up_mult' => 1.5, 'down_mult' => 0.5]
+        && $L::settings(['size_light_enabled' => 'f'])['enabled'] === false && $L::settings(['size_light_enabled' => 't'])['enabled'] === true && $L::settings((object) ['size_light_window' => 30])['window'] === 30, $s2);
+    $c1 = $L::chip($down, $D);
+    $c2 = $L::chip($up, $D);
+    $c3 = $L::chip($warm, $D);
+    $c4 = $L::chip(['level' => 'off', 'mult' => 1.0, 'total' => null, 'n' => 0], $D);
+    $check('W2: etiqueta «🔴 Semáforo ×0,5 · últimas 15: −1», «🟢 ×1,5 … +2,5», «14 de 15 cerradas», «apagado»',
+        $c1 === ['🔴', 'Semáforo ×0,5 · últimas 15: −1', 'loss'] && $c2 === ['🟢', 'Semáforo ×1,5 · últimas 15: +2,5', 'profit']
+        && $c3 === ['⚪', 'Semáforo ×1 · 14 de 15 cerradas', 'neutral'] && $c4 === ['⏸', 'Semáforo apagado', 'muted'], [$c1, $c2, $c3, $c4]);
+}
+
+// ── W3
+$rl = $read('app/Services/RiskLimits.php');
+$check('W3: una consulta para todas las cuentas, con la misma lectura del motor (cerradas con SL inicial, más nuevas primero)',
+    str_contains($rl, "\$recent = self::recentResults(\$ids);") && str_contains($rl, 'row_number() OVER (PARTITION BY broker_account_id ORDER BY exit_time DESC, id DESC) AS rn')
+    && str_contains($rl, "AND status = 'closed' AND exit_time IS NOT NULL AND original_sl IS NOT NULL) x WHERE rn <= ?")
+    && str_contains($rl, 'COALESCE(net_pnl, pnl, 0) AS net, COALESCE(original_size, size) AS size, entry_price,')
+    && str_contains($rl, "\$out[\$a->id]['light'] = SizeLight::level(\$recent[\$a->id] ?? [], \$cfg);"));
+
+// ── W4
+$ctl = $read('app/Http/Controllers/BrokerAccountController.php');
+$check('W4: guardar valida los rangos de SizeLight::LIMITS y guarda los cinco ajustes',
+    str_contains($ctl, "'size_light_window'      => ['required', 'integer', 'min:' . SizeLight::LIMITS['window'][0], 'max:' . SizeLight::LIMITS['window'][1]],")
+    && str_contains($ctl, "'size_light_down_mult'   => ['required', 'numeric', 'min:' . SizeLight::LIMITS['down_mult'][0], 'max:' . SizeLight::LIMITS['down_mult'][1]],")
+    && str_contains($ctl, "'size_light_enabled'        => \$request->boolean('size_light_enabled'),")
+    && str_contains($ctl, "'size_light_up_mult'        => round((float) \$validated['size_light_up_mult'], 2),"));
+$check('W4: el mensaje dice si quedó encendido (con sus valores) o apagado', str_contains($ctl, '"semáforo encendido (últimas {$validated[\'size_light_window\']}: ≥ +"')
+    && str_contains($ctl, "'semáforo apagado (riesgo normal)'"));
+
+// ── W5
+$v = $read('resources/views/trading/partials/risk_limits.blade.php');
+$check('W5: etiqueta del semáforo en cada cuenta', str_contains($v, '[$lIcon, $lText, $lTone] = \App\Support\SizeLight::chip(') && str_contains($v, '{{ $lIcon }} {{ $lText }}'));
+$check('W5: cuadro «Semáforo de tamaño» en Editar con casilla y los cuatro valores', str_contains($v, '<b>Semáforo de tamaño</b>')
+    && str_contains($v, '<input type="hidden" name="size_light_enabled" value="0">')
+    && str_contains($v, 'name="size_light_enabled" value="1" data-was="{{ $lc[\'enabled\'] ? \'1\' : \'0\' }}" @checked($lc[\'enabled\'])')
+    && str_contains($v, 'name="size_light_window"') && str_contains($v, 'name="size_light_up_r"') && str_contains($v, 'name="size_light_up_mult"')
+    && str_contains($v, 'name="size_light_down_mult"'));
+$check('W5: encender o apagar pide confirmación (cambiar solo números, no)', str_contains($v, 'onsubmit="return confirmSizeLight(event, this)"')
+    && str_contains($v, "cb.checked === (cb.dataset.was === '1')") && str_contains($v, "'¿Encender el semáforo de tamaño?' : '¿Apagar el semáforo de tamaño?'")
+    && str_contains($v, "f.dataset.ok = '1';"));
+
+// ── W6
+$m = $read('app/Models/BrokerAccount.php');
+$mig = $read('database/sql-migrations/2026_12_23_02_size_light.up.sql');
+$down = $read('database/sql-migrations/2026_12_23_02_size_light.down.sql');
+$check('W6: modelo, migración idempotente con su reversa y esquema al día',
+    str_contains($m, "'size_light_enabled', 'size_light_window', 'size_light_up_r', 'size_light_up_mult', 'size_light_down_mult',")
+    && str_contains($m, "'size_light_enabled' => 'boolean',") && str_contains($mig, 'ADD COLUMN IF NOT EXISTS size_light_enabled boolean NOT NULL DEFAULT true')
+    && str_contains($mig, "WHERE conname = 'broker_accounts_size_light_chk'") && str_contains($down, 'DROP COLUMN IF EXISTS size_light_down_mult')
+    && str_contains($read('database/schema/pgsql-schema.sql'), "    size_light_down_mult numeric(4,2) DEFAULT 0.5 NOT NULL,"));
+
+echo $fails === 0 ? "RESULTADO: TODO OK\n" : "RESULTADO: {$fails} FALLO(S)\n";
+exit($fails === 0 ? 0 : 1);

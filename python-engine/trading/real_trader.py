@@ -44,6 +44,7 @@ from backtesting import auto_levels
 from backtesting.strategies.base_strategy import opposite_exit_rule, NATIVE_TRAILING_MIN_BUFFER_PCT, tp1_partial_fraction
 from backtesting.exit_reasons import STOP_LOSS, stop_exit_reason
 from trading.broker_events import emit_event
+from trading import size_light
 
 load_dotenv()
 logger = logging.getLogger(__name__)
@@ -1774,6 +1775,23 @@ class RealTrader:
             return None, f"{label} inválido ({raw} %): debe ser mayor que 0 y hasta 100"
         return pct, None
 
+    async def size_light(self, account_id: int) -> dict:
+        """p186 (D-115): escalón del semáforo de tamaño de la cuenta (trading/size_light.py). Si la cuenta no tiene las
+        columnas (base sin migrar) o la lectura falla, riesgo normal: el semáforo nunca impide operar."""
+        try:
+            async with self.pool.acquire() as conn:
+                row = await conn.fetchrow(
+                    "SELECT size_light_enabled, size_light_window, size_light_up_r, size_light_up_mult,"
+                    " size_light_down_mult FROM broker_accounts WHERE id = $1", account_id)
+                cfg = size_light.settings(dict(row) if row else None)
+                if not cfg['enabled']:
+                    return size_light.level([], cfg)
+                rows = await conn.fetch(size_light.RECENT_SQL, account_id, int(cfg['window']) * 3)
+            return size_light.level([size_light.trade_r(r['net'], r['size'], r['entry_price'], r['sl']) for r in rows], cfg)
+        except Exception as e:
+            logger.warning(f"[REAL] semáforo de tamaño de la cuenta {account_id} sin leer ({str(e)[:120]}): riesgo normal")
+            return {'mult': 1.0, 'level': 'normal', 'total': None, 'n': 0}
+
     @staticmethod
     def _risk_size(balance: float, risk_pct: float, price: float, sl: float, max_leverage: float, min_qty: float,
                    qty_step: float) -> float | None:
@@ -1801,6 +1819,14 @@ class RealTrader:
             await emit_event(self.pool, sub['broker_account_id'], 'open_rejected', symbol=symbol, side=side,
                              strategy=sub['strategy'], reason=f"{risk_error}; no se envió la orden")
             return False
+
+        # 0b. p186 (D-115): semáforo de tamaño de la cuenta: el riesgo de la suscripción × su escalón (×1,5 / ×1 / ×0,5)
+        base_risk_pct = risk_pct
+        light = await self.size_light(sub['broker_account_id'])
+        risk_pct = size_light.apply(base_risk_pct, light)
+        if light['mult'] != 1.0:
+            logger.info(f"[REAL] {symbol}: semáforo {light['level']} (últimas {light['n']}: {light['total']:+.2f} R) → "
+                        f"riesgo {base_risk_pct:g} % × {light['mult']:g} = {risk_pct:g} %")
 
         # 1. Balance real antes de abrir
         balance = await client.get_balance()
@@ -1888,6 +1914,7 @@ class RealTrader:
                 link_id,
                 # Parámetros congelados de ESTA posición (el pool codifica jsonb desde dict)
                 {**_cfg, 'symbol': symbol, 'interval': interval, 'risk_per_trade_pct': risk_pct,
+                 'risk_base_pct': base_risk_pct, 'size_light_mult': light['mult'],   # p186 (D-115)
                  'signal_sl_pct': signal_sl_pct,
                  **({'signal_tp_pct': signal_tp_pct} if signal_tp_pct is not None else {}),
                  **({'signal_be_pct': signal_be_pct} if signal_be_pct is not None else {})},
@@ -2134,7 +2161,9 @@ class RealTrader:
         await self.log_audit(trade_id, 'opened', {
             'order_id': order_id,
             'order_link_id': link_id,
-            'risk_planned_pct': risk_pct,                     # C5-19 (p97): riesgo configurado
+            'risk_planned_pct': risk_pct,                     # C5-19 (p97): riesgo configurado (p186: con el semáforo)
+            'risk_base_pct': base_risk_pct,                   # p186 (D-115): el de la suscripción, antes del semáforo
+            'size_light': light,                              # p186: escalón, multiplicador y suma de las últimas
             'risk_real_pct': round(risk_real, 4) if risk_real is not None else None,   # con el fill y el SL final
             'filled_price': filled_price,
             'signal_price': entry_signal_price,

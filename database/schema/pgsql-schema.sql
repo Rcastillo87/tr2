@@ -119,10 +119,16 @@ CREATE TABLE public.broker_accounts (
     loss_paused_until timestamp without time zone,
     loss_period_start timestamp without time zone,
     loss_period_balance numeric(20,8),
+    size_light_enabled boolean DEFAULT true NOT NULL,
+    size_light_window smallint DEFAULT 15 NOT NULL,
+    size_light_up_r numeric(5,2) DEFAULT 2 NOT NULL,
+    size_light_up_mult numeric(4,2) DEFAULT 1.5 NOT NULL,
+    size_light_down_mult numeric(4,2) DEFAULT 0.5 NOT NULL,
     CONSTRAINT broker_accounts_account_type_check CHECK (((account_type)::text = ANY ((ARRAY['real'::character varying, 'demo'::character varying])::text[]))),
     CONSTRAINT broker_accounts_loss_pause_days_check CHECK (((loss_pause_days IS NULL) OR ((loss_pause_days >= 1) AND (loss_pause_days <= 30)))),
     CONSTRAINT broker_accounts_max_monthly_loss_chk CHECK (((max_monthly_loss_pct >= (1)::numeric) AND (max_monthly_loss_pct <= (30)::numeric))),
     CONSTRAINT broker_accounts_max_open_trades_chk CHECK (((max_open_trades >= 1) AND (max_open_trades <= 20))),
+    CONSTRAINT broker_accounts_size_light_chk CHECK (((size_light_window >= 5) AND (size_light_window <= 100) AND (size_light_up_r >= (0)::numeric) AND (size_light_up_r <= (20)::numeric) AND (size_light_up_mult >= (1)::numeric) AND (size_light_up_mult <= (3)::numeric) AND (size_light_down_mult >= 0.1) AND (size_light_down_mult <= (1)::numeric))),
     CONSTRAINT broker_accounts_status_check CHECK (((status)::text = ANY ((ARRAY['active'::character varying, 'paused'::character varying])::text[])))
 );
 

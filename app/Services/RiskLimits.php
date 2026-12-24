@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Support\SizeLight;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -15,6 +16,8 @@ use Illuminate\Support\Facades\DB;
  *   - D-66: cada límite se puede desactivar («sin límite») y la pérdida máxima puede pausar N días;
  *   - C6-02: sin saldo base del mes (D-51) o con una operación sin confirmar (D-50) el motor no abre: el panel lo dice.
  * Dos consultas agrupadas para todas las cuentas (sin N+1). La regla de cada cuenta es pura: evaluate().
+ * p186 (D-115): y el escalón del semáforo de tamaño de cada cuenta ('light', 'light_cfg'; App\Support\SizeLight), con
+ * una consulta más (las últimas cerradas de todas las cuentas a la vez).
  */
 final class RiskLimits
 {
@@ -74,6 +77,8 @@ final class RiskLimits
             ->orderBy('id')->get(['id', 'broker_account_id', 'symbol', 'status'])
             ->groupBy('broker_account_id')->map(fn ($g) => (array) $g->first());
 
+        $recent = self::recentResults($ids);   // p186 (D-115)
+
         $next = $sinceUtc->copy()->timezone(self::TZ)->addMonth()->locale('es')->isoFormat('D [de] MMMM');
         $out = [];
         foreach ($accounts as $a) {
@@ -94,6 +99,35 @@ final class RiskLimits
                 'period_balance'    => $a->loss_period_balance !== null ? (float) $a->loss_period_balance : null,
             ], (float) ($pnl[$a->id] ?? 0), (int) ($open[$a->id] ?? 0), $month, $sinceUtc->getTimestamp(), time(), $options, $next,
                 $unresolved[$a->id] ?? null);
+            $cfg = SizeLight::settings($a);   // p186 (D-115)
+            $out[$a->id]['light_cfg'] = $cfg;
+            $out[$a->id]['light'] = SizeLight::level($recent[$a->id] ?? [], $cfg);
+        }
+
+        return $out;
+    }
+
+    /**
+     * p186 (D-115): resultados en R de las últimas cerradas de cada cuenta, de la más nueva a la más vieja (la misma
+     * lectura del motor: solo las que guardan su SL inicial). Hasta 3 × la ventana máxima por cuenta, una consulta.
+     *
+     * @return array<int, array<int, float|null>>
+     */
+    public static function recentResults(array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+        $max = SizeLight::LIMITS['window'][1] * 3;
+        $rows = DB::select('SELECT broker_account_id, net, size, entry_price, sl FROM ('
+            . ' SELECT broker_account_id, COALESCE(net_pnl, pnl, 0) AS net, COALESCE(original_size, size) AS size, entry_price,'
+            . ' original_sl AS sl, row_number() OVER (PARTITION BY broker_account_id ORDER BY exit_time DESC, id DESC) AS rn'
+            . " FROM real_trades WHERE broker_account_id IN (" . implode(',', array_fill(0, count($ids), '?')) . ")"
+            . " AND status = 'closed' AND exit_time IS NOT NULL AND original_sl IS NOT NULL) x WHERE rn <= ?"
+            . ' ORDER BY broker_account_id, rn', [...array_values($ids), $max]);
+        $out = [];
+        foreach ($rows as $r) {
+            $out[(int) $r->broker_account_id][] = SizeLight::tradeR($r->net, $r->size, $r->entry_price, $r->sl);
         }
 
         return $out;
