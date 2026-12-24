@@ -109,7 +109,7 @@ $check('B1: filtros: temporalidad y etiquetas conocidas en el orden marcado (p18
     && ! array_key_exists('sort', $f) && class_exists($S) && $S::filters([])['labels'] === [], $f);
 $sv = $read('app/Services/SavedBacktests.php');
 $check('B2: orden por etiquetas (p187) y Prueba final sobre TODO el conjunto filtrado (tope MAX_SORTED) y después la página',
-    str_contains($sv, "\$all = \$this->enrich(\$this->query(\$f)->limit(self::MAX_SORTED)->get())\n            ->sort(fn (array \$a, array \$b) => SearchLabels::compareBy(\$a['sortv'], \$b['sortv'], \$f['labels']) ?: BacktestBoard::compare(\$a, \$b))\n            ->values();")
+    str_contains($sv, "\$all = \$this->enrich(\$this->query(\$f)->limit(self::MAX_SORTED)->get())\n            ->sort(fn (array \$a, array \$b) => (\$f['labels'] ? SearchLabels::compareBy(\$a['sortv'], \$b['sortv'], \$f['labels']) : 0) ?: BacktestBoard::compare(\$a, \$b))\n            ->values();")
     && str_contains($sv, "\$q->where('interval', \$f['interval']);"));
 $check('B3: la bandera usa la fecha de la búsqueda de origen; manual: la del backtest',
     str_contains($sv, "\$age = BacktestBoard::age(\$b->origin === BacktestOrigin::SEARCH && ! empty(\$meta['search_at'])\n                ? (string) \$meta['search_at'] : \$b->updated_at?->toIso8601String(), \$now);"));
@@ -126,9 +126,8 @@ $check('C2: se mantiene: enlace a la búsqueda de origen o «resultado borrado»
     str_contains($v, "route('strategies.search.show', \$r['run_id'])") && str_contains($v, "' · resultado borrado'")
     && str_contains($v, "config #{{ implode(', #', \$r['config_ids']) }}") && str_contains($v, "<div id=\"bt-{{ \$r['id'] }}\" class=\"hb-row bt-card")
     && str_contains($v, "@include('param-search._cards')") && str_contains($read('resources/views/param-search/_cards.blade.php'), '.hb-row:target'));   // p159: estilos en el parcial compartido
-$check('C3: lo de «Resultados de búsqueda»: etiquetas que filtran (todas) + pérdidas prolongadas, banderas, configuración de color',
-    // p158 (D-94): cada etiqueta con su umbral; sin el filtro de pérdidas prolongadas (la alerta sigue en la tarjeta)
-    str_contains($v, "@foreach(\$labelDefs as \$k => [\$icon, \$name, \$threshold])") && str_contains($v, '{{ $icon }} {{ $name }} ({{ $threshold }})')
+$check('C3: lo de «Resultados de búsqueda»: botones de orden (p188, D-116: sin umbral), banderas, configuración de color',
+    str_contains($v, "@foreach(\$sortDefs as \$k => [\$icon, \$name, \$dir])") && str_contains($v, '{{ $icon }} {{ $name }} ({{ $dir }})')
     && ! str_contains($v, 'Solo con pérdidas prolongadas') && str_contains($v, "class=\"hb-row bt-card {{ \$r['age'] ?? '' }}\"")
     && str_contains($v, "SB.cfgTags(JSON.parse(el.dataset.cfg || '{}'))") && str_contains($v, "@include('param-search._helpers')")
     && str_contains($ctl, "\$labelDefs = \\App\\Support\\SearchLabels::defs();"));

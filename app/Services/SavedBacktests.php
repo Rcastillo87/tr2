@@ -103,12 +103,13 @@ class SavedBacktests
     /**
      * p155: orden de «Resultados de búsqueda» sobre todo el conjunto filtrado; después se pagina. p187 (D-116): las
      * etiquetas marcadas ya no filtran, ordenan (en el orden en que se marcaron); la Prueba final desempata al final.
+     * p188: sin etiquetas, el orden de siempre (compare); con etiquetas, compareBy ya termina en la Prueba final.
      */
     public function page(array $f, int $page = 1): LengthAwarePaginator
     {
         $page = max(1, $page);
         $all = $this->enrich($this->query($f)->limit(self::MAX_SORTED)->get())
-            ->sort(fn (array $a, array $b) => SearchLabels::compareBy($a['sortv'], $b['sortv'], $f['labels']) ?: BacktestBoard::compare($a, $b))
+            ->sort(fn (array $a, array $b) => ($f['labels'] ? SearchLabels::compareBy($a['sortv'], $b['sortv'], $f['labels']) : 0) ?: BacktestBoard::compare($a, $b))
             ->values();
 
         return (new Paginator($all->forPage($page, self::PER_PAGE)->values(), $all->count(), self::PER_PAGE, $page,

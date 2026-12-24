@@ -75,6 +75,7 @@
     const RERUN_DAYS = {{ \App\Services\ParamSearchService::RERUN_AFTER_DAYS }};
     const FILTERS = @json($filters);
     const LABELS = @json($labelDefs);   // p139 (D-80): clave => [icono, nombre]
+    const SORTS = @json($sortDefs);     // p188 (D-116): botones de orden, sin umbral: clave => [icono, nombre, sentido, tramo]
     const FOCUS = @json($focusDefs);    // p185 (D-114): enfoque => [icono, nombre, qué escoge, regla]
     const PER_PAGE = 50;
     const CREATE_MAX = {{ \App\Http\Controllers\ParamSearchController::CREATE_MAX_ROWS }};   // p149: el servidor acepta hasta 5 por pedido
@@ -183,10 +184,10 @@
             ${btn(!focOn, 'data-foc=""', 'Todos')}
             ${Object.entries(FOCUS).map(([k, [ic, nm, what]]) => btn(focOn === k, `data-foc="${k}" title="${SB.esc(what)}"`, `${ic} ${SB.esc(nm)}`)).join('')}</div>
             <div style="display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:12px">
-            <span class="sb-muted" title="Ordena de mejor a peor por lo que mide cada etiqueta, en el orden en que las marques. No oculta ninguna.">Ordenar por (en el orden que marques):</span>
-            ${Object.entries(LABELS).map(([k, [ic, nm, th]]) => { const pos = [...labOn].indexOf(k);
-                return btn(pos >= 0, `data-lab="${k}"`, `${pos >= 0 ? '<b>' + '①②③④⑤⑥⑦'[pos] + '</b> ' : ''}${ic} ${SB.esc(nm)} (${SB.esc(th)})`); }).join('')}
-            <span class="sb-muted" style="margin-left:auto">${labOn.size ? 'ordenado: ' + [...labOn].map(k => LABELS[k] ? LABELS[k][1] : k).join(' → ') + ' · ' : ''}Mostrando ${shown.length} de ${rows.length}</span></div>`;
+            <span class="sb-muted" title="Ordena por el primero que marques; las parecidas en ese (mismo tramo) se ordenan por el segundo, y así. Al final, la Prueba final. No oculta ninguna.">Ordenar por (en el orden que marques):</span>
+            ${Object.entries(SORTS).map(([k, [ic, nm, dir]]) => { const pos = [...labOn].indexOf(k);
+                return btn(pos >= 0, `data-lab="${k}" title="${dir === 'menor' ? 'Menor' : 'Mayor'} primero"`, `${pos >= 0 ? '<b>' + '①②③④⑤⑥⑦'[pos] + '</b> ' : ''}${ic} ${SB.esc(nm)} (${dir})`); }).join('')}
+            <span class="sb-muted" style="margin-left:auto">${labOn.size ? 'ordenado: ' + [...labOn].map(k => SORTS[k] ? SORTS[k][1] : k).concat(['Prueba final']).join(' → ') + ' · ' : ''}Mostrando ${shown.length} de ${rows.length}</span></div>`;
         document.querySelectorAll('#sbBoardLabels [data-foc]').forEach(b => b.onclick = () => { focOn = b.dataset.foc; page = 1; render(); });
         document.querySelectorAll('#sbBoardLabels [data-lab]').forEach(b => b.onclick = () => {
             labOn.has(b.dataset.lab) ? labOn.delete(b.dataset.lab) : labOn.add(b.dataset.lab); page = 1; render(); });
@@ -245,7 +246,7 @@
     // (SearchLabels::sortValues: mayor = mejor, la caída en negativo, por cada 1 % de riesgo); sin valor, al final. El
     // sort es estable: a igualdad queda el orden de siempre (Prueba final).
     function cmpByLabels(a, b) {
-        for (const k of labOn) {
+        for (const k of [...labOn, '_final']) {   // p188: en tramos (servidor) y al final la Prueba final exacta
             const va = a.sortv?.[k] ?? null, vb = b.sortv?.[k] ?? null;
             if (va === vb) continue;
             if (va === null) return 1;

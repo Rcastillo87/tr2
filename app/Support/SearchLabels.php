@@ -29,7 +29,7 @@ final class SearchLabels
         'dd'     => ['🛡️', 'Drawdown bajo'],
         'pf'     => ['⚖️', 'Profit Factor alto'],
         'robust' => ['🧱', 'Robustez alta'],
-        'edge'   => ['🎯', 'Edge alto'],
+        'edge'   => ['⚡', 'Edge alto'],   // p188: ⚡ (el 🎯 ya es del win rate)
     ];
 
     /**
@@ -64,13 +64,59 @@ final class SearchLabels
      * Los umbrales salen de las mismas constantes que deciden la etiqueta (un solo lugar).
      */
     /**
+     * p188 (D-116): botones de orden (ya no son filtros: sin umbral). Clave => [icono, nombre, sentido].
+     */
+    public const SORTS = [
+        'gain'   => ['💰', 'Ganancia', 'mayor'],
+        'wr'     => ['🎯', 'Win rate', 'mayor'],
+        'cons'   => ['📅', 'Consistencia', 'mayor'],
+        'dd'     => ['🛡️', 'Drawdown', 'menor'],
+        'pf'     => ['⚖️', 'Profit factor', 'mayor'],
+        'robust' => ['🧱', 'Prueba final', 'mayor'],
+        'edge'   => ['⚡', 'Edge', 'mayor'],
+    ];
+    /**
+     * p188 (D-116): tramo con que se compara cada orden. Con el valor exacto (34,27 contra 34,31) casi nunca hay empate y
+     * el segundo orden no actuaría; en tramos, las parecidas empatan y desempata el siguiente orden marcado. Ganancia y
+     * Prueba final de 5 en 5 % y de 2 en 2 % (por cada 1 % de riesgo, D-111), win rate de 2 en 2 puntos, consistencia de
+     * 5 en 5, caída de 1 en 1 %, profit factor de 0,1 en 0,1 y edge de 0,05 en 0,05 %.
+     */
+    public const SORT_STEP = ['gain' => 5.0, 'wr' => 2.0, 'cons' => 5.0, 'dd' => 1.0, 'pf' => 0.1, 'robust' => 2.0, 'edge' => 0.05];
+
+    /** p188: [clave => [icono, nombre, sentido, tramo]] para las tres pantallas. */
+    public static function sortDefs(): array
+    {
+        $out = [];
+        foreach (self::SORTS as $k => [$icon, $name, $dir]) {
+            $out[$k] = [$icon, $name, $dir, self::SORT_STEP[$k]];
+        }
+
+        return $out;
+    }
+
+    /**
      * p187 (D-116): valor con que ordena cada etiqueta (mayor = mejor; null = va al final). Las etiquetas ya no filtran:
      * ordenan por lo que miden, en el orden en que se marcan; la Prueba final queda como último desempate. Lo que crece
      * con el riesgo (ganancia, caída) se mide por cada 1 % (D-111), como las etiquetas; la caída va en negativo.
+     * p188: en tramos (SORT_STEP) para que actúe el siguiente orden; '_final' = Prueba final exacta (último desempate en
+     * las tres pantallas, también en Cuentas).
      *
      * @return array<string, float|null>
      */
     public static function sortValues(array $summary, $testRet): array
+    {
+        $raw = self::sortRaw($summary, $testRet);
+        $out = [];
+        foreach ($raw as $k => $v) {
+            $out[$k] = $v === null ? null : round(floor(round($v / self::SORT_STEP[$k], 6)) * self::SORT_STEP[$k], 4);
+        }
+        $out['_final'] = is_numeric($testRet) ? (float) $testRet : null;
+
+        return $out;
+    }
+
+    /** p187: valores exactos (sin tramo). */
+    public static function sortRaw(array $summary, $testRet): array
     {
         $risk = self::riskOf($summary);
         $num = fn ($v) => is_numeric($v) ? (float) $v : null;
@@ -91,7 +137,7 @@ final class SearchLabels
     /** p187 (D-116): compara dos filas por las etiquetas marcadas, en ese orden (mayor primero; sin valor al final). */
     public static function compareBy(array $a, array $b, array $labels): int
     {
-        foreach ($labels as $k) {
+        foreach ([...$labels, '_final'] as $k) {   // p188: la Prueba final exacta siempre al final
             $va = $a[$k] ?? null;
             $vb = $b[$k] ?? null;
             if ($va === $vb) {

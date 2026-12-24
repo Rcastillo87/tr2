@@ -43,13 +43,13 @@ $check('T1: Edge alto → etiqueta «edge»; medio y bajo → sin etiqueta',
     L::for($base + $s(14.0, 20), []) === ['edge'] && L::for($base + $s(13.8, 20), []) === [] && L::for($base + $s(2.0, 20), []) === [],
     [L::for($base + $s(14.0, 20), []), L::for($base + $s(13.8, 20), [])]);
 $check('T2: sin operaciones no hay etiqueta de Edge', ! in_array('edge', L::for($base + $s(50.0, 0), []), true));
-$check('T3: «🎯 Edge alto» al final de las etiquetas, en el orden de la pantalla', array_key_last(L::LABELS) === 'edge' && L::LABELS['edge'] === ['🎯', 'Edge alto']);
+$check('T3: «⚡ Edge alto» al final de las etiquetas (p188: ⚡, el 🎯 es del win rate)', array_key_last(L::LABELS) === 'edge' && L::LABELS['edge'] === ['⚡', 'Edge alto']);
 
 // ── U. umbral en cada etiqueta ──
 $d = L::defs();
 $check('U1: cada etiqueta con su umbral (mismo orden que LABELS)', array_keys($d) === array_keys(L::LABELS)
     && $d['gain'] === ['💰', 'Ganancia alta', '> 30 %'] && $d['wr'][2] === '≥ 55 %' && $d['cons'][2] === '> 70 %'
-    && $d['dd'][2] === '≤ 10 %' && $d['pf'][2] === '≥ 1.5' && $d['edge'] === ['🎯', 'Edge alto', '≥ 0.70 %'] && $d['robust'][2] !== '', $d);
+    && $d['dd'][2] === '≤ 10 %' && $d['pf'][2] === '≥ 1.5' && $d['edge'] === ['⚡', 'Edge alto', '≥ 0.70 %'] && $d['robust'][2] !== '', $d);
 $src = $read('app/Support/SearchLabels.php');
 $check('U2: los umbrales del texto salen de las constantes que deciden (un solo lugar)', str_contains($src, "'> ' . \$n(self::MIN_GAIN_PCT) . ' %'")
     && str_contains($src, "'≥ ' . \$n(self::EDGE_HIGH_PCT, 2) . ' %'") && str_contains($src, "'≥ ' . \$n(self::MIN_PF, 1)"));
@@ -69,8 +69,9 @@ $check('F3: la alerta sigue visible en las tarjetas de las dos pantallas', str_c
 // ── V. pantallas ──
 $check('V1: las dos pantallas reciben las etiquetas con su umbral', str_contains($read('app/Http/Controllers/ParamSearchController.php'), "'labelDefs' => SearchLabels::defs(),")
     && str_contains($read('app/Http/Controllers/BacktestingController.php'), '$labelDefs = \App\Support\SearchLabels::defs();'));
-$check('V2: botones de etiqueta con su umbral en las dos', str_contains($bv, '${ic} ${SB.esc(nm)} (${SB.esc(th)})`')
-    && str_contains($hv, '{{ $icon }} {{ $name }} ({{ $threshold }})'));
+// p188 (D-116): los botones ya no son filtros: nombre y sentido (mayor / menor), sin umbral
+$check('V2: botones de orden sin umbral en las dos', str_contains($bv, '${ic} ${SB.esc(nm)} (${dir})`')
+    && str_contains($hv, '{{ $icon }} {{ $name }} ({{ $dir }})') && ! str_contains($hv, '({{ $threshold }})'));
 $check('V3: Edge en «Métricas» con el color de su nivel en las dos',
     str_contains($bv, '<span class="hb-edge ${r.edge?.level || \'\'}">${r.edge?.pct == null ? \'—\' : SB.num(r.edge.pct) + \' %\'}</span>')
     && str_contains($hv, "<span class=\"hb-edge {{ \$r['edge']['level'] ?? '' }}\">")

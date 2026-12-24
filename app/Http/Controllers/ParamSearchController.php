@@ -43,6 +43,7 @@ class ParamSearchController extends Controller
         return view('param-search.board', [
             'filters'   => $this->boardFilters($request),
             'labelDefs' => SearchLabels::defs(),   // p158 (D-94): con el umbral de cada etiqueta
+            'sortDefs'  => SearchLabels::sortDefs(),   // p188 (D-116): botones de orden, sin umbral
             'focusDefs' => SearchFocuses::forView(ParamSearchService::MIN_TOTAL_RETURN_PCT),   // p185 (D-114)
             'labels'    => ['15' => '15m', '60' => '1h', '120' => '2h', '240' => '4h', 'D' => '1D'],
         ]);

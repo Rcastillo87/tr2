@@ -210,7 +210,7 @@ document.addEventListener('DOMContentLoaded', () => renderCfgTags());
 // ── p163 (D-98): filtros de Trading › Cuentas (en la página, sin recargar ni guardar nada) y acordeón de cada cuenta ──
 // Los datos salen de las tarjetas (data-f-*). El de estrategia solo existe para el admin: al inversionista el servidor
 // no le escribe data-f-sid (D-72), así que aquí no hay nada que mostrar.
-const ACC_LABELS = @json(\App\Support\SearchLabels::defs());
+const ACC_LABELS = @json(\App\Support\SearchLabels::sortDefs());   // p188 (D-116): botones de orden, sin umbral
 const ACC_IVL = @json(\App\Support\StrategyLabel::INTERVAL_LABELS);
 const ACC_STATES = { active: 'Activa', paused: 'Pausada', retiring: 'Terminando su operación' };
 const accFilterState = new WeakMap();   // estado de cada barra; al recargar la página arranca limpio
@@ -246,9 +246,10 @@ function accSort(cards, labs) {
     const byParent = new Map();
     cards.forEach(c => { if (!byParent.has(c.parentElement)) byParent.set(c.parentElement, []); byParent.get(c.parentElement).push(c); });
     byParent.forEach((list, parent) => {
+        const anchor = list[list.length - 1].nextSibling;   // antes de ordenar: lo que sigue a la última tarjeta
         list.sort((a, b) => {
             const sa = accCardData(a).sort, sb = accCardData(b).sort;
-            for (const k of labs) {
+            for (const k of labs.length ? [...labs, '_final'] : []) {   // p188: tramos y al final la Prueba final
                 const va = sa[k] ?? null, vb = sb[k] ?? null;
                 if (va === vb) continue;
                 if (va === null) return 1;
@@ -257,8 +258,7 @@ function accSort(cards, labs) {
             }
             return a.dataset.order - b.dataset.order;
         });
-        const anchor = list[list.length - 1].nextSibling;   // las tarjetas quedan en el mismo lugar de la lista
-        list.forEach(c => parent.insertBefore(c, anchor));
+        list.forEach(c => parent.insertBefore(c, anchor));   // las tarjetas quedan en el mismo lugar de la lista
     });
 }
 function accSelect(name, label, options, value) {
@@ -285,13 +285,13 @@ function accBuildBar(bar) {
     const labs = document.createElement('div'); labs.className = 'acc-flt-labs';
     const title = document.createElement('span'); title.className = 'acc-flt-labs-t';
     title.textContent = 'Ordenar por (en el orden que marques):';
-    title.title = 'Ordena de mejor a peor por lo que mide cada etiqueta, en el orden en que las marques. No oculta ninguna.';
+    title.title = 'Ordena por el primero que marques; las parecidas en ese (mismo tramo) se ordenan por el segundo, y así. Al final, la Prueba final. No oculta ninguna.';
     labs.append(title);
-    Object.entries(ACC_LABELS).forEach(([k, [icon, name, threshold]]) => {
+    Object.entries(ACC_LABELS).forEach(([k, [icon, name, dir]]) => {
         const pos = f.labs.indexOf(k);
         const b = document.createElement('button'); b.type = 'button'; b.className = 'hb-lab' + (pos >= 0 ? ' on' : '');
-        b.dataset.lab = k; b.setAttribute('aria-pressed', pos >= 0);
-        b.textContent = `${pos >= 0 ? '①②③④⑤⑥⑦'[pos] + ' ' : ''}${icon} ${name} (${threshold})`; labs.append(b);
+        b.dataset.lab = k; b.setAttribute('aria-pressed', pos >= 0); b.title = (dir === 'menor' ? 'Menor' : 'Mayor') + ' primero';
+        b.textContent = `${pos >= 0 ? '①②③④⑤⑥⑦'[pos] + ' ' : ''}${icon} ${name} (${dir})`; labs.append(b);
     });
     const foot = document.createElement('div'); foot.className = 'acc-flt-foot';
     bar.append(labs, foot);

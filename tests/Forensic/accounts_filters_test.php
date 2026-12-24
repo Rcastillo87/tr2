@@ -79,7 +79,7 @@ $passes = $fn($acc, 'accPasses');
 $apply = $fn($acc, 'accApply');
 $check('F6: Estado mira la moneda elegida; todas las etiquetas a la vez; quitar filtros; aviso sin resultados',
     str_contains($passes, "c.dataset.state === f.st && (!f.coin || c.dataset.coin === f.coin)") && str_contains($passes, 'return true;   // p187 (D-116)')
-    && str_contains($acc, 'const ACC_LABELS = @json(\App\Support\SearchLabels::defs());') && str_contains($build, '${icon} ${name} (${threshold})`')
+    && str_contains($acc, 'const ACC_LABELS = @json(\App\Support\SearchLabels::sortDefs());') && str_contains($build, '${icon} ${name} (${dir})`')
     && str_contains($acc, "e.target.closest('.acc-flt-clear')") && str_contains($apply, "'Ninguna suscripción de esta cuenta cumple los filtros.'")
     && str_contains($apply, "'Ninguna configuración cumple los filtros.'") && str_contains($apply, "acc.classList.toggle('acc-hide', !visible);"));
 $check('F7: tras agregar por AJAX y al cerrar el modal se rearma el filtro',

@@ -455,6 +455,7 @@ class BacktestingController extends Controller
         $symbols = $saved->symbols();
         $intervals = $saved->intervals();   // p155
         $labelDefs = \App\Support\SearchLabels::defs();   // p155: mismas etiquetas que «Resultados de búsqueda»; p158: con su umbral
+        $sortDefs = \App\Support\SearchLabels::sortDefs();   // p188 (D-116): botones de orden, sin umbral
         $totals = DB::selectOne("SELECT count(*) AS total,
                 count(*) FILTER (WHERE EXISTS (SELECT 1 FROM paper_strategy_configs c WHERE c.backtest_id = b.id AND c.active)) AS active,
                 count(*) FILTER (WHERE EXISTS (SELECT 1 FROM paper_strategy_configs c WHERE c.backtest_id = b.id)
@@ -464,7 +465,7 @@ class BacktestingController extends Controller
 
         $preferredHolders = app(\App\Services\PreferredConfig::class)->holders();   // p144 (D-85)
 
-        return view('backtesting.history', compact('rows', 'filters', 'strategies', 'symbols', 'intervals', 'labelDefs', 'totals', 'canSearch', 'preferredHolders'));
+        return view('backtesting.history', compact('rows', 'filters', 'strategies', 'symbols', 'intervals', 'labelDefs', 'sortDefs', 'totals', 'canSearch', 'preferredHolders'));
     }
 
     public function destroyBacktest(Backtest $backtest, StrategyConfigSync $sync)
