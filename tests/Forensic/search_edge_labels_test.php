@@ -60,7 +60,7 @@ $bb = $read('app/Support/BacktestBoard.php');
 $hv = $read('resources/views/backtesting/history.blade.php');
 $bv = $read('resources/views/param-search/board.blade.php');
 $check('F1: servidor: el Historial ya no filtra por pérdidas («loss» en la dirección se ignora)', ! str_contains($sv, "'loss'")
-    && str_contains($bb, 'public static function passes(array $row, array $labels): bool') && str_contains($sv, "BacktestBoard::passes(\$r, \$f['labels'])"));
+    && str_contains($sv, "SearchLabels::compareBy(\$a['sortv'], \$b['sortv'], \$f['labels'])"));   // p187 (D-116): las etiquetas ordenan
 $check('F2: pantallas sin el botón de pérdidas prolongadas', ! str_contains($hv, 'Solo con pérdidas prolongadas') && ! str_contains($bv, 'Solo con pérdidas prolongadas')
     && ! str_contains($bv, 'onlyLoss') && ! str_contains($bv, 'data-loss') && ! str_contains($hv, 'name="loss"'));
 $check('F3: la alerta sigue visible en las tarjetas de las dos pantallas', str_contains($hv, "meses seguidos perdiendo") && str_contains($bv, 'meses seguidos perdiendo')
@@ -69,7 +69,7 @@ $check('F3: la alerta sigue visible en las tarjetas de las dos pantallas', str_c
 // ── V. pantallas ──
 $check('V1: las dos pantallas reciben las etiquetas con su umbral', str_contains($read('app/Http/Controllers/ParamSearchController.php'), "'labelDefs' => SearchLabels::defs(),")
     && str_contains($read('app/Http/Controllers/BacktestingController.php'), '$labelDefs = \App\Support\SearchLabels::defs();'));
-$check('V2: botones de filtro con su umbral en las dos', str_contains($bv, '`${ic} ${SB.esc(nm)} (${SB.esc(th)})`')
+$check('V2: botones de etiqueta con su umbral en las dos', str_contains($bv, '${ic} ${SB.esc(nm)} (${SB.esc(th)})`')
     && str_contains($hv, '{{ $icon }} {{ $name }} ({{ $threshold }})'));
 $check('V3: Edge en «Métricas» con el color de su nivel en las dos',
     str_contains($bv, '<span class="hb-edge ${r.edge?.level || \'\'}">${r.edge?.pct == null ? \'—\' : SB.num(r.edge.pct) + \' %\'}</span>')

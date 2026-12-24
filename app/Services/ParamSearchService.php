@@ -434,6 +434,7 @@ class ParamSearchService
                 'summary'    => $summary,
                 // p139 (D-80): etiquetas (varias a la vez) y alerta de pérdidas prolongadas, calculadas con lo guardado
                 'labels'     => SearchLabels::for($summary, $row),
+                'sortv'      => SearchLabels::sortValues($summary, $row['test']['ret'] ?? null),   // p187 (D-116)
                 'loss_alert' => SearchLabels::lossAlert($summary),
                 // p185 (D-114): enfoques que la escogieron (vacío: búsqueda de antes, sin enfoques)
                 'focuses'    => SearchFocuses::clean((array) ($row['focos'] ?? [])),

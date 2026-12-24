@@ -32,7 +32,7 @@ namespace {
                           'labels' => ['pf', 'gain'], 'loss' => '1']);
         $check('L1: filtros válidos se conservan; la moneda queda en letras y números en mayúsculas; p155: temporalidad y etiquetas; p158: «loss» se ignora',
             $f === ['strategy' => 7, 'paper' => 'active', 'origin' => 'unknown', 'symbol' => 'ENADROP', 'interval' => '240',
-                    'labels' => ['gain', 'pf']], $f);
+                    'labels' => ['pf', 'gain']], $f);   // p187 (D-116): en el orden marcado
         $g = $S::filters(['strategy' => '7x', 'paper' => 'x', 'origin' => 'search ', 'symbol' => '', 'interval' => '', 'labels' => 'gain', 'loss' => 'si']);
         $empty = ['strategy' => null, 'paper' => null, 'origin' => null, 'symbol' => null, 'interval' => null, 'labels' => []];
         $check('L2: valores desconocidos = sin filtro (p155: sin selector de orden: el de «Resultados de búsqueda»)', $g === array_merge($empty, ['labels' => ['gain']]), $g);
@@ -72,7 +72,7 @@ namespace {
         && ! str_contains($ctl, 'public function saved(') && ! str_contains($web, "'/guardados'")
         && ! str_contains($idx, "route('backtesting.saved')") && str_contains($idx, "<a href=\"{{ route('backtesting.history') }}\"") && ! is_file("{$root}/resources/views/backtesting/saved.blade.php"));
     $check('W6: p155: orden de «Resultados de búsqueda» y filtro de etiquetas sobre TODO el conjunto filtrado (con tope), no solo la página',
-        str_contains($svc, '->limit(self::MAX_SORTED)->get())') && str_contains($svc, '->sort(fn (array $a, array $b) => BacktestBoard::compare($a, $b))')
+        str_contains($svc, '->limit(self::MAX_SORTED)->get())') && str_contains($svc, "?: BacktestBoard::compare(\$a, \$b))")
         && str_contains($svc, '->forPage($page, self::PER_PAGE)'));
 
     echo "\nRESULTADO: " . ($fails === 0 ? 'TODO OK' : "{$fails} FALLO(S)") . "\n";

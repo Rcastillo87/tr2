@@ -43,6 +43,7 @@
                       padding: 6px 8px; font-size: 12px; min-height: 34px; width: 100%; }
     .acc-flt-labs { display: flex; flex-wrap: wrap; gap: 4px; flex-basis: 100%; }
     .acc-flt-labs .hb-lab { min-height: 28px; cursor: pointer; }
+    .acc-flt-labs-t { flex-basis: 100%; font-size: 11px; color: var(--color-text-muted); }   /* p187 (D-116) */
     .acc-flt-foot { flex-basis: 100%; font-size: 11px; color: var(--color-text-muted); }
     .acc-flt-foot b { color: var(--color-text-primary); font-weight: 500; }
     .acc-flt-clear { background: none; border: 0; color: var(--color-info); font-size: 11px; padding: 4px 0; min-height: 28px; }

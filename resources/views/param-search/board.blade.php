@@ -172,8 +172,9 @@
     }
 
     // p158 (D-94): cumple TODAS las etiquetas elegidas; sin filtro de pérdidas prolongadas (la alerta sigue en la tarjeta)
-    // p185 (D-114): y, si hay un enfoque elegido, que ese enfoque la haya escogido (las de antes no tienen enfoque)
-    const passes = r => (!focOn || (r.focuses || []).includes(focOn)) && [...labOn].every(k => (r.labels || []).includes(k));
+    // p185 (D-114): si hay un enfoque elegido, que ese enfoque la haya escogido (las de antes no tienen enfoque).
+    // p187 (D-116): las etiquetas ya no filtran: ordenan (cmpByLabels)
+    const passes = r => !focOn || (r.focuses || []).includes(focOn);
     function labelBar(shown) {
         const btn = (on, attr, txt) => `<button type="button" class="sb-coin${on ? ' on' : ''}" ${attr} style="border-style:solid">${txt}</button>`;
         $('sbBoardLabels').style.display = rows.length ? '' : 'none';
@@ -182,8 +183,9 @@
             ${btn(!focOn, 'data-foc=""', 'Todos')}
             ${Object.entries(FOCUS).map(([k, [ic, nm, what]]) => btn(focOn === k, `data-foc="${k}" title="${SB.esc(what)}"`, `${ic} ${SB.esc(nm)}`)).join('')}</div>
             <div style="display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:12px">
-            <span class="sb-muted">Etiquetas (cumple todas):</span>
-            ${Object.entries(LABELS).map(([k, [ic, nm, th]]) => btn(labOn.has(k), `data-lab="${k}"`, `${ic} ${SB.esc(nm)} (${SB.esc(th)})`)).join('')}
+            <span class="sb-muted" title="Ordena de mejor a peor por lo que mide cada etiqueta, en el orden en que las marques. No oculta ninguna.">Ordenar por (en el orden que marques):</span>
+            ${Object.entries(LABELS).map(([k, [ic, nm, th]]) => { const pos = [...labOn].indexOf(k);
+                return btn(pos >= 0, `data-lab="${k}"`, `${pos >= 0 ? '<b>' + '①②③④⑤⑥⑦'[pos] + '</b> ' : ''}${ic} ${SB.esc(nm)} (${SB.esc(th)})`); }).join('')}
             <span class="sb-muted" style="margin-left:auto">${labOn.size ? 'ordenado: ' + [...labOn].map(k => LABELS[k] ? LABELS[k][1] : k).join(' → ') + ' · ' : ''}Mostrando ${shown.length} de ${rows.length}</span></div>`;
         document.querySelectorAll('#sbBoardLabels [data-foc]').forEach(b => b.onclick = () => { focOn = b.dataset.foc; page = 1; render(); });
         document.querySelectorAll('#sbBoardLabels [data-lab]').forEach(b => b.onclick = () => {
@@ -239,27 +241,16 @@
     }
     const canPick = r => r.creatable && !r.outdated && !(r.created && ['done', 'running'].includes(r.created.status)) && !pending.has(key(r));
 
-    // p172: orden por etiqueta en orden de clic (Set preserva inserción)
-    const SORT_FIELD = {
-        gain:   r => r.summary?.total_return_pct ?? null,
-        wr:     r => r.summary?.win_rate ?? null,
-        cons:   r => r.summary?.consist_pct ?? null,
-        dd:     r => r.summary?.max_drawdown_floating_pct ?? r.summary?.max_drawdown_pct ?? null,
-        pf:     r => r.summary?.profit_factor ?? null,
-        robust: r => r.test?.ret ?? null,
-        edge:   r => r.edge?.pct ?? null,
-    };
-    const SORT_DIR = { gain:-1, wr:-1, cons:-1, dd:1, pf:-1, robust:-1, edge:-1 };
+    // p172: orden por etiqueta en orden de clic (Set preserva inserción). p187 (D-116): con los valores del servidor
+    // (SearchLabels::sortValues: mayor = mejor, la caída en negativo, por cada 1 % de riesgo); sin valor, al final. El
+    // sort es estable: a igualdad queda el orden de siempre (Prueba final).
     function cmpByLabels(a, b) {
         for (const k of labOn) {
-            const f = SORT_FIELD[k];
-            if (!f) continue;
-            const d = SORT_DIR[k] || -1;
-            const va = f(a), vb = f(b);
-            if (va == null && vb == null) continue;
-            if (va == null) return 1;
-            if (vb == null) return -1;
-            if (va !== vb) return (va < vb ? -1 : 1) * d;
+            const va = a.sortv?.[k] ?? null, vb = b.sortv?.[k] ?? null;
+            if (va === vb) continue;
+            if (va === null) return 1;
+            if (vb === null) return -1;
+            return vb - va;
         }
         return 0;
     }
@@ -273,7 +264,7 @@
         $('sbBoardEmpty').style.display = list.length ? 'none' : 'block';
         $('sbBoardEmpty').innerHTML = rows.length ? (focOn && !rows.some(r => (r.focuses || []).includes(focOn))
                 ? `<b>Ningún resultado de ${SB.esc(FOCUS[focOn] ? FOCUS[focOn][1] : focOn)}.</b> Las búsquedas de antes no tienen enfoque (se ven en «Todos»); lanza una búsqueda con ese enfoque marcado.`
-                : '<b>Ninguna configuración cumple el enfoque y las etiquetas elegidas.</b> Quita alguno para ver más.')
+                : '<b>Ninguna configuración cumple los filtros elegidos.</b> Quita alguno para ver más.')
             : '<b>No hay resultados con estos filtros.</b> Prueba con otra estrategia, moneda o temporalidad, o lanza una búsqueda desde Estrategias.';
         $('sbBoardList').style.display = list.length ? '' : 'none';
         $('sbBoardFoot').style.display = rows.length ? '' : 'none';

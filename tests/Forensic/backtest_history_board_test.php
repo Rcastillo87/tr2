@@ -97,20 +97,19 @@ if ($ok) {
     uasort($list, [$B, 'compare']);
     $check('A11: orden de «Resultados de búsqueda» (p176, D-107): más ganancia en la prueba final ↓ (c +3, b +2, a −1); sin tramos, al final',
         array_keys($list) === ['c', 'b', 'a', 'd'], array_keys($list));
-    $r1 = ['labels' => ['gain', 'pf'], 'loss_alert' => false];
-    $check('A12: filtro: cumple TODAS las etiquetas elegidas (p158, D-94: sin filtro de pérdidas prolongadas)',
-        $B::passes($r1, ['gain', 'pf']) && ! $B::passes($r1, ['gain', 'wr']) && $B::passes($r1, []));
+    // p187 (D-116): las etiquetas ya no filtran (se quitó BacktestBoard::passes): ordenan; ver label_sort_test
+    $check('A12: sin filtro de etiquetas (p187, D-116: ordenan)', ! method_exists($B, 'passes'));
 }
 
 // ── B. SavedBacktests ──
 $S = 'App\\Services\\SavedBacktests';
-$f = class_exists($S) ? $S::filters(['interval' => '240', 'labels' => ['gain', 'xx', 'pf'], 'loss' => '1', 'sort' => 'rating']) : [];
-$check('B1: filtros: temporalidad y etiquetas conocidas (las otras se ignoran); sin selector de orden; p158: «loss» se ignora',
-    ($f['interval'] ?? null) === '240' && ($f['labels'] ?? null) === ['gain', 'pf'] && ! array_key_exists('loss', $f)
+$f = class_exists($S) ? $S::filters(['interval' => '240', 'labels' => ['pf', 'xx', 'gain', 'pf'], 'loss' => '1', 'sort' => 'rating']) : [];
+$check('B1: filtros: temporalidad y etiquetas conocidas en el orden marcado (p187), sin repetir; sin selector de orden; «loss» se ignora',
+    ($f['interval'] ?? null) === '240' && ($f['labels'] ?? null) === ['pf', 'gain'] && ! array_key_exists('loss', $f)
     && ! array_key_exists('sort', $f) && class_exists($S) && $S::filters([])['labels'] === [], $f);
 $sv = $read('app/Services/SavedBacktests.php');
-$check('B2: orden y filtro de etiquetas sobre TODO el conjunto filtrado (tope MAX_SORTED) y después la página',
-    str_contains($sv, "\$all = \$this->enrich(\$this->query(\$f)->limit(self::MAX_SORTED)->get())\n            ->filter(fn (array \$r) => BacktestBoard::passes(\$r, \$f['labels']))\n            ->sort(fn (array \$a, array \$b) => BacktestBoard::compare(\$a, \$b))->values();")
+$check('B2: orden por etiquetas (p187) y Prueba final sobre TODO el conjunto filtrado (tope MAX_SORTED) y después la página',
+    str_contains($sv, "\$all = \$this->enrich(\$this->query(\$f)->limit(self::MAX_SORTED)->get())\n            ->sort(fn (array \$a, array \$b) => SearchLabels::compareBy(\$a['sortv'], \$b['sortv'], \$f['labels']) ?: BacktestBoard::compare(\$a, \$b))\n            ->values();")
     && str_contains($sv, "\$q->where('interval', \$f['interval']);"));
 $check('B3: la bandera usa la fecha de la búsqueda de origen; manual: la del backtest',
     str_contains($sv, "\$age = BacktestBoard::age(\$b->origin === BacktestOrigin::SEARCH && ! empty(\$meta['search_at'])\n                ? (string) \$meta['search_at'] : \$b->updated_at?->toIso8601String(), \$now);"));

@@ -36,7 +36,9 @@ class SavedBacktests
     {
         $symbol = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string) ($in['symbol'] ?? '')));
         $interval = preg_replace('/[^A-Za-z0-9]/', '', (string) ($in['interval'] ?? ''));
-        $labels = array_values(array_intersect(array_keys(SearchLabels::LABELS), array_map('strval', (array) ($in['labels'] ?? []))));
+        // p187 (D-116): en el orden en que se marcaron (decide el orden de la lista), sin repetir ni claves inválidas
+        $labels = array_values(array_unique(array_filter(array_map('strval', (array) ($in['labels'] ?? [])),
+            fn (string $k) => isset(SearchLabels::LABELS[$k]))));
 
         return [
             'strategy' => ctype_digit((string) ($in['strategy'] ?? '')) ? (int) $in['strategy'] : null,
@@ -44,7 +46,7 @@ class SavedBacktests
             'origin'   => array_key_exists($in['origin'] ?? '', self::ORIGINS) ? $in['origin'] : null,
             'symbol'   => $symbol !== '' ? substr($symbol, 0, 20) : null,
             'interval' => $interval !== '' ? substr($interval, 0, 4) : null,
-            'labels'   => $labels,   // p155: etiquetas que debe cumplir (todas); p158: el filtro de pérdidas prolongadas se quitó (D-94)
+            'labels'   => $labels,   // p187 (D-116): etiquetas por las que se ordena, en el orden marcado (ya no filtran)
         ];
     }
 
@@ -98,13 +100,16 @@ class SavedBacktests
         return Backtest::query()->distinct()->orderBy('interval')->pluck('interval')->map(fn ($v) => (string) $v)->all();
     }
 
-    /** p155: orden y etiquetas de «Resultados de búsqueda» sobre todo el conjunto filtrado; después se pagina. */
+    /**
+     * p155: orden de «Resultados de búsqueda» sobre todo el conjunto filtrado; después se pagina. p187 (D-116): las
+     * etiquetas marcadas ya no filtran, ordenan (en el orden en que se marcaron); la Prueba final desempata al final.
+     */
     public function page(array $f, int $page = 1): LengthAwarePaginator
     {
         $page = max(1, $page);
         $all = $this->enrich($this->query($f)->limit(self::MAX_SORTED)->get())
-            ->filter(fn (array $r) => BacktestBoard::passes($r, $f['labels']))
-            ->sort(fn (array $a, array $b) => BacktestBoard::compare($a, $b))->values();
+            ->sort(fn (array $a, array $b) => SearchLabels::compareBy($a['sortv'], $b['sortv'], $f['labels']) ?: BacktestBoard::compare($a, $b))
+            ->values();
 
         return (new Paginator($all->forPage($page, self::PER_PAGE)->values(), $all->count(), self::PER_PAGE, $page,
             ['path' => Paginator::resolveCurrentPath(), 'pageName' => 'page']))->withQueryString();
@@ -286,6 +291,7 @@ class SavedBacktests
             'summary'     => $summary,
             'tramos'      => $tramos,
             'labels'      => BacktestBoard::labels($summary, $tramos, $meta),
+            'sortv'       => SearchLabels::sortValues($summary, $tramos['test']['ret'] ?? null),   // p187 (D-116): ordenar por etiqueta
             'loss_alert'  => SearchLabels::lossAlert($summary),
             'edge'        => ['pct' => SearchLabels::edge($summary), 'level' => SearchLabels::edgeLevel(SearchLabels::edge($summary))],   // p158 (D-94)
             'detail'      => BacktestBoard::bySymbol($m, array_map('strval', $symbols)),

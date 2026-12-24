@@ -106,11 +106,13 @@
     @endif
 </form>
 
-{{-- Etiquetas (cumple todas), cada una con el valor que la define (p158, D-94): las mismas de «Resultados de búsqueda» --}}
+{{-- p187 (D-116): las etiquetas ORDENAN (no filtran), en el orden en que se marcan (①, ②…); sin marcar, el orden de
+     siempre (Prueba final), que queda como último desempate. Antes: Etiquetas (cumple todas), cada una con el valor que la define (p158, D-94): las mismas de «Resultados de búsqueda» --}}
 <div class="sb-card mb-3" style="padding:9px 12px;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;font-size:12px">
-    <span class="sb-muted">Etiquetas (cumple todas):</span>
+    <span class="sb-muted" title="Ordena de mejor a peor por lo que mide cada etiqueta, en el orden en que las marques. No oculta ninguna.">Ordenar por (en el orden que marques):</span>
     @foreach($labelDefs as $k => [$icon, $name, $threshold])
-        <a href="{{ $labelUrl($k) }}" class="hb-lab{{ in_array($k, $filters['labels'], true) ? ' on' : '' }}">{{ $icon }} {{ $name }} ({{ $threshold }})</a>
+        @php $pos = array_search($k, $filters['labels'], true); @endphp
+        <a href="{{ $labelUrl($k) }}" class="hb-lab{{ $pos !== false ? ' on' : '' }}">@if($pos !== false)<b>{{ ['①', '②', '③', '④', '⑤', '⑥', '⑦'][$pos] }}</b> @endif{{ $icon }} {{ $name }} ({{ $threshold }})</a>
     @endforeach
     <span class="sb-muted" style="margin-left:auto">Mostrando {{ $rows->total() }} de {{ $totals->total }} · {{ $totals->active }} operando en Paper · {{ $totals->stopped }} detenidos</span>
 </div>

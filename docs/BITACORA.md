@@ -7,7 +7,7 @@
 ---
 
 ## ▶ Próxima sesión (empezar aquí)
-**Estado al 23-dic: `main` = `0458162` (p185); p186 (semáforo de tamaño en Real, D-115) al instalarse.** Riesgo vigente (D-110): 0,3 % en la configuración de los 40 backtests y 0,6 % en Cruce de Medias Móviles · ZEC · 4 h (#203). Estrategias nuevas: «Tendencia con cortos» (#14, creada el 23-dic; decisión del dueño sobre Paper con el backtest de enero, que ya incluye diciembre: PF ≥ 1,2, diciembre en positivo en la mayoría de las monedas y ganancia en el total) y «Ruptura tras compresión» (#15, creada el 23-dic con un script por pedido del dueño). Búsqueda (D-114): marcar los enfoques en la ventana; las búsquedas de antes no tienen enfoque. Real (D-115): semáforo de tamaño encendido en todas las cuentas (15 / +2 / ×1,5 / ×0,5); en Bybit Demo la pérdida del mes y los trades abiertos están «sin límite» (lo eligió el dueño). Pendiente de investigar: tope de operaciones por dirección.
+**Estado al 24-dic: `main` = `ff1461c` (p186); p187 (las etiquetas ordenan, D-116) al instalarse.** Riesgo vigente (D-110): 0,3 % en la configuración de los 40 backtests y 0,6 % en Cruce de Medias Móviles · ZEC · 4 h (#203). Estrategias nuevas: «Tendencia con cortos» (#14, creada el 23-dic; decisión del dueño sobre Paper con el backtest de enero, que ya incluye diciembre: PF ≥ 1,2, diciembre en positivo en la mayoría de las monedas y ganancia en el total) y «Ruptura tras compresión» (#15, creada el 23-dic con un script por pedido del dueño). Búsqueda (D-114): marcar los enfoques en la ventana; las búsquedas de antes no tienen enfoque. Real (D-115): semáforo de tamaño encendido en todas las cuentas (15 / +2 / ×1,5 / ×0,5); en Bybit Demo la pérdida del mes y los trades abiertos están «sin límite» (lo eligió el dueño). Pendiente de investigar: tope de operaciones por dirección.
 (`revisar_p140_153.sh`: commits, logs, estructura de la base y servicios OK); p155 (Historial con el diseño de
 «Resultados de búsqueda», D-91) instalado el 09-dic: 101 Python + 61 PHP, 117 vistas. Decisiones vigentes:
 `docs/DECISIONES_DUENO.md` (hasta D-91). Pendiente del dueño: revisar en pantalla el Historial nuevo.
@@ -47,6 +47,19 @@
 ## 2026-11-13 (Bogotá) — Validación del Informe Maestro de Auditoría (13-nov)
 
 ## Después del ciclo 6
+
+### Las etiquetas ordenan — 24-dic · D-116 · p187
+- **Pedido:** que las etiquetas dejen de filtrar y ordenen por lo seleccionado, con la Prueba final como orden de
+  siempre y último desempate, en todas las pantallas donde están.
+- **p187:** `SearchLabels::sortValues` (valor de orden de cada etiqueta, mayor = mejor; caída en negativo; ganancia y
+  caída por cada 1 % de riesgo; sin dato = al final) y `compareBy`. Historial: las etiquetas llegan en el orden marcado y
+  ordenan todo el conjunto antes de paginar (se quitó `BacktestBoard::passes`). «Resultados de búsqueda»: solo el enfoque
+  filtra; `cmpByLabels` usa `sortv` del servidor (sort estable = Prueba final al empatar). Trading › Cuentas: `accSort`
+  reordena las tarjetas dentro de su lista (`data-f-sort`), sin ocultarlas; sin etiquetas, el orden con que llegaron.
+  Las tres muestran «Ordenar por (en el orden que marques)» y el número de cada una (①, ②…). Prueba nueva
+  `label_sort_test` (13 casos, con el ejemplo A/B/C del dueño); mutaciones 7/7; actualizadas `search_labels`,
+  `search_edge_labels`, `search_label_order_static`, `backtest_history_board`, `saved_backtests`, `accounts_filters`.
+  Regresión 108 Python + 77 PHP. Horizon reiniciado (sus trabajos usan `SavedBacktests` y `BacktestBoard`).
 
 ### Semáforo de tamaño en Real — 23-dic · D-115 · p186
 - **Pedido:** el dueño propuso bajar el riesgo por rachas (1 → 0,6 tras 3 perdidas → 0,3 tras 2 más; y al revés con 3 y 2

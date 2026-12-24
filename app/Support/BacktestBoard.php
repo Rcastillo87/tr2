@@ -161,10 +161,4 @@ final class BacktestBoard
         return SearchResultSummary::compareRows(['test' => $a['tramos']['test'] ?? null, 'summary' => $a['summary']],
                                                 ['test' => $b['tramos']['test'] ?? null, 'summary' => $b['summary']]);
     }
-
-    /** Filtro de etiquetas de la pantalla: cumple TODAS las elegidas (p158, D-94: sin filtro de pérdidas prolongadas). */
-    public static function passes(array $row, array $labels): bool
-    {
-        return array_diff($labels, $row['labels']) === [];
-    }
 }

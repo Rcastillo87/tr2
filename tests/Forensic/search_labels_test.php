@@ -58,15 +58,16 @@ $check('S3: p145 (D-86): la tabla de búsquedas con «Destacadas» se reemplazó
     ! str_contains($ctl, 'labelCounts') && ! is_file("{$root}/resources/views/param-search/show.blade.php"));
 
 $v = (string) file_get_contents("{$root}/resources/views/param-search/board.blade.php");
-$check('V2: filtros combinables: etiquetas = cumple TODAS y alerta (moneda, estrategia y temporalidad van en la dirección)',
-    str_contains($v, "const passes = r => (!focOn || (r.focuses || []).includes(focOn)) && [...labOn].every(k => (r.labels || []).includes(k));")   // p158 (D-94): sin filtro de pérdidas; p185: y el enfoque
-    && str_contains($v, 'Etiquetas (cumple todas):'));
+// p187 (D-116): las etiquetas ya no filtran, ordenan (ver label_sort_test); solo el enfoque filtra en el cliente
+$check('V2: filtros: el enfoque filtra; las etiquetas ordenan (moneda, estrategia y temporalidad van en la dirección)',
+    str_contains($v, "const passes = r => !focOn || (r.focuses || []).includes(focOn);")
+    && str_contains($v, 'Ordenar por (en el orden que marques):'));
 $check('V3: las tarjetas muestran lo filtrado, con sus etiquetas y la alerta (p159: una sola vista)', str_contains($v, "const shown = rows.filter(passes);")
     && str_contains($v, "\$('sbBoardRows').innerHTML = list.map(r => {") && ! str_contains($v, 'sbBoardCards')
     && substr_count($v, '${labChips(r)}') === 1 && str_contains($v, 'meses seguidos perdiendo'));
 $check('V4: «Mostrando X de Y» y aviso si los filtros no dejan nada', str_contains($v, 'Mostrando ${shown.length} de ${rows.length}')
-    && str_contains($v, 'Ninguna configuración cumple el enfoque y las etiquetas elegidas.'));   // p185 (D-114)
-$check('V6: los nombres llegan escapados', str_contains($v, '${LABELS[k][0]} ${SB.esc(LABELS[k][1])}') && str_contains($v, '`${ic} ${SB.esc(nm)} (${SB.esc(th)})`'));   // p158: con su umbral
+    && str_contains($v, 'Ninguna configuración cumple los filtros elegidos.'));   // p187 (D-116)
+$check('V6: los nombres llegan escapados', str_contains($v, '${LABELS[k][0]} ${SB.esc(LABELS[k][1])}') && str_contains($v, '${ic} ${SB.esc(nm)} (${SB.esc(th)})`'));   // p158: con su umbral; p187: con su número de orden
 
 echo $fails === 0 ? "RESULTADO: TODO OK\n" : "RESULTADO: {$fails} FALLO(S)\n";
 exit($fails === 0 ? 0 : 1);

@@ -63,6 +63,53 @@ final class SearchLabels
      * p158 (D-94): etiquetas con el valor que las define, para los botones de filtro: clave => [icono, nombre, umbral].
      * Los umbrales salen de las mismas constantes que deciden la etiqueta (un solo lugar).
      */
+    /**
+     * p187 (D-116): valor con que ordena cada etiqueta (mayor = mejor; null = va al final). Las etiquetas ya no filtran:
+     * ordenan por lo que miden, en el orden en que se marcan; la Prueba final queda como último desempate. Lo que crece
+     * con el riesgo (ganancia, caída) se mide por cada 1 % (D-111), como las etiquetas; la caída va en negativo.
+     *
+     * @return array<string, float|null>
+     */
+    public static function sortValues(array $summary, $testRet): array
+    {
+        $risk = self::riskOf($summary);
+        $num = fn ($v) => is_numeric($v) ? (float) $v : null;
+        $dd = $summary['max_drawdown_floating_pct'] ?? $summary['max_drawdown_pct'] ?? null;
+        $trades = (int) ($summary['total_trades'] ?? 0);
+
+        return [
+            'gain'   => ($v = $num($summary['total_return_pct'] ?? null)) === null ? null : round($v / $risk, 4),
+            'wr'     => $num($summary['win_rate'] ?? null),
+            'cons'   => $num($summary['consist_pct'] ?? null),
+            'dd'     => $trades > 0 && is_numeric($dd) ? round(-(float) $dd / $risk, 4) : null,
+            'pf'     => $trades > 0 ? $num($summary['profit_factor'] ?? null) : null,
+            'robust' => $num($testRet),
+            'edge'   => self::edge($summary),
+        ];
+    }
+
+    /** p187 (D-116): compara dos filas por las etiquetas marcadas, en ese orden (mayor primero; sin valor al final). */
+    public static function compareBy(array $a, array $b, array $labels): int
+    {
+        foreach ($labels as $k) {
+            $va = $a[$k] ?? null;
+            $vb = $b[$k] ?? null;
+            if ($va === $vb) {
+                continue;
+            }
+            if ($va === null) {
+                return 1;
+            }
+            if ($vb === null) {
+                return -1;
+            }
+
+            return $vb <=> $va;
+        }
+
+        return 0;
+    }
+
     public static function defs(): array
     {
         $n = fn (float $v, int $d = 0) => number_format($v, $d, '.', '');

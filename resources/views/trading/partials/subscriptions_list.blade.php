@@ -72,7 +72,7 @@
                 'r' => $r, 'title' => $title, 'subtitle' => $subtitle, 'anon' => $anon,
                 // p163 (D-98): datos de los filtros (el de estrategia solo para el admin, D-72)
                 'filter' => ['acc' => $account->id, 'coins' => $subs->pluck('symbol')->unique()->values()->all(), 'iv' => (string) $interval,
-                             'labels' => $r['labels'] ?? [], 'sid' => $anon ? null : $baseName],
+                             'labels' => $r['labels'] ?? [], 'sid' => $anon ? null : $baseName, 'sort' => $r['sortv'] ?? []],
                 'side' => 'trading.partials._sub_coins',
                 'sideData' => ['subs' => $subs, 'rows' => $rows, 'account' => $account, 'subName' => $subName, 'liveSubs' => $liveSubs, 'riskOf' => $riskOf],
             ])

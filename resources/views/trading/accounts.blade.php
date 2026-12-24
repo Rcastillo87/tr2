@@ -177,7 +177,7 @@
                                 @include('trading.partials._config_card', [
                                     'r' => $r, 'title' => $title, 'anon' => $anonModal,
                                     'filter' => ['coins' => $group['symbols'], 'iv' => (string) $group['interval'], 'labels' => $r['labels'] ?? [],
-                                                 'sid' => $anonModal ? null : $group['display_name']],
+                                                 'sid' => $anonModal ? null : $group['display_name'], 'sort' => $r['sortv'] ?? []],
                                     'subtitle' => $anonModal
                                         ? ($group['months'] ? $group['months'] . ' meses de backtest' : '')
                                         : implode(', ', array_map(fn ($x) => str_replace('USDT', '', $x), $group['symbols'])) . ' · '
@@ -220,7 +220,8 @@ function accCardData(card) {
     if (!card._accF) {
         const json = v => { try { return JSON.parse(v || '[]'); } catch (e) { return []; } };
         card._accF = { coins: json(card.dataset.fCoins), labels: json(card.dataset.fLabels), iv: card.dataset.fIv || '',
-                       sid: card.dataset.fSid || '', acc: card.dataset.fAcc || '' };
+                       sid: card.dataset.fSid || '', acc: card.dataset.fAcc || '',
+                       sort: (() => { try { return JSON.parse(card.dataset.fSort || '{}') || {}; } catch (e) { return {}; } })() };
     }
     return card._accF;
 }
@@ -236,7 +237,29 @@ function accPasses(card, f) {
     if (f.iv && d.iv !== f.iv) return false;
     if (f.sid && d.sid !== f.sid) return false;
     if (f.st && ![...card.querySelectorAll('.acc-coin')].some(c => c.dataset.state === f.st && (!f.coin || c.dataset.coin === f.coin))) return false;
-    return f.labs.every(k => d.labels.includes(k));
+    return true;   // p187 (D-116): las etiquetas ya no filtran: ordenan (accSort)
+}
+// p187 (D-116): ordena las tarjetas de cada lista por las etiquetas marcadas, en ese orden (SearchLabels::sortValues:
+// mayor = mejor; sin valor al final); a igualdad, y sin etiquetas, el orden con que llegaron (el de siempre).
+function accSort(cards, labs) {
+    cards.forEach((c, i) => { if (c.dataset.order === undefined) c.dataset.order = i; });
+    const byParent = new Map();
+    cards.forEach(c => { if (!byParent.has(c.parentElement)) byParent.set(c.parentElement, []); byParent.get(c.parentElement).push(c); });
+    byParent.forEach((list, parent) => {
+        list.sort((a, b) => {
+            const sa = accCardData(a).sort, sb = accCardData(b).sort;
+            for (const k of labs) {
+                const va = sa[k] ?? null, vb = sb[k] ?? null;
+                if (va === vb) continue;
+                if (va === null) return 1;
+                if (vb === null) return -1;
+                return vb - va;
+            }
+            return a.dataset.order - b.dataset.order;
+        });
+        const anchor = list[list.length - 1].nextSibling;   // las tarjetas quedan en el mismo lugar de la lista
+        list.forEach(c => parent.insertBefore(c, anchor));
+    });
 }
 function accSelect(name, label, options, value) {
     const wrap = document.createElement('label'); wrap.append(label);
@@ -260,9 +283,15 @@ function accBuildBar(bar) {
     if (subs) bar.append(accSelect('st', 'Estado', Object.entries(ACC_STATES), f.st));
     if (sids.length) bar.append(accSelect('sid', 'Estrategia', sids.map(s => [s, s]), f.sid));
     const labs = document.createElement('div'); labs.className = 'acc-flt-labs';
+    const title = document.createElement('span'); title.className = 'acc-flt-labs-t';
+    title.textContent = 'Ordenar por (en el orden que marques):';
+    title.title = 'Ordena de mejor a peor por lo que mide cada etiqueta, en el orden en que las marques. No oculta ninguna.';
+    labs.append(title);
     Object.entries(ACC_LABELS).forEach(([k, [icon, name, threshold]]) => {
-        const b = document.createElement('button'); b.type = 'button'; b.className = 'hb-lab' + (f.labs.includes(k) ? ' on' : '');
-        b.dataset.lab = k; b.setAttribute('aria-pressed', f.labs.includes(k)); b.textContent = `${icon} ${name} (${threshold})`; labs.append(b);
+        const pos = f.labs.indexOf(k);
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'hb-lab' + (pos >= 0 ? ' on' : '');
+        b.dataset.lab = k; b.setAttribute('aria-pressed', pos >= 0);
+        b.textContent = `${pos >= 0 ? '①②③④⑤⑥⑦'[pos] + ' ' : ''}${icon} ${name} (${threshold})`; labs.append(b);
     });
     const foot = document.createElement('div'); foot.className = 'acc-flt-foot';
     bar.append(labs, foot);
@@ -271,6 +300,7 @@ function accBuildBar(bar) {
 function accApply(bar) {
     const f = accFilterState.get(bar) || accBlank(), on = accActive(f), cards = accCards(bar);
     let shown = 0;
+    if (cards.length) accSort(cards, f.labs);   // p187 (D-116)
     if (bar.dataset.kind === 'subs') {
         document.querySelectorAll('.acc-account').forEach(acc => {
             const id = acc.dataset.acc, visible = !f.acc || f.acc === id;
@@ -345,7 +375,7 @@ document.addEventListener('click', e => {
     const lab = e.target.closest('[data-lab]'), f = accFilterState.get(bar);
     if (lab) {
         const i = f.labs.indexOf(lab.dataset.lab); i < 0 ? f.labs.push(lab.dataset.lab) : f.labs.splice(i, 1);
-        lab.classList.toggle('on', i < 0); lab.setAttribute('aria-pressed', i < 0); accApply(bar);
+        accBuildBar(bar);   // p187: redibuja la barra para numerar el orden (①, ②…) y reordena
     } else if (e.target.closest('.acc-flt-clear')) {
         accFilterState.set(bar, accBlank()); accBuildBar(bar);
     }
