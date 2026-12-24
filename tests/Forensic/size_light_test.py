@@ -2,8 +2,9 @@
 p186 (dueño 23-dic, D-115): SEMÁFORO DE TAMAÑO por cuenta de Real (trading/size_light.py y RealTrader.size_light).
 L1 trade_r: el resultado en veces lo arriesgado (SL tocado = −1; +2; sin distancia o datos malos = None)
 L2 level: suma < 0 → ×0,5; ≥ +2 → ×1,5; en medio (0 incluido) → ×1; justo +2 → sube; apagado → ×1
-L3 level: mira solo las últimas N (la más nueva primero); con menos de N medibles, ×1 (los None no cuentan)
-L4 settings: valores por defecto (15, +2, ×1,5, ×0,5, encendido); fuera de rango o sin columna = por defecto
+L3 level: mira solo las últimas N (la más nueva primero; los None no cuentan); mientras junta N, las últimas 5 (p194,
+   D-119); con menos de 5, ×1
+L4 settings: valores por defecto (25, +2, ×1,5, ×0,5, encendido); fuera de rango o sin columna = por defecto
 L5 apply: riesgo de la suscripción × escalón, sin pasar de 100
 L6 RealTrader.size_light: lee la cuenta y sus cerradas; apagado no lee operaciones; si la lectura falla, ×1
 L7 open_trade: la orden sale ×1,5 / ×0,5 / ×1 según el escalón y lo deja en la auditoría y la foto de la operación
@@ -45,7 +46,7 @@ if sl:
           and sl.trade_r('x', 1, 100, 95) is None)
 
     D = dict(sl.DEFAULTS)
-    fifteen = lambda vals: list(vals) + [0.0] * (15 - len(vals))
+    fifteen = lambda vals: list(vals) + [0.0] * (25 - len(vals))   # completa la ventana
     down, up, mid = sl.level(fifteen([-1.0]), D), sl.level(fifteen([1.0, 1.5]), D), sl.level(fifteen([1.0, 0.5]), D)
     edge, zero = sl.level(fifteen([2.0]), D), sl.level(fifteen([]), D)
     check('L2 en negativo ×0,5; ≥ +2 ×1,5; +1,5 ×1; justo +2 sube; suma 0 = normal',
@@ -55,20 +56,29 @@ if sl:
     off = sl.level(fifteen([-5.0]), dict(D, enabled=False))
     check('L2 apagado: ×1 y no mira nada', (off['mult'], off['level']) == (1.0, 'off'), off)
 
-    newest_bad = [-1.0] * 15 + [9.0] * 10
-    warm = sl.level([2.0] * 14, D)
-    with_none = sl.level([None] * 5 + [1.0] * 14, D)
-    check('L3 solo las últimas 15 (las más nuevas primero): 15 perdidas recientes pesan aunque antes ganara mucho',
-          sl.level(newest_bad, D)['level'] == 'down' and sl.level(newest_bad, D)['total'] == -15.0)
-    check('L3 con 14 cerradas, ×1 aunque vayan bien; las que no se miden no cuentan para completar',
-          (warm['mult'], warm['level'], warm['n']) == (1.0, 'warmup', 14) and with_none['level'] == 'warmup'
-          and with_none['n'] == 14, (warm, with_none))
+    newest_bad = [-1.0] * 25 + [9.0] * 10
+    warm = sl.level([2.0] * 4, D)
+    with_none = sl.level([None] * 5 + [1.0] * 4, D)
+    # la cuenta 11 del dueño el 24-dic: 11 cerradas, 1 ganada y 10 perdidas
+    acc11 = sl.level([1.76, -1.09, -1.06, -1.06, -1.02, -1.02, -1.05, -1.03, -1.12, -1.06, -1.04], D)
+    better = sl.level([1.0] * 5 + [-1.0] * 19, D)   # 24 cerradas: aún decide con 5; con la 25.ª, con las 25
+    full = sl.level([1.0] * 5 + [-1.0] * 20, D)
+    check('L3 solo las últimas 25 (las más nuevas primero): 25 perdidas recientes pesan aunque antes ganara mucho',
+          sl.level(newest_bad, D)['level'] == 'down' and sl.level(newest_bad, D)['total'] == -25.0)
+    check('L3 con menos de 5 cerradas, ×1 aunque vayan bien; las que no se miden no cuentan para completar',
+          (warm['mult'], warm['level'], warm['n']) == (1.0, 'warmup', 4) and with_none['level'] == 'warmup'
+          and with_none['n'] == 4, (warm, with_none))
+    check('L3 p194: con 11 de 25 decide con las últimas 5 (la cuenta 11: −2,47 → ×0,5)',
+          acc11 == {'mult': 0.5, 'level': 'down', 'total': -2.47, 'n': 5, 'have': 11}, acc11)
+    check('L3 p194: con 24 aún mira 5 (sube); con 25 ya mira las 25 (baja)',
+          (better['level'], better['n'], better['have']) == ('up', 5, 24) and (full['level'], full['n'], full['have']) == ('down', 25, 25)
+          and full['total'] == -15.0, (better, full))
     check('L3 la ventana y el umbral se pueden cambiar (5 operaciones que suman +5: sube con +2 o +5, no con +6)',
           sl.level([1.0] * 5, dict(D, window=5))['level'] == 'up' and sl.level([1.0] * 5, dict(D, window=5, up_r=5.0))['level'] == 'up'
           and sl.level([1.0] * 5, dict(D, window=5, up_r=6.0))['level'] == 'normal')
 
-    check('L4 por defecto: encendido, últimas 15, +2, ×1,5 y ×0,5',
-          sl.DEFAULTS == {'enabled': True, 'window': 15, 'up_r': 2.0, 'up_mult': 1.5, 'down_mult': 0.5}
+    check('L4 por defecto: encendido, últimas 25, +2, ×1,5 y ×0,5',
+          sl.DEFAULTS == {'enabled': True, 'window': 25, 'up_r': 2.0, 'up_mult': 1.5, 'down_mult': 0.5}
           and sl.settings(None) == sl.DEFAULTS)
     s2 = sl.settings({'size_light_enabled': False, 'size_light_window': 20, 'size_light_up_r': '4',
                       'size_light_up_mult': 9, 'size_light_down_mult': 0.0})
@@ -179,11 +189,13 @@ check('L7 open_trade: el semáforo se aplica tras validar el riesgo y antes de c
 
 php = read('app/Support/SizeLight.php')
 mig = read('database/sql-migrations/2026_12_23_02_size_light.up.sql')
+mig25 = read('database/sql-migrations/2026_12_24_02_size_light_25.up.sql')
 check('L9 Laravel con los mismos valores por defecto y rangos que el motor',
-      "DEFAULTS = ['enabled' => true, 'window' => 15, 'up_r' => 2.0, 'up_mult' => 1.5, 'down_mult' => 0.5]" in php
+      "WARMUP = 5;" in php and (not sl or sl.WARMUP == 5) and "DEFAULTS = ['enabled' => true, 'window' => 25, 'up_r' => 2.0, 'up_mult' => 1.5, 'down_mult' => 0.5]" in php
       and "LIMITS = ['window' => [5, 100], 'up_r' => [0.0, 20.0], 'up_mult' => [1.0, 3.0], 'down_mult' => [0.1, 1.0]]" in php
       and (not sl or sl.LIMITS == {'window': (5, 100), 'up_r': (0.0, 20.0), 'up_mult': (1.0, 3.0), 'down_mult': (0.1, 1.0)}))
-check('L9 la base: encendido por defecto con 15 / +2 / ×1,5 / ×0,5 y los mismos rangos',
+check('L9 la base: encendido por defecto, 25 desde p194 (pasan las que estaban en 15 o 5), +2 / ×1,5 / ×0,5 y los mismos rangos',
+      'size_light_window SET DEFAULT 25' in mig25 and 'SET size_light_window = 25 WHERE size_light_window IN (5, 15)' in mig25 and
       'size_light_enabled boolean NOT NULL DEFAULT true' in mig and 'size_light_window smallint NOT NULL DEFAULT 15' in mig
       and 'size_light_up_r numeric(5,2) NOT NULL DEFAULT 2' in mig and 'size_light_up_mult numeric(4,2) NOT NULL DEFAULT 1.5' in mig
       and 'size_light_down_mult numeric(4,2) NOT NULL DEFAULT 0.5' in mig

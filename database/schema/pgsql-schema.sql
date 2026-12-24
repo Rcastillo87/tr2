@@ -156,7 +156,7 @@ CREATE TABLE public.broker_accounts (
     loss_period_start timestamp without time zone,
     loss_period_balance numeric(20,8),
     size_light_enabled boolean DEFAULT true NOT NULL,
-    size_light_window smallint DEFAULT 15 NOT NULL,
+    size_light_window smallint DEFAULT 25 NOT NULL,
     size_light_up_r numeric(5,2) DEFAULT 2 NOT NULL,
     size_light_up_mult numeric(4,2) DEFAULT 1.5 NOT NULL,
     size_light_down_mult numeric(4,2) DEFAULT 0.5 NOT NULL,

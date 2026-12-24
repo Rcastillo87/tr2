@@ -12,6 +12,7 @@
  * T9 SL original de Paper: el de la señal manda sobre el fijo
  * T10 p193 (D-118) escalera del SL: un punto por vela (el último), incompleta si faltan los primeros, solo administración
  * PHP puro, sin base. Uso: php tests/Forensic/trade_chart_test.php (desde la raíz)
+ * T11 p194: el trailing que subió y cerró antes de guardarse: el último escalón es el precio de salida
  */
 declare(strict_types=1);
 
@@ -78,7 +79,7 @@ namespace {
         'id' => 7, 'symbol' => 'SOLUSDT', 'interval' => '240', 'side' => 'long', 'strategy' => 'VWAP Secreta — SOL', 'status' => 'closed',
         'entry_price' => '100', 'exit_price' => '104', 'sl' => '98', 'original_sl' => '98', 'tp' => '110', 'be_level' => '103', 'be_activated' => false,
         'trailing_applied' => false, 'vol_widened' => false, 'size' => '10', 'original_size' => '10', 'pnl' => '40', 'net_pnl' => '37.5', 'commission' => '2', 'funding' => '0.5',
-        'entry_time' => '2026-12-10 00:00:00', 'exit_time' => '2026-12-10 20:00:00', 'exit_reason' => 'trailing_stop', 'regime' => 'TRENDING', 'entry_price_signal' => '99.9',
+        'entry_time' => '2026-12-10 00:00:00', 'exit_time' => '2026-12-10 20:00:00', 'exit_reason' => 'manual_close', 'regime' => 'TRENDING', 'entry_price_signal' => '99.9',
         'broker_account_id' => 11, 'config_snapshot' => json_encode(['risk_per_trade_pct' => 0.45, 'size_light_mult' => 1.5, 'be_pct' => 3, 'sl_pct' => 2, 'strategy_code' => 'x']),
     ], $x);
     $path = ['extremes' => ['high' => [$t0 + 8 * $h, 108.0], 'low' => [$t0 + $h, 99.0]], 'btc' => 1.2, 'price' => null,
@@ -91,7 +92,7 @@ namespace {
 
     $d = $build($trade(), false, $path, true);
     $check('T1 compra cerrada: +2,0 R; llegó a +4,0 R; devolvió el 50 %; TP 3 velas de 4h después; dinero y niveles',
-        $d['badge'] === ['text' => 'Cerrada por trailing · +2,0 R', 'tone' => 'profit']
+        $d['badge'] === ['text' => 'Cerrada por cierre manual · +2,0 R', 'tone' => 'profit']
         && $d['summary'] === ['Llegó a +4,0 R y cerró en +2,0 R: devolvió el 50 % de lo que llevaba ganado.', '3 velas de 4h después habría tocado el TP.']
         && $lvl($d) === ['Entrada' => 100.0, 'TP' => 110.0, 'BE' => 103.0, 'SL' => 98.0]
         && $kinds($d) === ['entry' => 'Entrada', 'worst' => 'peor −0,5 R', 'best' => 'mejor +4,0 R', 'exit' => 'Salida', 'after' => 'aquí tocaba el TP']
@@ -115,7 +116,7 @@ namespace {
     foreach ([[$trade(['tp1_partial_time' => '2026-12-10 08:00:00']), false, $path], [$trade(['status' => 'open', 'exit_price' => null, 'exit_time' => null]), true, ['price' => 105.0] + $path]] as [$t, $isOpen, $p]) {
         $i = $build($t, $isOpen, $p, false);
         $json = json_encode($i, JSON_UNESCAPED_UNICODE);
-        foreach (['Secreta', 'VWAP', 'SL', 'TP', 'BE', 'Break', 'Riesgo', 'semáforo', 'trailing', 'Tendencia', 'Señal', 'parte', ' R', 'R"', '110', '99.9'] as $w) {
+        foreach (['Secreta', 'VWAP', 'SL', 'TP', 'BE', 'Break', 'Riesgo', 'semáforo', 'trailing', 'manual', 'Tendencia', 'Señal', 'parte', ' R', 'R"', '110', '99.9'] as $w) {
             if (str_contains($json, $w)) {
                 $leaks[] = $w;
             }
@@ -211,6 +212,17 @@ namespace {
     T::load('real', 7, null, true, [11]);
     $check('T10c los movimientos se leen de la operación correcta y solo para administración',
         $n0 === 0 && $asked() === 1 && array_values(array_filter(DB::$log, fn ($q) => str_contains($q[0], 'trade_sl_moves')))[0][1] === ['real', 7]);
+
+    $jump = fn (array $x, array $p = []) => $build($trade(['exit_reason' => 'trailing_stop', 'be_activated' => true, 'sl' => '102'] + $x), false, $p + $path, true);
+    $j = $jump([], ['moves' => [$mv(5, 98, 102)]]);
+    $j0 = $jump([]);
+    $worse = $jump(['exit_price' => '101.9']);
+    $short = $build($trade(['side' => 'short', 'exit_reason' => 'trailing_stop', 'original_sl' => '102', 'sl' => '97', 'exit_price' => '95', 'tp' => '90']), false, $path, true);
+    $check('T11 p194: trailing que salió a mejor precio que el último SL guardado: último escalón = salida (con y sin movimientos, compra y venta); salir peor no lo cambia',
+        $lvl($j)['SL final'] === 104.0 && $j['sl_steps'] === [[$t0, 98.0], [$t0 + 4 * $h, 102.0], [$t0 + 20 * $h, 104.0]]
+        && $j0['sl_steps'] === [[$t0, 102.0], [$t0 + 20 * $h, 104.0]] && str_ends_with((string) $val($j0, 'SL final'), 'según la salida')
+        && $lvl($worse)['SL final'] === 102.0 && $worse['sl_steps'] === [] && $lvl($short)['SL final'] === 95.0
+        && $lvl($d)['SL'] === 98.0, [$j['sl_steps'], $j0['sl_steps'], $worse['levels'], $short['levels']]);
 
     echo $fails === 0 ? "\nTODO OK\n" : "\n{$fails} FALLAS\n";
     exit($fails === 0 ? 0 : 1);

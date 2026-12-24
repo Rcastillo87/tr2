@@ -46,7 +46,7 @@
                     <span style="color:var(--color-text-muted);">/ sin límite</span>
                     @endif
                 </span>
-                <span title="Semáforo de tamaño: suma de las últimas {{ $lc['window'] }} operaciones cerradas en veces lo arriesgado. ≥ +{{ \App\Support\SizeLight::num($lc['up_r']) }} → riesgo ×{{ \App\Support\SizeLight::num($lc['up_mult']) }}; en negativo → ×{{ \App\Support\SizeLight::num($lc['down_mult']) }}; si no, ×1. Solo las órdenes nuevas."
+                <span title="Semáforo de tamaño: suma de las últimas {{ $lc['window'] }} operaciones cerradas en veces lo arriesgado. ≥ +{{ \App\Support\SizeLight::num($lc['up_r']) }} → riesgo ×{{ \App\Support\SizeLight::num($lc['up_mult']) }}; en negativo → ×{{ \App\Support\SizeLight::num($lc['down_mult']) }}; si no, ×1. Mientras junta {{ $lc['window'] }}, mira las últimas {{ min($lc['window'], \App\Support\SizeLight::WARMUP) }}. Solo las órdenes nuevas."
                       style="padding:1px 8px; border-radius:999px; border:1px solid var(--color-border-strong); color:{{ $lColor }};">{{ $lIcon }} {{ $lText }}</span>
                 <span style="display:inline-flex; align-items:center; gap:5px; color:{{ $stateColor }};"><span style="width:6px; height:6px; border-radius:50%; background:{{ $stateColor }};"></span>{{ $stateLabel }}</span>
                 <button type="button" onclick="toggleRiskEdit({{ $account->id }})" style="margin-left:auto; font-size:10px; padding:3px 10px; border-radius:4px; border:1px solid var(--color-border-strong); background:transparent; color:var(--color-text-secondary);">Editar</button>
@@ -110,7 +110,7 @@
                             <span>× <input type="number" name="size_light_down_mult" value="{{ $lc['down_mult'] + 0 }}" min="0.1" max="1" step="0.05" required class="font-mono" style="width:70px; {{ $inputStyle }}"></span>
                         </label>
                     </div>
-                    <div style="font-size:10px; color:var(--color-text-muted);">Ejemplo con 0,3 % por operación: van bien → {{ \App\Support\SizeLight::num(0.3 * $lc['up_mult']) }} % · normal → 0,3 % · en negativo → {{ \App\Support\SizeLight::num(0.3 * $lc['down_mult']) }} %. Con menos operaciones cerradas que las que mira: riesgo normal. Solo cambia el tamaño de las nuevas; las abiertas siguen igual.</div>
+                    <div style="font-size:10px; color:var(--color-text-muted);">Ejemplo con 0,3 % por operación: van bien → {{ \App\Support\SizeLight::num(0.3 * $lc['up_mult']) }} % · normal → 0,3 % · en negativo → {{ \App\Support\SizeLight::num(0.3 * $lc['down_mult']) }} %. Mientras junta las cerradas que mira, decide con las últimas {{ \App\Support\SizeLight::WARMUP }}; con menos de {{ \App\Support\SizeLight::WARMUP }}: riesgo normal. Solo cambia el tamaño de las nuevas; las abiertas siguen igual.</div>
                 </div>
                 <button type="submit" style="font-size:11px; font-weight:600; padding:6px 14px; border-radius:6px; border:none; background:var(--color-info); color:#fff;">Guardar</button>
                 <button type="button" onclick="toggleRiskEdit({{ $account->id }})" style="font-size:11px; padding:6px 12px; border-radius:6px; border:1px solid var(--color-border-strong); background:transparent; color:var(--color-text-secondary);">Cancelar</button>

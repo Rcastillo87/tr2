@@ -34,6 +34,9 @@
         $ifAll = \App\Support\RealRisk::ifAllOpen($account->subscriptions->map(fn ($s) => [
             'symbol' => (string) $s->symbol, 'status' => $s->retire_on_close ? 'retiring' : (string) $s->status, 'pct' => $riskOf($s)['pct'],
         ]));
+        // p194 (D-119): el semáforo multiplica todas las órdenes nuevas de la cuenta
+        $light = $risk[$account->id]['light'] ?? \App\Services\RiskLimits::light($account);
+        $ifAllNow = round($ifAll * $light['mult'], 2);
     @endphp
     @if ($account->status !== 'active')
         {{-- p162 (D-97): la cuenta pausada es el interruptor general; cada suscripción conserva su estado --}}
@@ -41,8 +44,8 @@
     @endif
     {{-- p178 (D-109): riesgo en Real de toda la cuenta --}}
     <div class="acc-risk-bar">
-        <span>Si todas abren a la vez: <b class="font-mono">{{ \App\Support\RealRisk::fmt($ifAll) }}</b> de la cuenta
-            <span class="sb-sub">riesgo por operación en Real · una posición por moneda · Paper no cambia</span></span>
+        <span>Si todas abren a la vez: <b class="font-mono">{{ \App\Support\RealRisk::fmt($ifAllNow) }}</b> de la cuenta
+            <span class="sb-sub">@if ($light['mult'] != 1.0){{ \App\Support\RealRisk::fmt($ifAll) }} × {{ \App\Support\SizeLight::num($light['mult']) }} del semáforo {{ $light['mult'] > 1 ? '🟢' : '🔴' }} · @endif{{ '' }}riesgo por operación en Real · una posición por moneda · Paper no cambia</span></span>
         <form method="POST" action="{{ route('trading.subscriptions.risk-all', $account) }}" class="inline"
               onsubmit="return confirmRiskAll(event, this, @js((string) $account->label), {{ $account->subscriptions->count() }})">
             @csrf @method('PATCH')

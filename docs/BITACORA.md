@@ -7,7 +7,7 @@
 ---
 
 ## ▶ Próxima sesión (empezar aquí)
-**Estado al 24-dic: `main` = `b874ea0` (p192); p193 (cada movimiento del SL, D-118) al instalarse.** Sigue de la gráfica: los indicadores de la estrategia (solo administración). Corriendo en `/root/ml_lab`: `estudio_tope_y_semaforo.sh` (tope por dirección y revisión de la ventana de 15 del semáforo D-115; regla para cambiarla fijada antes de ver los números). Riesgo vigente (D-110): 0,3 % en la configuración de los 40 backtests y 0,6 % en Cruce de Medias Móviles · ZEC · 4 h (#203). Estrategias nuevas: «Tendencia con cortos» (#14, creada el 23-dic; decisión del dueño sobre Paper con el backtest de enero, que ya incluye diciembre: PF ≥ 1,2, diciembre en positivo en la mayoría de las monedas y ganancia en el total) y «Ruptura tras compresión» (#15, creada el 23-dic con un script por pedido del dueño). Búsqueda (D-114): marcar los enfoques en la ventana; las búsquedas de antes no tienen enfoque. Real (D-115): semáforo de tamaño encendido en todas las cuentas (15 / +2 / ×1,5 / ×0,5); en Bybit Demo la pérdida del mes y los trades abiertos están «sin límite» (lo eligió el dueño). Pendiente de investigar: tope de operaciones por dirección.
+**Estado al 24-dic: `main` = `0968240` (p193); p194 (semáforo de 25, D-119) al instalarse.** Sigue de la gráfica: los indicadores de la estrategia (solo administración). Riesgo vigente (D-110): 0,3 % en la configuración de los 40 backtests y 0,6 % en Cruce de Medias Móviles · ZEC · 4 h (#203). Estrategias nuevas: «Tendencia con cortos» (#14, creada el 23-dic; decisión del dueño sobre Paper con el backtest de enero, que ya incluye diciembre: PF ≥ 1,2, diciembre en positivo en la mayoría de las monedas y ganancia en el total) y «Ruptura tras compresión» (#15, creada el 23-dic con un script por pedido del dueño). Búsqueda (D-114): marcar los enfoques en la ventana; las búsquedas de antes no tienen enfoque. Real (D-115): semáforo de tamaño encendido en todas las cuentas (25, y 5 mientras las junta / +2 / ×1,5 / ×0,5); en Bybit Demo la pérdida del mes y los trades abiertos están «sin límite» (lo eligió el dueño).
 (`revisar_p140_153.sh`: commits, logs, estructura de la base y servicios OK); p155 (Historial con el diseño de
 «Resultados de búsqueda», D-91) instalado el 09-dic: 101 Python + 61 PHP, 117 vistas. Decisiones vigentes:
 `docs/DECISIONES_DUENO.md` (hasta D-91). Pendiente del dueño: revisar en pantalla el Historial nuevo.
@@ -47,6 +47,17 @@
 ## 2026-11-13 (Bogotá) — Validación del Informe Maestro de Auditoría (13-nov)
 
 ## Después del ciclo 6
+
+### Semáforo de 25 y tope por dirección descartado — 24-dic · D-119 · p194
+- **Estudio** (`/root/ml_lab/tope.py` y `semaforo2.py`, resultado en `pruebas_resultado.txt`): 2070 operaciones de las
+  configuraciones activas, 1695 con una posición por moneda. La prueba con que se eligió 15 (p186) no respetaba esa regla.
+  15 no pasó la revisión (acierta 92 %, gana a riesgo fijo en 3 de 4 semestres); pasaron 3, 25 y 30. Aviso: las
+  configuraciones se escogieron mirando casi todo el periodo, y al elegir sin ver el futuro salían 8 y 10.
+- **p194:** ventana 25 por defecto (migración: pasan las cuentas en 15 o 5) y `WARMUP` = 5 en el motor y en Laravel; la
+  etiqueta dice «últimas 5: −2,47 · 11 de 25 cerradas». «Si todas abren a la vez» × semáforo. Gráfica: si el trailing cerró a
+  mejor precio que el último SL guardado (ETH #191 y Paper #539: 1.535,57 guardado, salida ~1.545), el último escalón es la salida.
+- **Pruebas:** casos nuevos en `size_light_test`, `size_light_laravel_test` (con la cuenta 11 real) y T11 de
+  `trade_chart_test`; mutaciones 12/12. Regresión 109 Python + 78 PHP. Motor reiniciado.
 
 ### Cada movimiento del SL — 24-dic · D-118 · p193
 - **p193:** tabla `trade_sl_moves` y trigger `record_trade_sl_move()` en `paper_trades` y `real_trades` (migración

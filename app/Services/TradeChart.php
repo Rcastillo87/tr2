@@ -259,6 +259,14 @@ final class TradeChart
         if ($sl0 === null && in_array('volatility', array_column($moves, 'why'), true)) {
             $sl0 = $moves[0]['old'];   // Paper ensanchado por volatilidad: el SL con que abrió solo quedó en los movimientos
         }
+        // p194: el trailing pudo subir el SL y cerrar antes de que se guardara: si salió a mejor precio que el último SL
+        // guardado, el último escalón es el precio de salida
+        $slSaved = (float) $t->sl;
+        $slJump = $full && $exit !== null && ($t->exit_reason ?? '') === 'trailing_stop' && $dir * ($exit - $slSaved) > $slSaved * 1e-4;
+        if ($slJump) {
+            $t = clone $t;
+            $t->sl = $exit;
+        }
         $r = $sl0 !== null && abs($entry - $sl0) > 0 ? abs($entry - $sl0) : null;
         $pct = fn (float $p) => $dir * ($p - $entry) / $entry * 100;
         // En R para administración; en % para los demás (con R se deduce el SL)
@@ -286,6 +294,11 @@ final class TradeChart
         $entryBar = self::barAt($candles, self::epoch($t->entry_time)) ?? ($candles[0][0] ?? null);
         $exitBar = $exit === null ? null : self::barAt($candles, self::epoch($t->exit_time));
         $stairs = self::staircase($candles, $entryBar, $sl0, $moves);
+        if ($slJump && $exitBar !== null) {
+            $steps = array_column($stairs['steps'] ?: [[$entryBar, $slSaved]], 1, 0);
+            $steps[$exitBar] = $exit;
+            $stairs['steps'] = array_map(fn ($k, $v) => [$k, $v], array_keys($steps), $steps);
+        }
         $marks = [['kind' => 'entry', 'time' => $entryBar, 'text' => 'Entrada']];
         $far = fn (?array $x, int $sign) => $x && round($sign * ($r !== null ? $dir * ($x[1] - $entry) / $r : $pct($x[1])), 1) > 0;   // «0,0» no se marca
         if ($far($best, 1)) {
@@ -331,7 +344,7 @@ final class TradeChart
             'uses_r' => $r !== null,
             'btc' => $btc, 'exit_bar' => $exitBar, 'entry_bar' => $entryBar, 'marks' => $marks, 'levels' => $levels, 'sl_steps' => $stairs['steps'],
             'summary' => self::summary($open, $dir, $entry, $end, $best, $unit, $resR, $r, $full ? $after : null, $full ? (string) ($t->exit_reason ?? '') : '', self::TFS[$own] ?? $own . 'm'),
-            'values' => self::values($module, $t, $open, $own, $exit, $now, $sl0, $snap, $m, $path, $best, $worst, $px, $pct, $unit, $full, $moves, $stairs['whole']),
+            'values' => self::values($module, $t, $open, $own, $exit, $now, $sl0, $snap, $m, $path, $best, $worst, $px, $pct, $unit, $full, $moves, $stairs['whole'], $slJump),
         ];
     }
 
@@ -382,7 +395,7 @@ final class TradeChart
 
     /** Lista de valores de abajo: [etiqueta, valor, tono]. */
     private static function values(string $module, object $t, bool $open, string $own, ?float $exit, ?float $now, ?float $sl0, array $snap, array $m, array $path,
-                                   ?array $best, ?array $worst, \Closure $px, \Closure $pct, \Closure $unit, bool $full, array $moves, bool $whole): array
+                                   ?array $best, ?array $worst, \Closure $px, \Closure $pct, \Closure $unit, bool $full, array $moves, bool $whole, bool $slJump): array
     {
         $time = fn ($v) => (new \DateTimeImmutable((string) $v, new \DateTimeZone('UTC')))->setTimezone(new \DateTimeZone('America/Bogota'))->format('d/m/Y H:i');
         $p = fn (float $v) => self::signed($v, 1) . ' %';
@@ -401,7 +414,7 @@ final class TradeChart
             $lvl = fn (float $v) => $px($v) . ' (' . $p($pct($v)) . ')';
             $out[] = ['SL inicial', $sl0 === null ? 'no se guardó' : $lvl($sl0), ''];
             if ($sl0 === null || abs($sl0 - (float) $t->sl) > max(1e-9, abs($sl0) * 1e-6)) {
-                $out[] = [$open ? 'SL ahora' : 'SL final', $lvl((float) $t->sl), ''];
+                $out[] = [$open ? 'SL ahora' : 'SL final', $lvl((float) $t->sl) . ($slJump ? ' · según la salida' : ''), ''];
             }
             if ($moves !== []) {
                 $n = count($moves);

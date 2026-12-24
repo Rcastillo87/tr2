@@ -25,7 +25,7 @@ if (! is_file("{$root}/app/Support/SizeLight.php")) {
 } else {
     require "{$root}/app/Support/SizeLight.php";
     $D = $L::DEFAULTS;
-    $fifteen = fn (array $v) => array_merge($v, array_fill(0, 15 - count($v), 0.0));
+    $fifteen = fn (array $v) => array_merge($v, array_fill(0, 25 - count($v), 0.0));   // completa la ventana
 
     // ── W1 (los mismos casos de size_light_test.py)
     $check('W1: SL tocado = −1; +2; sin distancia, sin tamaño o datos malos = null', $L::tradeR(-10, 2, 100, 95) === -1.0
@@ -38,11 +38,17 @@ if (! is_file("{$root}/app/Support/SizeLight.php")) {
         [$down['mult'], $down['level'], $down['total']] === [0.5, 'down', -1.0] && [$up['mult'], $up['level'], $up['total']] === [1.5, 'up', 2.5]
         && [$mid['mult'], $mid['level']] === [1.0, 'normal'] && $L::level($fifteen([2.0]), $D)['level'] === 'up'
         && $L::level($fifteen([]), $D)['level'] === 'normal', [$down, $up, $mid]);
-    $warm = $L::level(array_fill(0, 14, 2.0), $D);
-    $none = $L::level(array_merge(array_fill(0, 5, null), array_fill(0, 14, 1.0)), $D);
-    $check('W1: últimas 15 primero; con 14 medibles ×1; los null no cuentan; apagado ×1',
-        $L::level(array_merge(array_fill(0, 15, -1.0), array_fill(0, 10, 9.0)), $D)['total'] === -15.0
-        && [$warm['level'], $warm['n']] === ['warmup', 14] && [$none['level'], $none['n']] === ['warmup', 14]
+    $warm = $L::level(array_fill(0, 4, 2.0), $D);
+    $none = $L::level(array_merge(array_fill(0, 5, null), array_fill(0, 4, 1.0)), $D);
+    $acc11 = $L::level([1.76, -1.09, -1.06, -1.06, -1.02, -1.02, -1.05, -1.03, -1.12, -1.06, -1.04], $D);
+    $b24 = $L::level(array_merge(array_fill(0, 5, 1.0), array_fill(0, 19, -1.0)), $D);
+    $b25 = $L::level(array_merge(array_fill(0, 5, 1.0), array_fill(0, 20, -1.0)), $D);
+    $check('W1: p194: mientras junta 25 decide con las últimas 5 (cuenta 11: −2,47 → ×0,5); con la 25.ª, con las 25',
+        $acc11 === ['mult' => 0.5, 'level' => 'down', 'total' => -2.47, 'n' => 5, 'have' => 11]
+        && [$b24['level'], $b24['n'], $b24['have']] === ['up', 5, 24] && [$b25['level'], $b25['n'], $b25['total']] === ['down', 25, -15.0], [$acc11, $b24, $b25]);
+    $check('W1: últimas 25 primero; con menos de 5 medibles ×1; los null no cuentan; apagado ×1',
+        $L::level(array_merge(array_fill(0, 25, -1.0), array_fill(0, 10, 9.0)), $D)['total'] === -25.0
+        && [$warm['level'], $warm['n']] === ['warmup', 4] && [$none['level'], $none['n']] === ['warmup', 4]
         && $L::level($fifteen([-5.0]), ['enabled' => false] + $D)['level'] === 'off');
     $check('W1: ventana y umbral cambiables (5 que suman +5: sube con +5, no con +6)',
         $L::level(array_fill(0, 5, 1.0), ['window' => 5, 'up_r' => 5.0] + $D)['level'] === 'up'
@@ -51,16 +57,16 @@ if (! is_file("{$root}/app/Support/SizeLight.php")) {
     // ── W2
     $s2 = $L::settings(['size_light_enabled' => false, 'size_light_window' => 20, 'size_light_up_r' => '4', 'size_light_up_mult' => 9,
         'size_light_down_mult' => 0.0]);
-    $check('W2: por defecto encendido 15 / +2 / ×1,5 / ×0,5; fuera de rango queda en el de por defecto; lee «f» de la base',
+    $check('W2: por defecto encendido 25 / +2 / ×1,5 / ×0,5; fuera de rango queda en el de por defecto; lee «f» de la base',
         $L::settings([]) === $D && $s2 === ['enabled' => false, 'window' => 20, 'up_r' => 4.0, 'up_mult' => 1.5, 'down_mult' => 0.5]
         && $L::settings(['size_light_enabled' => 'f'])['enabled'] === false && $L::settings(['size_light_enabled' => 't'])['enabled'] === true && $L::settings((object) ['size_light_window' => 30])['window'] === 30, $s2);
     $c1 = $L::chip($down, $D);
     $c2 = $L::chip($up, $D);
     $c3 = $L::chip($warm, $D);
     $c4 = $L::chip(['level' => 'off', 'mult' => 1.0, 'total' => null, 'n' => 0], $D);
-    $check('W2: etiqueta «🔴 Semáforo ×0,5 · últimas 15: −1», «🟢 ×1,5 … +2,5», «14 de 15 cerradas», «apagado»',
-        $c1 === ['🔴', 'Semáforo ×0,5 · últimas 15: −1', 'loss'] && $c2 === ['🟢', 'Semáforo ×1,5 · últimas 15: +2,5', 'profit']
-        && $c3 === ['⚪', 'Semáforo ×1 · 14 de 15 cerradas', 'neutral'] && $c4 === ['⏸', 'Semáforo apagado', 'muted'], [$c1, $c2, $c3, $c4]);
+    $check('W2: etiqueta «🔴 Semáforo ×0,5 · últimas 25: −1», «🟢 ×1,5 … +2,5», «4 de 25 cerradas», «últimas 5: −2,47 · 11 de 25», «apagado»',
+        $c1 === ['🔴', 'Semáforo ×0,5 · últimas 25: −1', 'loss'] && $c2 === ['🟢', 'Semáforo ×1,5 · últimas 25: +2,5', 'profit']
+        && $c3 === ['⚪', 'Semáforo ×1 · 4 de 25 cerradas', 'neutral'] && $L::chip($acc11, $D) === ['🔴', 'Semáforo ×0,5 · últimas 5: −2,47 · 11 de 25 cerradas', 'loss'] && $c4 === ['⏸', 'Semáforo apagado', 'muted'], [$c1, $c2, $c3, $c4]);
 }
 
 // ── W3
@@ -70,6 +76,13 @@ $check('W3: una consulta para todas las cuentas, con la misma lectura del motor 
     && str_contains($rl, "AND status = 'closed' AND exit_time IS NOT NULL AND original_sl IS NOT NULL) x WHERE rn <= ?")
     && str_contains($rl, 'COALESCE(net_pnl, pnl, 0) AS net, COALESCE(original_size, size) AS size, entry_price,')
     && str_contains($rl, "\$out[\$a->id]['light'] = SizeLight::level(\$recent[\$a->id] ?? [], \$cfg);"));
+
+// ── W3b (p194)
+$list = $read('resources/views/trading/partials/subscriptions_list.blade.php');
+$check('W3b: «Si todas abren a la vez» lleva el semáforo de la cuenta (también al refrescar la lista sin recargar)',
+    str_contains($list, "\$light = \$risk[\$account->id]['light'] ?? \\App\\Services\\RiskLimits::light(\$account);")
+    && str_contains($list, "\$ifAllNow = round(\$ifAll * \$light['mult'], 2);") && str_contains($list, 'RealRisk::fmt($ifAllNow) }}</b> de la cuenta')
+    && str_contains($rl, 'use App\Models\BrokerAccount;') && str_contains($rl, 'public static function light(BrokerAccount $a): array'));
 
 // ── W4
 $ctl = $read('app/Http/Controllers/BrokerAccountController.php');
@@ -101,6 +114,7 @@ $check('W6: modelo, migración idempotente con su reversa y esquema al día',
     str_contains($m, "'size_light_enabled', 'size_light_window', 'size_light_up_r', 'size_light_up_mult', 'size_light_down_mult',")
     && str_contains($m, "'size_light_enabled' => 'boolean',") && str_contains($mig, 'ADD COLUMN IF NOT EXISTS size_light_enabled boolean NOT NULL DEFAULT true')
     && str_contains($mig, "WHERE conname = 'broker_accounts_size_light_chk'") && str_contains($down, 'DROP COLUMN IF EXISTS size_light_down_mult')
+    && str_contains($read('database/schema/pgsql-schema.sql'), 'size_light_window smallint DEFAULT 25 NOT NULL')
     && str_contains($read('database/schema/pgsql-schema.sql'), "    size_light_down_mult numeric(4,2) DEFAULT 0.5 NOT NULL,"));
 
 echo $fails === 0 ? "RESULTADO: TODO OK\n" : "RESULTADO: {$fails} FALLO(S)\n";

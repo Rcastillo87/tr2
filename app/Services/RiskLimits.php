@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\BrokerAccount;
 use App\Support\SizeLight;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -105,6 +106,12 @@ final class RiskLimits
         }
 
         return $out;
+    }
+
+    /** p194 (D-119): escalón del semáforo de una sola cuenta. */
+    public static function light(BrokerAccount $a): array
+    {
+        return SizeLight::level(self::recentResults([(int) $a->id])[(int) $a->id] ?? [], SizeLight::settings($a));
     }
 
     /**
