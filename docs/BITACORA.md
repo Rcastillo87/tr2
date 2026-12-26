@@ -7,8 +7,8 @@
 ---
 
 ## ▶ Próxima sesión (empezar aquí)
-**Estado al 24-dic (cierre de la sesión): `main` = `1fab528` (p200, instalado y verificado); p201 (solo documentos) encima.** Decisiones
-vigentes: `docs/DECISIONES_DUENO.md` (hasta D-129). Regresión: 111 Python + 79 PHP.
+**Estado al 26-dic: `main` = `ef21e2e` (p201); p202 (solo documentos) encima.** Decisiones
+vigentes: `docs/DECISIONES_DUENO.md` (hasta D-130). Regresión: 111 Python + 79 PHP.
 
 **Lo que rige hoy**
 - **Riesgo (D-110):** 0,3 % por operación en las configuraciones de los backtests y 0,6 % en Cruce de Medias Móviles · ZEC · 4 h (#203). Las
@@ -38,6 +38,16 @@ operaciones ni búsquedas anteriores al 02-dic (D-78); los `.env` quedan 664 den
 ## 2026-11-13 (Bogotá) — Validación del Informe Maestro de Auditoría (13-nov)
 
 ## Después del ciclo 6
+
+### Pausas al estilo Freqtrade y NautilusTrader: medidas y descartadas — 26-dic · D-130 · p202 (solo documentos)
+- **Pedido:** revisar 5 sugerencias (ProtectionEngine, RiskEngine previo a la orden, estado `REDUCING` con cooldown, optimizador de la pausa, modelo de régimen).
+- **Ya existían:** cuenta en pausa que sigue gestionando lo abierto (D-97), límite del mes con pausa y máximo de abiertas (D-66), riesgo y tamaño máximo por
+  operación, señal vencida (D-76). **Ya medidos sin ventaja:** pausa por caída y freno de BTC (D-109), tope de posiciones (D-119), otros usos de ML (D-107 a D-109).
+- **Estudio** (`/root/ml_lab/pausas.py`, solo lectura; regla fijada antes de ver los números): 37 formas encima del semáforo de 25, con las 2070 operaciones del
+  24-dic. Hoy, en los 10 meses que la prueba no vio: ganancia ÷ caída 23,5. Espera tras un SL 9,1 a 22,5 (0 de 5 mejoran); varios SL en la
+  cuenta 3,9 a 24,9 (3 de 18: las tres de «6 SL en 24 h», que casi no se activan); varios SL en la moneda 14,1 a 19,4 (0 de 6); caída de la cuenta
+  6,0 a 21,0 (0 de 8). Ninguna familia cumple la regla. En 36 de 37, las señales bloqueadas sumaban ganancia.
+- **Por qué no elegir con diciembre:** esperar 96 h tras un SL deja diciembre en −0,3 % (hoy −5,7 %), pero baja la ganancia de los 10 meses de +222 % a +118 %.
 
 ### Cierre de la sesión del 24-dic — D-129 · p201 (solo documentos)
 - p199 (`0bdab29`) y p200 (`1fab528`) instalados con TODO OK. El recuadro «Listo para dinero real» se explicó con boceto y el dueño lo descartó.
