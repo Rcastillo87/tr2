@@ -7,8 +7,8 @@
 ---
 
 ## ▶ Próxima sesión (empezar aquí)
-**Estado al 26-dic: `main` = `ef21e2e` (p201); p202 (solo documentos) encima.** Decisiones
-vigentes: `docs/DECISIONES_DUENO.md` (hasta D-130). Regresión: 111 Python + 79 PHP.
+**Estado al 26-dic: `main` = `51d6cdb` (p202); p203 (solo documentos) encima.** Decisiones
+vigentes: `docs/DECISIONES_DUENO.md` (hasta D-131). Regresión: 111 Python + 79 PHP.
 
 **Lo que rige hoy**
 - **Riesgo (D-110):** 0,3 % por operación en las configuraciones de los backtests y 0,6 % en Cruce de Medias Móviles · ZEC · 4 h (#203). Las
@@ -38,6 +38,17 @@ operaciones ni búsquedas anteriores al 02-dic (D-78); los `.env` quedan 664 den
 ## 2026-11-13 (Bogotá) — Validación del Informe Maestro de Auditoría (13-nov)
 
 ## Después del ciclo 6
+
+### Etiqueta «Prueba de suerte» (Monte Carlo): medida y descartada — 26-dic · D-131 · p203 (solo documentos)
+- **Idea del dueño:** calificar cada backtest (Firme / Dudosa / Pudo ser suerte) comparándolo con entradas al azar y remuestreando sus operaciones. Diseño visto
+  sobre las pantallas reales; no se programó.
+- **Prueba 1** (`/root/ml_lab/suerte.py`, 206 configuraciones): la regla aprobó, pero **no vale**: 19 de las 20 Firmes eran las activas, escogidas viendo también los 10
+  meses que se medían; de las no elegidas hubo 1 Firme y perdió. Error de la regla, no de los datos. Las 22 activas: 19 Firmes, 2 Dudosas (#140, #127), 1 con pocas (#141).
+- **Prueba 2, limpia** (`suerte2.py`; imita una búsqueda del 1-mar-2026 en 44 grupos sin nada activo: las 5 que más ganaron de 200 al azar, 209 configuraciones): en los
+  10 meses siguientes siguió ganando el 23 % de las Firmes, el 25 % de las Dudosas y el 24 % de las Suerte. **No distingue. Descartada.** Ganarle al azar se pareció
+  poco a lo que pasó después (+0,22); la ganancia de los 15 meses, nada (−0,11).
+- **Lección:** ganar mucho en el periodo con que se elige no anticipa nada por sí solo. Los grupos eran monedas y temporalidades que hoy no se operan y la
+  prueba no usó los tramos de Validación ni Prueba final: no mide la búsqueda completa. Tardaba 3 s por backtest (la más lenta, 13 s).
 
 ### Pausas al estilo Freqtrade y NautilusTrader: medidas y descartadas — 26-dic · D-130 · p202 (solo documentos)
 - **Pedido:** revisar 5 sugerencias (ProtectionEngine, RiskEngine previo a la orden, estado `REDUCING` con cooldown, optimizador de la pausa, modelo de régimen).
