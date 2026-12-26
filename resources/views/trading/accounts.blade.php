@@ -203,7 +203,6 @@
     </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script>
 // p161 (D-96): configuración como etiquetas de color del Historial (SB.cfgTags). Solo existen para el admin:
 // al inversionista el servidor no le escribe el JSON de parámetros (D-72).
@@ -501,7 +500,6 @@ function submitAddAllForm(event, form, accountId) {
 
 
 @push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script>
 let currentAccountId = null;
 

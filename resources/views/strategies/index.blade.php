@@ -10,7 +10,6 @@
     .table-compact th, .table-compact td { padding: 0.6rem 0.5rem; }
 </style>
 
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
 <script>
     function togglePaperDetails(id) {

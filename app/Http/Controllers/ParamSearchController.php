@@ -53,7 +53,7 @@ class ParamSearchController extends Controller
     public function boardData(Request $request, SearchResultsBoard $board): JsonResponse
     {
         $this->service->reapStale();
-        $data = $board->rows($this->boardFilters($request));
+        $data = SearchResultsBoard::compact($board->rows($this->boardFilters($request)));   // p204: solo lo que la pantalla usa
 
         return response()->json($data + ['active' => $this->activeStates(),
             'history_url' => route('backtesting.history'), 'fresh_days' => SearchResultsBoard::FRESH_DAYS,
@@ -66,6 +66,14 @@ class ParamSearchController extends Controller
         $this->service->reapStale();
 
         return response()->json(['active' => $this->activeStates()]);
+    }
+
+    /** p204: estado de los backtests que se están creando (sin las filas): la pantalla lo consulta cada 6 s mientras haya alguno. */
+    public function boardCreated(Request $request, SearchResultsBoard $board): JsonResponse
+    {
+        $ids = $request->validate(['runs' => 'required|array|min:1|max:200', 'runs.*' => 'integer|min:1'])['runs'];
+
+        return response()->json(['created' => (object) $board->createdStates(array_map('intval', $ids))]);
     }
 
     /** En cola o en curso, en orden de turno; las que esperan llevan su turno (1 = la siguiente). */

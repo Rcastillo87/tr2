@@ -67,7 +67,8 @@ preg_match('/public function create\(.*?\n    }\n/s', $ctl, $m);
 $cre = $m[0] ?? '';
 // p145 (D-86): las filas las arma ParamSearchService::displayRows (también para «Resultados de búsqueda»)
 $svcSrc = (string) @file_get_contents("{$root}/app/Services/ParamSearchService.php");
-preg_match('/public function displayRows\(.*?\n    }\n/s', $svcSrc, $m);
+// p204: displayRows lee y displayRowsOf arma
+preg_match('/public function displayRows\(.*?public function displayRowsOf\(.*?\n    }\n/s', $svcSrc, $m);
 $dr = $m[0] ?? '';
 $check('W1: las filas que se muestran usan createdStates() y no exponen el token',
     str_contains($dr, '$this->createdStates($run, $results)')

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\LivePrices;
 use App\Support\ManualCloseStatus;
 use App\Support\RealPnl;
 use App\Support\SafeLogBody;
@@ -11,7 +12,6 @@ use App\Models\PaperStrategyConfig;
 use App\Models\RealTrade;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -55,8 +55,8 @@ class TradingController extends Controller
         if ($filterAccount  !== 'all') $openQuery->where('broker_account_id', $filterAccount);
         $openTrades = $openQuery->get();
 
-        // Precios en vivo para posiciones abiertas
-        $prices = $this->getLivePrices($openTrades->pluck('symbol')->unique()->toArray());
+        // p204: la pantalla no espera al motor: pinta los precios guardados si aún valen y el navegador pide los demás al abrir
+        $prices = LivePrices::fresh();
         foreach ($openTrades as $trade) {
             $currentPrice = $prices[$trade->symbol] ?? null;
             $trade->current_price = $currentPrice;
@@ -213,32 +213,6 @@ class TradingController extends Controller
         ]);
     }
 
-    private function getLivePrices(array $symbols): array
-    {
-        $prices = [];
-        foreach ($symbols as $symbol) {
-            try {
-                $price = \Illuminate\Support\Facades\Redis::get("price:{$symbol}");
-                if ($price) $prices[$symbol] = (float) $price;
-            } catch (\Throwable $e) {}
-        }
-
-        if (empty($prices) && !empty($symbols)) {
-            try {
-                $response = Http::withHeaders([
-                    'X-Internal-API-Key' => config('trading.python_internal_api_key'),
-                ])->timeout(5)->get(config('trading.python_engine_url') . '/v1/prices', [
-                    'symbols' => implode(',', $symbols),
-                ]);
-                if ($response->successful()) {
-                    $prices = $response->json('prices', []);
-                }
-            } catch (\Throwable $e) {}
-        }
-
-        return $prices;
-    }
-
     private function availableMonths(array $accountIds): array
     {
         $first = RealTrade::whereIn('broker_account_id', $accountIds)
@@ -258,27 +232,6 @@ class TradingController extends Controller
             $cursor->subMonth();
         }
         return $months;
-    }
-
-    private function getAccountInfo(BrokerAccount $account): ?array
-    {
-        return Cache::remember("broker_account_info:{$account->id}", 3600, function () use ($account) {
-            try {
-                $response = Http::withHeaders([
-                    'X-Internal-API-Key' => config('trading.python_internal_api_key'),
-                ])->timeout(10)->post(
-                    config('trading.python_engine_url') . '/v1/broker/account-info',
-                    [
-                        'broker'       => $account->broker,
-                        'account_type' => $account->account_type,
-                        'api_key'      => $account->api_key,
-                        'api_secret'   => $account->api_secret,
-                    ]
-                );
-                if ($response->successful()) return $response->json();
-            } catch (\Throwable $e) {}
-            return null;
-        });
     }
 
     public function accounts(Request $request)
@@ -355,13 +308,10 @@ class TradingController extends Controller
             })->values();
         }
 
-        $accountInfos = $accounts->mapWithKeys(fn ($a) => [$a->id => $this->getAccountInfo($a)]);
-
         return view('trading.accounts', [
             'accounts' => $accounts,
             'availableConfigsByAccount' => $availableConfigsByAccount,
             'cards' => $cards,
-            'accountInfos' => $accountInfos,
             'canCreateDemo' => $user->canCreateDemoAccounts(),
             'risk' => app(\App\Services\RiskLimits::class)->summary($accounts),
         ]);
@@ -429,9 +379,8 @@ class TradingController extends Controller
             ->open()
             ->with('brokerAccount')
             ->get(['id', 'symbol', 'side', 'entry_price', 'sl', 'tp', 'size', 'broker_account_id']);
-        $symbols = $openTrades->pluck('symbol')->unique()->toArray();
         // Demo Trading de Bybit usa los precios reales del mercado: misma fuente para demo y real
-        $prices = $this->getLivePrices($symbols);
+        $prices = LivePrices::get($openTrades->pluck('symbol'));
 
         $result = $openTrades->map(function ($trade) use ($prices) {
             $currentPrice   = $prices[$trade->symbol] ?? null;

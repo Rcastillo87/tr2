@@ -70,6 +70,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/resultados', [\App\Http\Controllers\ParamSearchController::class, 'board'])->name('search.board');
         Route::get('/resultados/datos', [\App\Http\Controllers\ParamSearchController::class, 'boardData'])->name('search.board.data');
         Route::get('/resultados/activas', [\App\Http\Controllers\ParamSearchController::class, 'boardActive'])->name('search.board.active');   // p148
+        Route::get('/resultados/creadas', [\App\Http\Controllers\ParamSearchController::class, 'boardCreated'])->name('search.board.created');   // p204
         Route::post('/resultados/borrar', [\App\Http\Controllers\ParamSearchController::class, 'deleteRows'])->name('search.board.delete');   // p146
         Route::post('/busquedas/previas', [\App\Http\Controllers\ParamSearchController::class, 'previous'])->name('search.previous');      // p146
         Route::post('/busquedas/{run}/rebuscar', [\App\Http\Controllers\ParamSearchController::class, 'rerun'])->name('search.rerun');   // p147
@@ -122,6 +123,7 @@ require __DIR__.'/auth.php';
 // Módulo unificado /collector (2026-10-21)
 Route::middleware('can:manageUsers')->prefix('collector')->name('collector.')->group(function () {
     Route::get('/', [CollectorConfigController::class, 'unified'])->name('unified');
+    Route::get('/datos', [CollectorConfigController::class, 'data'])->name('data');   // p204
     Route::post('/toggle-all/{broker}/{symbol}', [CollectorConfigController::class, 'toggleAll'])->name('toggle-all');
     Route::post('/toggle-one', [CollectorConfigController::class, 'toggleOne'])->name('toggle-one');
     Route::post('/backfill', [CollectorConfigController::class, 'backfill'])->name('backfill');

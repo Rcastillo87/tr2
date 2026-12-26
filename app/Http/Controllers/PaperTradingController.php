@@ -2,18 +2,21 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\LivePrices;
 use App\Support\StrategyLabel;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use App\Models\PaperTrade;
 use App\Models\PaperStrategyConfig;
 
 class PaperTradingController extends Controller
 {
+    /** Saldo virtual de Paper (python-engine/trading/paper_trader.py: VIRTUAL_BALANCE; una prueba vigila que coincidan). */
+    public const VIRTUAL_BALANCE = 10000.0;
+
     public function index(Request $request)
     {
         $month    = $this->resolveMonth($request);
@@ -33,12 +36,11 @@ class PaperTradingController extends Controller
         if ($filterInterval !== 'all') $openQuery->where('interval', $filterInterval);
         $openTrades = $openQuery->get();
 
-        // Precios en vivo para posiciones abiertas
-        $livePrices = $this->getLiveOpenTrades();
+        // p204: la pantalla no espera al motor: pinta los precios guardados si aún valen y el navegador pide los demás al abrir
+        $prices = LivePrices::fresh();
         foreach ($openTrades as $trade) {
-            $live = $livePrices[$trade->id] ?? null;
-            $trade->current_price    = $live['current_price'] ?? null;
-            $trade->floating_pnl_pct = $live['floating_pnl_pct'] ?? null;
+            $trade->current_price    = $prices[$trade->symbol] ?? null;
+            $trade->floating_pnl_pct = self::floatingPct($trade, $trade->current_price);
         }
         // Pendiente de auditoría (dueño 06-dic, p153): la operación sigue con el código con que abrió (config_snapshot);
         // si la config ya tiene otro código, se marca «código anterior». Una consulta para todas las abiertas.
@@ -171,35 +173,30 @@ class PaperTradingController extends Controller
 
     public function live(Request $request)
     {
-        $openTrades = PaperTrade::open()->get(['id']);
-        $livePrices = $this->getLiveOpenTrades();
+        $openTrades = PaperTrade::open()->get(['id', 'symbol', 'side', 'entry_price', 'size']);
+        $prices = LivePrices::get($openTrades->pluck('symbol'));   // p204: todas en paralelo y compartidas unos segundos
 
-        $data = $openTrades->map(function ($trade) use ($livePrices) {
-            $live = $livePrices[$trade->id] ?? null;
+        $data = $openTrades->map(function ($trade) use ($prices) {
+            $price = $prices[$trade->symbol] ?? null;
             return [
                 'id'               => $trade->id,
-                'current_price'    => $live['current_price'] ?? null,
-                'floating_pnl_pct' => $live['floating_pnl_pct'] ?? null,
+                'current_price'    => $price,
+                'floating_pnl_pct' => self::floatingPct($trade, $price),
             ];
         });
 
         return response()->json(['status' => 'ok', 'data' => $data]);
     }
 
-    private function getLiveOpenTrades(): array
+    /** Resultado flotante en % del saldo virtual: la cuenta de PaperTrader.calculate_floating_pnl_pct (motor). */
+    public static function floatingPct(PaperTrade $trade, ?float $price): ?float
     {
-        try {
-            $response = Http::withHeaders([
-                'X-Internal-API-Key' => config('trading.python_internal_api_key'),
-            ])->timeout(10)->get(config('trading.python_engine_url') . '/v1/paper/open');
-
-            if ($response->successful()) {
-                return collect($response->json('data') ?? [])->keyBy('id')->toArray();
-            }
-        } catch (\Throwable $e) {
-            Log::warning('PaperTrading: error obteniendo precios en vivo — ' . $e->getMessage());
+        if ($price === null) {
+            return null;
         }
-        return [];
+        $move = $price - (float) $trade->entry_price;
+
+        return round(($trade->side === 'long' ? $move : -$move) * (float) $trade->size / self::VIRTUAL_BALANCE * 100, 4);
     }
 
     private function resolveMonth(Request $request): Carbon

@@ -11,7 +11,16 @@ class CollectorConfigController extends Controller
 {
 
 
+    /** p204 (D-132): la pantalla sin los datos: no espera al motor; ella misma los pide a data(). */
     public function unified(Request $request)
+    {
+        Gate::authorize('manageUsers');
+
+        return view('data-collector.index', ['filters' => $request->only(['broker', 'symbol'])]);
+    }
+
+    /** Salud, series y tabla (HTML que la pantalla pone en su sitio). */
+    public function data(Request $request)
     {
         Gate::authorize('manageUsers');
 
@@ -36,9 +45,8 @@ class CollectorConfigController extends Controller
             Log::error('Unified exception: ' . $debug);
         }
 
-        return view('data-collector.index', [
+        return view('data-collector._body', [
             'rows'            => $data,
-            'filters'         => $filters,
             'debug'           => $debug,
             'lastRun'         => \Illuminate\Support\Facades\Cache::get(\App\Jobs\CollectOhlcvDataJob::LAST_RUN_KEY),
             'validation'      => \Illuminate\Support\Facades\Cache::get(\App\Jobs\ValidateCollectorDataJob::RESULT_KEY),

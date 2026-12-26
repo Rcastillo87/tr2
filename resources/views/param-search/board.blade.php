@@ -68,6 +68,7 @@
     const URL_BOARD = @json(route('strategies.search.board'));
     const URL_STATUS = @json(route('strategies.search.status', '__RUN__'));
     const URL_ACTIVE = @json(route('strategies.search.board.active'));   // p148: avance liviano
+    const URL_CREATED = @json(route('strategies.search.board.created'));   // p204: solo el estado de las que se crean
     const URL_CANCEL = @json(route('strategies.search.cancel', '__RUN__'));
     const URL_CREATE = @json(route('strategies.search.create', '__RUN__'));
     const URL_DELETE = @json(route('strategies.search.board.delete'));   // p146 (D-86)
@@ -317,6 +318,16 @@
         $('sbBoardDelete').disabled = !selected.size;
     }
 
+    // p204: arma las filas de SearchResultsBoard::compact (lo común de cada búsqueda llega una sola vez)
+    function unpack(d) {
+        const zip = (keys, vals) => Object.fromEntries(keys.map((k, i) => [k, vals[i]]));
+        return d.rows.map(([id, run_id, interval, coins, cfg, [is, oos, test], summary, sortv, [pct, level], extra]) => {
+            const { cfg: common, ...run } = d.runs[run_id], seg = v => v === false ? null : { ret: v };
+            return { ...run, id, run_id, interval, coins, creatable: true, cfg: { ...common, ...cfg }, is: seg(is), oos: seg(oos), test: seg(test),
+                summary: zip(d.cols.summary, summary), sortv: zip(d.cols.sortv, sortv), edge: { pct, level }, dups: [], ...extra };
+        });
+    }
+
     async function load() {
         clearTimeout(timer);
         const q = new URLSearchParams(Object.entries(FILTERS).filter(([, v]) => v));
@@ -324,10 +335,26 @@
         try { data = await SB.api(URL_DATA + (q.toString() ? '?' + q : '')); }
         catch (e) { $('sbBoardLoading').style.display = 'none'; $('sbBoardEmpty').style.display = 'block'; $('sbBoardEmpty').textContent = 'No se pudieron cargar los resultados: ' + e.message; return; }
         $('sbBoardLoading').style.display = 'none';
-        rows = data.rows; active = data.active || []; selects(); activeBar(); render();
+        rows = unpack(data);
+        active = data.active || []; selects(); activeBar(); render();
         if (active.length) { clearTimeout(activeTimer); activeTimer = setTimeout(pollActive, 4000); }
-        // creando backtests: la tabla se recarga para ver su estado (las búsquedas en curso van por pollActive)
-        if (rows.some(r => r.created && r.created.status === 'running') || pending.size) timer = setTimeout(load, 6000); else pending.clear();
+        pending.clear();   // lo recién leído ya trae el estado de las pedidas
+        watchCreated();
+    }
+    // p204: mientras se crean backtests se consulta solo su estado, no la tabla entera; nada si la pestaña no se ve
+    const creating = () => rows.filter(r => pending.has(key(r)) || (r.created && r.created.status === 'running'));
+    function watchCreated(ms = 6000) { clearTimeout(timer); if (creating().length) timer = setTimeout(pollCreated, ms); }
+    async function pollCreated() {
+        const wait = creating();
+        if (!wait.length) return;
+        if (document.hidden) return watchCreated();
+        const q = new URLSearchParams([...new Set(wait.map(r => r.run_id))].slice(0, 200).map(id => ['runs[]', id]));
+        try {
+            const { created } = await SB.api(URL_CREATED + '?' + q);
+            wait.forEach(r => { if (created[r.run_id]) { r.created = created[r.run_id][r.id] || null; pending.delete(key(r)); } });
+            render();
+        } catch (e) { /* sin respuesta: se reintenta */ }
+        watchCreated();
     }
 
     window.sbBoardCreate = async function () {
@@ -352,7 +379,7 @@
         selected.clear();
         Swal.fire({ ...SB.SWAL, icon: errors.length ? 'warning' : 'success', title: errors.length ? 'Algunas no se pudieron crear' : 'En cola',
             html: errors.length ? errors.map(SB.esc).join('<br>') : 'Se crean en segundo plano; el estado se actualiza aquí solo.', timer: errors.length ? undefined : 4000 });
-        render(); timer = setTimeout(load, 3000);
+        render(); watchCreated(3000);
     };
 
     async function rerun(runId) {

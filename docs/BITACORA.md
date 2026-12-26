@@ -7,8 +7,8 @@
 ---
 
 ## ▶ Próxima sesión (empezar aquí)
-**Estado al 26-dic: `main` = `51d6cdb` (p202); p203 (solo documentos) encima.** Decisiones
-vigentes: `docs/DECISIONES_DUENO.md` (hasta D-131). Regresión: 111 Python + 79 PHP.
+**Estado al 26-dic: `main` = `fe3a698` (p203); p204 (pantallas más livianas) encima.** Decisiones
+vigentes: `docs/DECISIONES_DUENO.md` (hasta D-132). Regresión: 111 Python + 80 PHP.
 
 **Lo que rige hoy**
 - **Riesgo (D-110):** 0,3 % por operación en las configuraciones de los backtests y 0,6 % en Cruce de Medias Móviles · ZEC · 4 h (#203). Las
@@ -26,7 +26,9 @@ vigentes: `docs/DECISIONES_DUENO.md` (hasta D-131). Regresión: 111 Python + 79 
    mejora, medir cuánto tardan las señales antes de proponer nada.
 2. **Vigilar en vivo:** que la próxima operación de Real abra con el semáforo vigente (🔴 = 0,15 %); el primer cierre parcial en Bybit Demo
    (`tp1_partial_order` / `tp1_partial_filled`, libro de ejecuciones `ok`); cuántas señales salta Real por vencidas (`señal vencida` en engine.log).
-3. **Opcional, solo si el dueño lo pide:** walk-forward real (D-67), base `tr2test` en el servidor (D-65), funding en pantalla (D-90),
+3. **Acordado con el dueño para después de p204:** estudio de solo lectura en `/root/ml_lab`: walk-forward (12 meses de búsqueda, 3 de examen, 4 rondas; D-67) y
+   mirar el conjunto de variantes, no solo la ganadora. Regla escrita antes de ver números; si no mejora lo que hay, se descarta.
+   **Opcional, solo si lo pide:** base `tr2test` en el servidor (D-65), funding en pantalla (D-90),
    `composer remove phpoffice/phpspreadsheet` (D-88).
 4. **Manual del dueño:** pegar `docs/PROMPT_MAESTRO.md` (V7.8) en las instrucciones del proyecto «Ruben Castillo» de claude.ai (el 24-dic están vacías).
 
@@ -38,6 +40,22 @@ operaciones ni búsquedas anteriores al 02-dic (D-78); los `.env` quedan 664 den
 ## 2026-11-13 (Bogotá) — Validación del Informe Maestro de Auditoría (13-nov)
 
 ## Después del ciclo 6
+
+### Pantallas más livianas y aviso de carga — 26-dic · D-132 · p204 (sin base de datos, sin motor)
+- **Medido en el servidor antes** (peor de 3): datos de «Resultados de búsqueda» 3.123 ms y 13,2 MB; Paper 2.311 ms (2.221 esperando precios); Data collector 1.247;
+  Trading 1.036; Cuentas 1.034; las demás, menos de 200. nginx ya comprime (br).
+- **Resultados de búsqueda:** las filas de cada búsqueda se calculan una vez y se guardan en archivos hasta que su fila cambie (`xmin`) o cambie el código que las
+  arma; viaja solo lo que la pantalla usa (`SearchResultsBoard::compact` / `unpack`). En local, 2.211 filas: 1.400 → 280 ms y 3.946 → 831 KB, iguales campo por campo.
+  **Error corregido:** después de crear un backtest la página volvía a pedir la tabla entera cada 6 s hasta cerrarla (`pending` nunca se vaciaba); ahora consulta
+  solo los estados (`/strategies/resultados/creadas`) y se detiene al terminar.
+- **Sin esperar al motor al abrir:** Paper y Trading pintan y el navegador pide los precios; Data collector recibe sus datos aparte (`/collector/datos`). Cuentas
+  consultaba el saldo del broker (con las claves) y **ninguna vista lo usaba**: se quitó.
+- **Precios compartidos 10 s** (`LivePrices`): antes se buscaban en Redis `price:*`, que nadie escribe. Paper pide todas las monedas en paralelo (antes de a una por
+  `/v1/paper/open`). Solo para mostrar: órdenes, cierres y vigilancia no pasan por ahí. Con la pestaña oculta no se pide nada.
+- **Aviso de carga** (`public/js/ui-loading.js`): barra y círculo en enlaces y formularios; mientras carga no sale otro pedido; se libera a los 15 s o al volver «atrás».
+- **SweetAlert** una vez y local (11.26.29); `app.js` una vez. **`.env`:** `APP_DEBUG=false` y `APP_URL` con la dirección real (era `http://localhost`: los avisos de la
+  revisión diaria enlazaban ahí). El instalador guarda solo esas dos líneas para poder revertir.
+- **No guardar la configuración en caché** (`config:cache`): las pruebas cambian la base por variables de entorno y con esa caché se ignorarían (D-56).
 
 ### Etiqueta «Prueba de suerte» (Monte Carlo): medida y descartada — 26-dic · D-131 · p203 (solo documentos)
 - **Idea del dueño:** calificar cada backtest (Firme / Dudosa / Pudo ser suerte) comparándolo con entradas al azar y remuestreando sus operaciones. Diseño visto

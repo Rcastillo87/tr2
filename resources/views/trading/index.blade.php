@@ -451,6 +451,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 });
 
+</script>
+<script>   {{-- aparte: si la gráfica de la curva no carga, los precios sí --}}
 async function refreshLivePrices() {
     try {
         const res = await fetch('{{ route("trading.live-prices") }}', {
@@ -486,8 +488,7 @@ async function refreshLivePrices() {
 }
 
 @if ($openTrades->isNotEmpty())
-refreshLivePrices();
-setInterval(refreshLivePrices, 20000);
+uiEvery(refreshLivePrices, 20000);   // p204: se detiene con la pestaña oculta
 @endif
 
 // p160 (D-95): cierre manual. Confirmación → el motor toma el turno de la cuenta y cierra → se consulta el estado.

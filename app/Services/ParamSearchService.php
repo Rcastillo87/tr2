@@ -408,7 +408,13 @@ class ParamSearchService
         // p148: el JSON de resultados se decodifica UNA vez (cada $run->results lo decodifica entero otra vez: con
         // cientos de filas eran ~60 s por pantalla) y cada fila se resume una sola vez por juego de monedas.
         $results = $run->results;
-        $created = $this->createdStates($run, $results);   // conciliado con los backtests que existen (RQ-01.2)
+
+        return $this->displayRowsOf($results, $this->createdStates($run, $results));   // conciliado con los backtests que existen (RQ-01.2)
+    }
+
+    /** p204: las filas desde los resultados ya decodificados y los estados de creación ya conciliados. */
+    public function displayRowsOf(mixed $results, array $created): array
+    {
         $rows = [];
         foreach ((is_array($results) ? $results['rows'] ?? [] : []) as $row) {
             $summary = $this->summarize($row, self::rowSymbols($row));
@@ -471,18 +477,31 @@ class ParamSearchService
     public function createdStates(ParamSearchRun $run, ?array $results = null): array
     {
         $results ??= $run->results;
-        $created = is_array($results['created'] ?? null) ? $results['created'] : [];
+
+        return $this->reconcileMany([$run->id => is_array($results['created'] ?? null) ? $results['created'] : []])[$run->id];
+    }
+
+    /**
+     * p204: lo mismo para varias búsquedas con UNA consulta en total.
+     * @param array<int, array> $createdByRun búsqueda => results.created
+     * @return array<int, array<string, array>>
+     */
+    public function reconcileMany(array $createdByRun): array
+    {
         $ids = [];
-        foreach ($created as $c) {
-            $id = self::backtestIdOf($c);
-            if ($id !== null) {
-                $ids[] = $id;
+        foreach ($createdByRun as $created) {
+            foreach ($created as $c) {
+                $id = self::backtestIdOf($c);
+                if ($id !== null) {
+                    $ids[$id] = true;
+                }
             }
         }
-        $existing = $ids === [] ? [] : DB::table('backtests')->whereIn('id', array_values(array_unique($ids)))
+        $existing = $ids === [] ? [] : DB::table('backtests')->whereIn('id', array_keys($ids))
             ->pluck('id')->map(fn ($v) => (int) $v)->all();
+        $now = time();
 
-        return self::reconcileCreated($created, $existing, time());
+        return array_map(fn (array $created) => self::reconcileCreated($created, $existing, $now), $createdByRun);
     }
 
     /** Parte pura de createdStates(): sin base ni reloj. */

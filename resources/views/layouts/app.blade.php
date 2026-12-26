@@ -9,6 +9,9 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
     <title>@yield('title', 'tr-bot')</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    {{-- p204 (D-132): una sola vez y desde este servidor (antes, hasta tres veces por pantalla y de internet) --}}
+    <script src="/js/sweetalert2-11.26.29.all.min.js"></script>
+    <script src="/js/ui-loading.js?v={{ filemtime(public_path('js/ui-loading.js')) }}"></script>
 </head>
 <body class="bg-base text-[var(--color-text-primary)] font-sans antialiased" style="background:var(--color-base); color:var(--color-text-primary);">
 
@@ -137,7 +140,6 @@
 
     @stack('scripts')
 
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script>
         function confirmLogout() {
             Swal.fire({
@@ -170,6 +172,5 @@
       }
     </script>
 
-    @vite('resources/js/app.js')
 </body>
 </html>

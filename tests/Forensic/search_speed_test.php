@@ -108,8 +108,8 @@ namespace {
         && str_contains($cl, '->filter(fn (ParamSearchRun $r) => self::mayMatch((array) $r->intervals, (array) $r->search_symbols, $ivs, $syms))')
         && str_contains($cl, "ParamSearchRun::with('strategy:id,name,active')->whereIn('id', \$ids)"));
     $board = $read('app/Services/SearchResultsBoard.php');
-    $check('A3: la pantalla lee el JSON una vez por búsqueda', str_contains($board, '$res = (array) $run->results;')
-        && ! str_contains($board, "\$run->results['"));
+    $check('A3: la pantalla lee el JSON una vez por búsqueda', str_contains($board, '$res = (array) $full?->results;')
+        && ! str_contains($board, "\$run->results"));
 
     // ── P: panel de avance ──
     $ctl = $read('app/Http/Controllers/ParamSearchController.php');

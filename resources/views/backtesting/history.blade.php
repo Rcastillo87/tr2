@@ -279,7 +279,6 @@
 @endif
 
 @push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     // p155: configuración con las mismas etiquetas de color que «Resultados de búsqueda» (SB.cfgTags)

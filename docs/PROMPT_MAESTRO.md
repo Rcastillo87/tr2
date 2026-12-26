@@ -313,7 +313,7 @@ Detalle en `docs/BITACORA.md` («Sesión del 30-nov», «Sesión del 02-dic» y 
 - **Búsqueda más rápida (D-127, p200):** lo que depende solo de las velas se calcula una vez (`shared`), sin cambiar pruebas ni resultados; la mejora se midió en local y falta confirmarla en el servidor. Quien toque el motor de backtest
   corre `engine_speed_parity_test` y `search_speed_parity_test`.
 - **Funding en pantalla:** pospuesto hasta que el dueño lo pida (D-90).
-- **Regresión vigente:** 111 Python + 79 PHP (desde p200) (lista en `docs/CERTIFICACION_AUDITORIA.md`).
+- **Regresión vigente:** 111 Python + 80 PHP (desde p204) (lista en `docs/CERTIFICACION_AUDITORIA.md`).
 
 ---
 
@@ -388,6 +388,8 @@ Detalle en `docs/BITACORA.md` («Sesión del 30-nov», «Sesión del 02-dic» y 
 | Documentos de entrada desactualizados (README y este prompt con datos de antes de p132; la bitácora mandaba cargar BinHV45 e Ichimoku ya descartadas) | Al cerrar una tanda de parches, poner al día §7 y §9 de este prompt, el README y «▶ Próxima sesión», no solo la entrada de la bitácora (p157). |
 | Cambios hechos a mano en producción sin commit (p138: 3 archivos) | `git status` limpio antes de cada instalador; si hay cambios manuales, guardarlos como diff en `/root/respaldos/`, explicárselos al dueño y decidir antes de seguir. |
 | Pantalla de ~60 s (p148) | El cast `array` de Eloquent decodifica el JSON entero en cada acceso: leerlo una vez por registro y pasar lo leído. |
+| Página que volvía a pedir 13 MB cada 6 s sin parar (p204: la lista de «pendientes» solo se vaciaba si ya estaba vacía) | Toda consulta periódica pide lo mínimo, tiene una condición de fin **probada** y se detiene con la pestaña oculta. |
+| La pantalla de Cuentas consultaba al broker con las claves y nadie usaba la respuesta (p204) | Al quitar un dato de una vista, quitar también quien lo busca. |
 | Guarda de migración que abortó una instalación buena (p149) | La guarda revisa solo lo que de verdad es incompatible (el enfoque de las búsquedas viejas no lo era). |
 | La búsqueda nunca llegaba a la mejor configuración conocida (p150) | Una búsqueda por etapas descarta combinaciones buenas si una etapa elige sin la gestión que las hace buenas: medir la cobertura con `ops/search_audit.sh` contra un caso real conocido. |
 | La búsqueda y el backtest creado desde ella no coincidían (p130) | Toda corrida guarda todo lo que cambia el resultado: código **y** parámetros propios de la estrategia (`strategy_config`). |

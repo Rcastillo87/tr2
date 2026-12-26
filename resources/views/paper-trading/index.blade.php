@@ -425,7 +425,9 @@ function updateSimulator() {
 }
 updateSimulator();
 
-// Precio en tiempo real - posiciones abiertas (cada 30s)
+</script>
+<script>   {{-- aparte: si la gráfica de la curva no carga, los precios sí --}}
+// Precio en tiempo real - posiciones abiertas (cada 20 s)
 async function refreshLivePrices() {
     try {
         const res = await fetch('{{ route("paper-trading.live") }}');
@@ -460,8 +462,7 @@ async function refreshLivePrices() {
 }
 
 @if ($openTrades->isNotEmpty())
-refreshLivePrices();
-setInterval(refreshLivePrices, 20000);
+uiEvery(refreshLivePrices, 20000);   // p204: se detiene con la pestaña oculta
 @endif
 </script>
 @endpush
