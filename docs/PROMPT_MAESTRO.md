@@ -306,7 +306,7 @@ Detalle en `docs/BITACORA.md` («Sesión del 30-nov», «Sesión del 02-dic» y 
   Paper vs Real se reanudan con lo operado desde entonces.
 - **Limpieza general (D-88, p152):** fuera código, rutas, vistas, comandos y endpoints del motor sin uso, la exportación
   a Excel (`phpoffice/phpspreadsheet` sigue en composer.json: quitarlo pide `composer remove`) y los documentos cerrados.
-- **Diciembre, p157–p201** (detalle y SHA en la bitácora; reglas D-92 a D-131): riesgo por operación desde la configuración (D-110) y semáforo de tamaño en Real
+- **Diciembre, p157–p201** (detalle y SHA en la bitácora; reglas D-92 a D-131): riesgo por operación de cada suscripción (D-134; antes, desde la configuración, D-110) y semáforo de tamaño en Real
   (D-115, D-119 a D-121); cierre manual (D-95); gráfica de velas de cada operación, en vivo, con la escalera del SL y los indicadores para
   administración (D-117, D-118, D-122, D-123); enfoques de búsqueda (D-114); Vista general por perfil (D-126). Medido y descartado: frenos y topes de
   cartera, pausas al estilo Freqtrade, etiqueta de suerte (Monte Carlo), walk-forward y filtro por grupo de variantes, ML, cierre anticipado, tamaño por calidad de señal (D-99, D-107 a D-109, D-119, D-130, D-131, D-133).

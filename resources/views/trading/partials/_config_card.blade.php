@@ -81,7 +81,7 @@
     @if($r)
     <div class="hb-bot">
         @if(! $anon)<span class="hb-cfg" data-cfg="{{ json_encode($r['cfg']) }}"></span>@endif
-        @if($risk !== null && $risk !== '')<span class="sb-tag acc-risk">Riesgo {{ $risk }}% por operación</span>@endif
+        @if($risk !== null && $risk !== '')<span class="sb-tag acc-risk">Backtest al {{ $risk }}% por operación</span>@endif
         <span style="flex:1"></span>
         @foreach($r['labels'] ?? [] as $k)
             @if(isset(\App\Support\SearchLabels::LABELS[$k]))<span class="hb-lab">{{ \App\Support\SearchLabels::LABELS[$k][0] }} {{ \App\Support\SearchLabels::LABELS[$k][1] }}</span>@endif

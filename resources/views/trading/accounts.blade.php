@@ -166,6 +166,7 @@
                             </span>
                             <form method="POST" action="{{ route('trading.subscriptions.store-all', $account) }}" id="addAllForm_{{ $account->id }}" onsubmit="submitAddAllForm(event, this, {{ $account->id }})">
                                 @csrf
+                                <input type="hidden" name="risk_pct" value="">
                                 <button type="submit" class="text-[11px] px-3 py-1.5 rounded font-medium transition-colors" style="background:#16331F; color:var(--color-profit); border:1px solid #1E4A2E;">
                                     + Añadir todas las disponibles (<span id="addAllCount_{{ $account->id }}">{{ $availableConfigsByAccount[$account->id]->count() }}</span>)
                                 </button>
@@ -435,20 +436,44 @@ function postAddForm(form) {
     }).then(res => res.json());
 }
 
+// p206 (D-134): riesgo de lo que se agrega (0,3 % si no se cambia) y cuánto arriesgaría la cuenta si todas sus monedas abren a la
+// vez: una posición por moneda, la de mayor riesgo, por el semáforo (la cuenta de RealRisk::byCoin)
+function askAddRisk(form, accountId, forms, title, text, icon, confirmText) {
+    const bar = document.querySelector('#account-subs-' + accountId + ' .acc-risk-bar');
+    const now = JSON.parse(bar?.dataset.byCoin || '{}'), mult = parseFloat(bar?.dataset.mult || '1');
+    const coins = forms.flatMap(f => JSON.parse(f.dataset.coins || '[]'));
+    const fmt = n => String(Math.round(n * 100) / 100).replace('.', ',') + ' %';
+    const show = () => {
+        const v = riskParse(Swal.getInput().value), pct = v === '' ? RISK_DEFAULT : v, out = document.getElementById('addRiskAll');
+        if (pct === null) { out.textContent = ''; return; }
+        const by = { ...now };
+        coins.forEach(c => { by[c] = Math.max(by[c] || 0, pct); });
+        const total = Object.values(by).reduce((a, b) => a + b, 0);
+        out.innerHTML = `Si todas tus monedas abren a la vez: <b>${fmt(total * mult)}</b> de la cuenta`
+            + (mult !== 1 ? `<br>(${fmt(total)} × ${String(mult).replace('.', ',')} del semáforo ${mult > 1 ? '🟢' : '🔴'})` : '');
+    };
+    return Swal.fire({
+        ...ADD_SWAL,
+        title: title, icon: icon,
+        html: `${text}<br><small>Cuánto de la cuenta arriesga cada operación (0,05 – 2 %). Después lo puedes cambiar con «Riesgo».</small>`,
+        input: 'text', inputLabel: 'Riesgo por operación (%)', inputValue: String(RISK_DEFAULT).replace('.', ','),
+        inputAttributes: { inputmode: 'decimal' }, footer: '<small id="addRiskAll" style="text-align:center"></small>',
+        customClass: { footer: 'acc-foot' },
+        didOpen: () => { Swal.getInput().addEventListener('input', show); show(); },
+        inputValidator: v => riskParse(v) === null ? 'Escribe un número entre 0,05 y 2.' : undefined,
+        showCancelButton: true, confirmButtonText: confirmText, cancelButtonText: 'Cancelar',
+    }).then(r => {
+        if (r.isConfirmed) form.querySelector('input[name=risk_pct]').value = String(riskParse(r.value));
+        return r.isConfirmed;
+    });
+}
+
 function submitAddForm(event, form, groupId, accountId) {
     event.preventDefault();
     const btn = form.querySelector('.acc-add');
     if (btn && btn.disabled) return;   // ya se está agregando o ya quedó agregada
-    Swal.fire({
-        ...ADD_SWAL,
-        title: '¿Agregar configuración?',
-        text: "Se agregará esta configuración a la cuenta.",
-        icon: 'question',
-        showCancelButton: true,
-        confirmButtonText: 'Sí, agregar',
-        cancelButtonText: 'Cancelar',
-    }).then((result) => {
-        if (!result.isConfirmed) return;
+    askAddRisk(form, accountId, [form], '¿Agregar configuración?', 'Se agregará esta configuración a la cuenta.', 'question', 'Sí, agregar').then(ok => {
+        if (!ok) return;
         const label = btn ? btn.innerHTML : '';
         if (btn) { btn.disabled = true; btn.innerHTML = '<span class="acc-spin"></span>Agregando…'; }
         const restore = () => { if (btn) { btn.disabled = false; btn.innerHTML = label; } };
@@ -468,17 +493,11 @@ function submitAddForm(event, form, groupId, accountId) {
 
 function submitAddAllForm(event, form, accountId) {
     event.preventDefault();
-    Swal.fire({
-        ...ADD_SWAL,
-        title: '¿Agregar todas las configuraciones?',
-        text: "Se agregarán todas las configuraciones disponibles.",
-        icon: 'warning',
-        showCancelButton: true,
-        confirmButtonText: 'Sí, agregar todas',
-        cancelButtonText: 'Cancelar',
-    }).then((result) => {
-        if (!result.isConfirmed) return;
-        const container = document.getElementById('configsList_' + accountId);
+    const container = document.getElementById('configsList_' + accountId);
+    const forms = container ? [...container.querySelectorAll('.hb-row:not(.acc-added) .acc-add-form')] : [];
+    askAddRisk(form, accountId, forms, '¿Agregar todas las configuraciones?', forms.length === 1 ? 'Se agregará la única disponible.'
+        : `Se agregarán <b>${forms.length}</b> configuraciones, todas con este riesgo.`, 'warning', 'Sí, agregar todas').then(ok => {
+        if (!ok) return;
         const pending = container ? [...container.querySelectorAll('.hb-row:not(.acc-added) .acc-add')] : [];
         pending.forEach(b => { b.disabled = true; b.innerHTML = '<span class="acc-spin"></span>Agregando…'; });
         const restore = () => pending.forEach(b => { b.disabled = false; b.textContent = '+ Agregar a la cuenta'; });
@@ -662,7 +681,7 @@ function confirmSubToggle(event, name, isActive, sharedWith) {
 }
 
 // p178 (D-109): riesgo por operación en Real. Misma regla que App\Support\RealRisk::parse (el servidor vuelve a validar).
-const RISK_MIN = {{ \App\Support\RealRisk::MIN }}, RISK_MAX = {{ \App\Support\RealRisk::MAX }};
+const RISK_MIN = {{ \App\Support\RealRisk::MIN }}, RISK_MAX = {{ \App\Support\RealRisk::MAX }}, RISK_DEFAULT = {{ \App\Support\RealRisk::DEFAULT }};
 function riskParse(v) {
     const s = String(v ?? '').replace(/[%\s]/g, '').replace(',', '.');
     if (s === '') return '';
@@ -684,19 +703,19 @@ function riskDialog(form, title, html, current, placeholder, confirmText) {
         form.submit();
     });
 }
-function confirmSubRisk(event, form, name, coin, current, cfgText) {
+function confirmSubRisk(event, form, name, coin, current) {
     event.preventDefault();
     const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
     riskDialog(form, `Riesgo en Real · ${esc(coin)}`,
-        `<b>${esc(name)}</b><br><small>Cuánto de la cuenta arriesga cada operación nueva (0,05 – 2 %). Vacío = el de la configuración (${esc(cfgText)}).<br>Solo Real · las operaciones abiertas no cambian · Paper sigue igual.</small>`,
-        current, 'vacío = ' + cfgText, 'Guardar');
+        `<b>${esc(name)}</b><br><small>Cuánto de la cuenta arriesga cada operación nueva (0,05 – 2 %). Vacío = 0,3 %. El semáforo lo sube o lo baja al abrir.<br>Solo Real · las operaciones abiertas no cambian · Paper sigue igual.</small>`,
+        current, 'vacío = 0,3 %', 'Guardar');
     return false;
 }
 function confirmRiskAll(event, form, label, n) {
     event.preventDefault();
     const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
     riskDialog(form, 'Riesgo de todas',
-        `Se aplica a las <b>${n}</b> estrategias de <b>${esc(label)}</b> (0,05 – 2 %). Vacío = cada una vuelve al de su configuración.<br><small>Solo Real · las operaciones abiertas no cambian · Paper sigue igual. Después puedes cambiar una sola tocando su «Riesgo».</small>`,
+        `Se aplica a las <b>${n}</b> estrategias de <b>${esc(label)}</b> (0,05 – 2 %). Vacío = 0,3 % en todas.<br><small>Solo Real · las operaciones abiertas no cambian · Paper sigue igual. Después puedes cambiar una sola tocando su «Riesgo».</small>`,
         '', 'ej. 0,3', 'Aplicar a todas');
     return false;
 }

@@ -7,12 +7,12 @@
 ---
 
 ## ▶ Próxima sesión (empezar aquí)
-**Estado al 26-dic: `main` = `156f2a8` (p204); p205 (solo documentos) encima.** Decisiones
-vigentes: `docs/DECISIONES_DUENO.md` (hasta D-133). Regresión: 111 Python + 80 PHP.
+**Estado al 26-dic: `main` = `e7a518e` (p205); p206 (riesgo por suscripción) encima.** Decisiones
+vigentes: `docs/DECISIONES_DUENO.md` (hasta D-134). Regresión: 111 Python + 80 PHP.
 
 **Lo que rige hoy**
-- **Riesgo (D-110):** 0,3 % por operación en las configuraciones de los backtests y 0,6 % en Cruce de Medias Móviles · ZEC · 4 h (#203). Las
-  operaciones abiertas antes del cambio (SUI y XRP, 1 %) siguen con el suyo hasta cerrar.
+- **Riesgo (D-134):** cada suscripción de Real lleva su riesgo: 0,3 % y 0,6 % en Cruce de Medias Móviles · ZEC · 4 h; una nueva entra con 0,3 % o lo que escriba el
+  usuario. Backtests y Paper al 1 % (después de correr `/root/riesgo_uno.php`): **el riesgo del backtest ya no llega a Real**. Las operaciones abiertas antes del cambio (SUI y XRP, 1 %) siguen con el suyo hasta cerrar.
 - **Semáforo (D-115, D-119, D-121):** encendido en todas las cuentas; cuántas mira es automático (11 días de sus suscripciones) y 5 mientras las junta;
   suma de +2 o más → ×1,5; suma negativa → ×0,5. En Bybit Demo la pérdida del mes y los trades abiertos están «sin límite» (lo eligió el dueño).
 - **Estrategias:** las lleva el dueño (D-125); no volver a preguntar por NEAR #65, BNF, BinHV45 ni Ichimoku. En enero él decide «Tendencia con
@@ -38,6 +38,17 @@ operaciones ni búsquedas anteriores al 02-dic (D-78); los `.env` quedan 664 den
 ## 2026-11-13 (Bogotá) — Validación del Informe Maestro de Auditoría (13-nov)
 
 ## Después del ciclo 6
+
+### El riesgo de Real es de la suscripción; backtests y Paper al 1 % — 26-dic · D-134 · p206
+- **Pedido del dueño:** todos los backtests al 1 % con sus estadísticas guardadas; al suscribir, 0,3 % por defecto y un campo para que el usuario decida. «Eso no cambia
+  nada en la operación real».
+- **p206:** `RealRisk::of()` reemplaza a `effective()`: sin valor, 0,3 % (`DEFAULT`), nunca el del backtest; el tick envía siempre un número al motor (el motor no cambia).
+  Agregar una o todas pasa por el mismo método (`subscribe`), con el riesgo validado antes de crear. La ventana de agregar trae el campo con 0,3 y cuánto arriesgaría la
+  cuenta si todas sus monedas abren a la vez (con el semáforo). Vacío = 0,3 %. La tarjeta dice «Backtest al N %» para no confundirlo con el de la cuenta.
+- **Datos, antes del código:** a cada suscripción sin riesgo propio se le escribió el que ya usaba (el de su configuración: 0,3 %, o 0,6 % en ZEC · Cruce), y se comprobó una por
+  una que el riesgo no cambió. Revertir p206 **no** borra esos valores (con los backtests al 1 %, vacío volvería a ser 1 % en Real).
+- **Backtests:** script aparte `/root/riesgo_uno.php` (simular | aplicar), por el mismo camino de la pantalla y con pausas (lección del 22-dic). No arranca si alguna
+  suscripción no tiene riesgo propio.
 
 ### Buscar con 12 meses y examinar en los 3 siguientes: medido; nada que implementar — 26-dic · D-133 · p205 (solo documentos)
 - **Preguntas** (`/root/ml_lab/avance.py`, solo lectura, 51 min; regla escrita antes de ver números): ¿la elegida sigue ganando?, ¿conviene mirar cuántas de las 200

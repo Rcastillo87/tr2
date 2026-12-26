@@ -22,7 +22,7 @@ class RealStrategySubscription extends Model
         'retire_on_close',
     ];
 
-    // p178: risk_override_pct es numeric(5,2) (riesgo propio en Real; null = el de la configuración). Se asigna a mano,
+    // p178: risk_override_pct es numeric(5,2) (riesgo por operación en Real; sin valor, RealRisk::DEFAULT). Se asigna a mano,
     // no va en $fillable (store/storeAll no lo reciben del formulario).
     protected $casts = ['retire_on_close' => 'boolean'];
 

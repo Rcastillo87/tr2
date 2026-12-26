@@ -23,43 +23,9 @@ class RealStrategySubscriptionController extends Controller
             'paper_strategy_config_ids' => ['required', 'array'],
             'paper_strategy_config_ids.*' => ['exists:paper_strategy_configs,id'],
         ]);
+        $configs = PaperStrategyConfig::active()->whereIn('id', $validated['paper_strategy_config_ids'])->get();
 
-        $added = 0;
-        foreach ($validated['paper_strategy_config_ids'] as $configId) {
-            $config = PaperStrategyConfig::findOrFail($configId);
-            if (!$config->active) continue;
-
-            $exists = RealStrategySubscription::where('broker_account_id', $account->id)
-                ->where('paper_strategy_config_id', $config->id)->exists();
-
-            if (!$exists) {
-                RealStrategySubscription::create([
-                    'user_id' => auth()->id(),
-                    'broker_account_id' => $account->id,
-                    'paper_strategy_config_id' => $config->id,
-                    'strategy' => $config->display_name,
-                    'symbol' => $config->symbol,
-                    'interval' => $config->interval,
-                    'status' => 'active',
-                ]);
-                $added++;
-            }
-        }
-
-        if ($request->wantsJson() || $request->ajax()) {
-            $account->refresh();
-            $account->load('subscriptions.paperStrategyConfig');
-            $html = view('trading.partials.subscriptions_list', compact('account'))->render();
-            return response()->json([
-                'success' => true,
-                'added' => $added,
-                'message' => $added > 0 ? "Configuración agregada correctamente." : "La configuración ya estaba agregada.",
-                'html' => $html,
-                'count' => $account->subscriptions->count()
-            ]);
-        }
-
-        return back()->with('status', "Configuración agregada correctamente.");
+        return $this->subscribe($request, $account, $configs, 'Configuración agregada correctamente.', 'La configuración ya estaba agregada.');
     }
 
     /**
@@ -70,42 +36,58 @@ class RealStrategySubscriptionController extends Controller
         Gate::authorize('viewRealTrading');
         if ($account->user_id !== auth()->id()) abort(403);
 
-        $configs = PaperStrategyConfig::active()->get();
+        return $this->subscribe($request, $account, PaperStrategyConfig::active()->get(), 'Todas las configuraciones agregadas.', 'Todas ya estaban agregadas.');
+    }
+
+    /**
+     * p206 (D-134): agrega las que falten, todas con el riesgo que escribió el usuario (vacío = 0,3 %). Las que ya estaban
+     * no se tocan. El riesgo se asigna a mano (no está en $fillable): nunca llega sin pasar por RealRisk::parse.
+     */
+    private function subscribe(Request $request, BrokerAccount $account, iterable $configs, string $done, string $nothing)
+    {
+        $pct = RealRisk::parse($request->input('risk_pct'));
+        $wantsJson = $request->wantsJson() || $request->ajax();
+        if ($pct === false) {
+            $error = 'Riesgo inválido: escribe un número entre ' . RealRisk::rangeText() . '.';
+
+            return $wantsJson ? response()->json(['success' => false, 'message' => $error], 422) : back()->withErrors(['subscription' => $error]);
+        }
+        $have = RealStrategySubscription::where('broker_account_id', $account->id)->pluck('paper_strategy_config_id')->flip();
         $added = 0;
-
         foreach ($configs as $config) {
-            $exists = RealStrategySubscription::where('broker_account_id', $account->id)
-                ->where('paper_strategy_config_id', $config->id)->exists();
-
-            if (!$exists) {
-                RealStrategySubscription::create([
-                    'user_id' => auth()->id(),
-                    'broker_account_id' => $account->id,
-                    'paper_strategy_config_id' => $config->id,
-                    'strategy' => $config->display_name,
-                    'symbol' => $config->symbol,
-                    'interval' => $config->interval,
-                    'status' => 'active',
-                ]);
-                $added++;
+            if ($have->has($config->id)) {
+                continue;
             }
+            $sub = new RealStrategySubscription([
+                'user_id' => auth()->id(),
+                'broker_account_id' => $account->id,
+                'paper_strategy_config_id' => $config->id,
+                'strategy' => $config->display_name,
+                'symbol' => $config->symbol,
+                'interval' => $config->interval,
+                'status' => 'active',
+            ]);
+            $sub->risk_override_pct = $pct;
+            $sub->save();
+            $added++;
         }
 
-        if ($request->wantsJson() || $request->ajax()) {
+        if ($wantsJson) {
             $account->refresh();
             $account->load('subscriptions.paperStrategyConfig');
             $html = view('trading.partials.subscriptions_list', compact('account'))->render();
             return response()->json([
                 'success' => true,
                 'added' => $added,
-                'message' => $added > 0 ? "Todas las configuraciones agregadas." : "Todas ya estaban agregadas.",
+                'message' => $added > 0 ? $done . ' Riesgo por operación: ' . RealRisk::fmt($pct) . '.' : $nothing,
                 'html' => $html,
                 'count' => $account->subscriptions->count()
             ]);
         }
 
-        return back()->with('status', "Todas las configuraciones agregadas.");
+        return back()->with('status', $done);
     }
+
     public function toggle(BrokerAccount $account, RealStrategySubscription $subscription)
     {
         Gate::authorize('viewRealTrading');
@@ -134,7 +116,7 @@ class RealStrategySubscriptionController extends Controller
     }
 
     /**
-     * p178 (D-109): riesgo por operación de esta suscripción en Real (risk_override_pct). Vacío = el de la configuración.
+     * p178 (D-109): riesgo por operación de esta suscripción en Real (risk_override_pct). Vacío = 0,3 % (RealRisk::DEFAULT).
      * Rige desde la próxima operación: las abiertas no cambian. Paper no se toca.
      */
     public function risk(Request $request, BrokerAccount $account, RealStrategySubscription $subscription)
@@ -147,16 +129,14 @@ class RealStrategySubscriptionController extends Controller
 
         $pct = RealRisk::parse($request->input('risk_pct'));
         if ($pct === false) {
-            return back()->withErrors(['subscription' => 'Riesgo inválido: escribe un número entre ' . RealRisk::rangeText() . ' (o déjalo vacío para usar el de la configuración).']);
+            return back()->withErrors(['subscription' => 'Riesgo inválido: escribe un número entre ' . RealRisk::rangeText() . ' (o déjalo vacío para ' . RealRisk::fmt(RealRisk::DEFAULT) . ').']);
         }
         $subscription->risk_override_pct = $pct;
         $subscription->save();
 
         $name = $this->label($subscription);
-        $eff = RealRisk::effective($subscription->risk_override_pct, $subscription->paperStrategyConfig?->params);
 
-        return back()->with('status', "Riesgo de \"{$name}\" en Real: " . RealRisk::fmt($eff['pct'])
-            . ($pct === null ? ' (el de la configuración)' : '') . '. Rige desde la próxima operación.');
+        return back()->with('status', "Riesgo de \"{$name}\" en Real: " . RealRisk::fmt($pct) . '. Rige desde la próxima operación.');
     }
 
     /** p178 (D-109): el mismo riesgo para todas las suscripciones de la cuenta (una sola consulta). */
@@ -170,13 +150,11 @@ class RealStrategySubscriptionController extends Controller
 
         $pct = RealRisk::parse($request->input('risk_pct'));
         if ($pct === false) {
-            return back()->withErrors(['subscription' => 'Riesgo inválido: escribe un número entre ' . RealRisk::rangeText() . ' (o déjalo vacío para usar el de cada configuración).']);
+            return back()->withErrors(['subscription' => 'Riesgo inválido: escribe un número entre ' . RealRisk::rangeText() . ' (o déjalo vacío para ' . RealRisk::fmt(RealRisk::DEFAULT) . ').']);
         }
         $n = RealStrategySubscription::where('broker_account_id', $account->id)->update(['risk_override_pct' => $pct]);
 
-        return back()->with('status', $pct === null
-            ? "{$n} estrategia(s) de \"{$account->label}\" vuelven al riesgo de su configuración. Rige desde la próxima operación."
-            : "{$n} estrategia(s) de \"{$account->label}\" con riesgo " . RealRisk::fmt($pct) . ' en Real. Rige desde la próxima operación.');
+        return back()->with('status', "{$n} estrategia(s) de \"{$account->label}\" con riesgo " . RealRisk::fmt($pct) . ' en Real. Rige desde la próxima operación.');
     }
 
     /**

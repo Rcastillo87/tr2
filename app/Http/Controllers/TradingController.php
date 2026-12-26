@@ -274,6 +274,7 @@ class TradingController extends Controller
                 'display_name' => $displayName,
                 'backtest' => $backtest,
                 'symbols' => $symbols,
+                'coins' => $group->pluck('symbol')->map(fn ($s) => (string) $s)->unique()->values()->all(),   // p206: las que se suscriben
                 'interval' => $interval,
                 'months' => $backtest->months ?? 0,
                 'params' => $backtest->config_params ?? [],

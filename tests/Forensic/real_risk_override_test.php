@@ -27,14 +27,12 @@ require "{$root}/app/Support/RealRisk.php";
 $R = App\Support\RealRisk::class;
 
 // A · regla
-$check('A1: el propio manda sobre la configuración', $R::effective('0.60', ['risk_per_trade_pct' => 1.5]) === ['pct' => 0.6, 'own' => true]);
-$check('A2: sin propio -> el de la configuración', $R::effective(null, ['risk_per_trade_pct' => 1.5]) === ['pct' => 1.5, 'own' => false]);
-$check('A3: sin propio ni configuración -> 1 % (como el motor)', $R::effective(null, []) === ['pct' => 1.0, 'own' => false]
-    && $R::effective('', null) === ['pct' => 1.0, 'own' => false]);
-$check('A4: configuración guardada como texto JSON', $R::effective(null, '{"risk_per_trade_pct": 0.5}') === ['pct' => 0.5, 'own' => false]);
+// p206 (D-134): el riesgo es de la suscripción; sin valor, 0,3 % (nunca el del backtest)
+$check('A1: el riesgo de la suscripción, tal como está guardado', $R::of('0.60') === 0.6 && $R::of(1.5) === 1.5);
+$check('A2: sin valor -> 0,3 %, sin mirar la configuración', $R::of(null) === 0.3 && $R::of('') === 0.3 && ! method_exists($R, 'effective'));
 $check('A5: lo que escribe el usuario: coma, punto, con %', $R::parse('0,6') === 0.6 && $R::parse('0.6') === 0.6 && $R::parse(' 0,3 % ') === 0.3
     && $R::parse('2') === 2.0 && $R::parse('0,05') === 0.05);
-$check('A6: vacío = volver al de la configuración (null)', $R::parse('') === null && $R::parse(null) === null && $R::parse('  ') === null);
+$check('A6: vacío = 0,3 %', $R::parse('') === 0.3 && $R::parse(null) === 0.3 && $R::parse('  ') === 0.3);
 $check('A7: fuera de 0,05–2 % o ilegible = inválido', $R::parse('0,04') === false && $R::parse('2,01') === false && $R::parse('0') === false
     && $R::parse('-1') === false && $R::parse('abc') === false && $R::parse('1,2,3') === false && $R::parse('1e2') === false);
 $check('A7b: un arreglo u otro tipo enviado a mano = inválido (no un error 500)', $R::parse(['0.3']) === false && $R::parse(true) === false);
@@ -48,6 +46,7 @@ $subs = [
     ['symbol' => 'SOLUSDT', 'status' => 'retiring', 'pct' => 1.0],  // terminando su ciclo: no abre
 ];
 $check('A10: si todas abren: una por moneda (la de mayor riesgo), solo las activas', $R::ifAllOpen($subs) === 0.9, $R::ifAllOpen($subs));
+$check('A10b: por moneda, para sumar las que se van a agregar', $R::byCoin($subs) === ['ZECUSDT' => 0.6, 'BTCUSDT' => 0.3], $R::byCoin($subs));
 $check('A11: sin suscripciones activas -> 0', $R::ifAllOpen([]) === 0.0);
 $check('A12: rango para los mensajes', $R::rangeText() === '0,05 % – 2 %');
 
@@ -68,23 +67,32 @@ $check('B2: una: permiso, cuenta propia y suscripción de esa cuenta', str_conta
 $check('B3: una: valida con RealRisk::parse y rechaza lo inválido sin guardar',
     str_contains($one, "\$pct = RealRisk::parse(\$request->input('risk_pct'));") && strpos($one, 'if ($pct === false)') < strpos($one, '->save()')
     && str_contains($one, 'withErrors'));
-$check('B4: una: guarda el riesgo propio (null = el de la configuración)', str_contains($one, '$subscription->risk_override_pct = $pct;')
+$check('B4: una: guarda el riesgo propio ', str_contains($one, '$subscription->risk_override_pct = $pct;')
     && str_contains($one, '$subscription->save();'));
 $check('B5: todas: permiso y cuenta propia', str_contains($all, "Gate::authorize('viewRealTrading');")
     && str_contains($all, '$account->user_id !== auth()->id()') && str_contains($all, 'abort(403)'));
 $check('B6: todas: valida y actualiza las de ESA cuenta en una consulta',
     strpos($all, 'if ($pct === false)') < strpos($all, '->update(')
     && str_contains($all, "RealStrategySubscription::where('broker_account_id', \$account->id)->update(['risk_override_pct' => \$pct]);"));
-$check('B7: los mensajes dicen que rige desde la próxima operación', substr_count($one . $all, 'Rige desde la próxima operación') >= 3);
+$check('B7: los mensajes dicen que rige desde la próxima operación', substr_count($one . $all, 'Rige desde la próxima operación') === 2);
 $check('B8: risk_override_pct no se recibe al suscribir (no está en $fillable)',
     ! str_contains(explode('protected $casts', $src('app/Models/RealStrategySubscription.php'))[0], "'risk_override_pct'"));
+
+// p206 (D-134): al agregar
+preg_match('/private function subscribe\(.*?\n    }\n/s', $ctl, $m3);
+$sub = $m3[0] ?? '';
+$check('B9: agregar una o todas: mismo camino, valida antes de crear, y el riesgo se guarda en cada una',
+    substr_count($ctl, 'return $this->subscribe($request, $account,') === 2 && $sub !== ''
+    && strpos($sub, 'if ($pct === false)') < strpos($sub, 'new RealStrategySubscription(') && str_contains($sub, "], 422)")
+    && str_contains($sub, '$sub->risk_override_pct = $pct;') && ! str_contains($ctl, 'RealStrategySubscription::create('));
+$check('B10: las que ya estaban no se tocan', str_contains($sub, 'if ($have->has($config->id)) {') && ! str_contains($sub, '->update('));
 
 // C · pantalla, motor y Paper
 $list = $src('resources/views/trading/partials/subscriptions_list.blade.php');
 $coins = $src('resources/views/trading/partials/_sub_coins.blade.php');
 $page = $src('resources/views/trading/accounts.blade.php');
-$check('C1: el riesgo de cada suscripción sale de la regla del motor (RealRisk::effective con su configuración)',
-    str_contains($list, '$riskOf = fn ($s) => \App\Support\RealRisk::effective($s->risk_override_pct, $s->paperStrategyConfig?->params);')
+$check('C1: el riesgo de cada suscripción sale de la regla del motor (RealRisk::of)',
+    str_contains($list, '$riskOf = fn ($s) => \App\Support\RealRisk::of($s->risk_override_pct);')
     && str_contains($list, "'riskOf' => \$riskOf]"));
 $check('C2: total «si todas abren» (las que terminan su ciclo no cuentan) y botón «Riesgo de todas…»',
     str_contains($list, "'status' => \$s->retire_on_close ? 'retiring' : (string) \$s->status") && str_contains($list, 'Si todas abren a la vez:')
@@ -93,23 +101,27 @@ $check('C2: total «si todas abren» (las que terminan su ciclo no cuentan) y bo
 $check('C3: cada moneda: botón «Riesgo …» con su formulario PATCH y SweetAlert',
     str_contains($coins, "route('trading.subscriptions.risk', [\$account, \$sub])") && str_contains($coins, 'onsubmit="return confirmSubRisk(event, this,')
     && str_contains($coins, '<input type="hidden" name="risk_pct" value="">') && str_contains($coins, "@method('PATCH')")
-    && str_contains($coins, "{{ \$risk['own'] ? '' : ' (config.)' }}"));
+    && ! str_contains($coins, '(config.)'));
 $retiring = explode('@else', $coins, 2)[0];
 $check('C4: la que termina su ciclo (no abre nada nuevo) no muestra el botón', ! str_contains($retiring, 'confirmSubRisk'));
 $check('C5: SweetAlert con campo, validación igual a la del servidor y «Aplicar a todas»',
     str_contains($page, "input: 'text'") && str_contains($page, 'inputValidator: v => riskParse(v) === null')
-    && str_contains($page, 'const RISK_MIN = {{ \App\Support\RealRisk::MIN }}, RISK_MAX = {{ \App\Support\RealRisk::MAX }};')
+    && str_contains($page, 'const RISK_MIN = {{ \App\Support\RealRisk::MIN }}, RISK_MAX = {{ \App\Support\RealRisk::MAX }}, ')
     && str_contains($page, "replace(/[%\\s]/g, '').replace(',', '.')") && str_contains($page, "'Aplicar a todas'")
     && str_contains($page, 'Solo Real · las operaciones abiertas no cambian · Paper sigue igual'));
 preg_match('/function confirmSubRisk\(.*?\n}\n/s', $page, $j1);
 preg_match('/function confirmRiskAll\(.*?\n}\n/s', $page, $j2);
+$check('C5b: la ventana de agregar trae el campo con 0,3, el total si todas abren y lo envía',
+    str_contains($page, 'RISK_DEFAULT = {{ \App\Support\RealRisk::DEFAULT }};') && str_contains($page, "inputValue: String(RISK_DEFAULT).replace('.', ',')")
+    && substr_count($page, 'askAddRisk(form, accountId, ') === 3 && str_contains($page, "form.querySelector('input[name=risk_pct]').value = String(riskParse(r.value));")
+    && str_contains($src('resources/views/trading/partials/_add_config_button.blade.php'), 'name="risk_pct"') && str_contains($list, 'data-by-coin="{{ json_encode((object) $byCoin) }}"'));
 $check('C6: el nombre, la moneda y la cuenta se escapan en el SweetAlert', str_contains($j1[0] ?? '', '${esc(name)}')
     && str_contains($j1[0] ?? '', '${esc(coin)}') && str_contains($j2[0] ?? '', '${esc(label)}')
     && ! preg_match('/\$\{(name|coin|label)\}/', ($j1[0] ?? '') . ($j2[0] ?? '')));
 $job = $src('app/Jobs/RealTradingAccountTickJob.php');
 $eng = $src('python-engine/trading/real_trader.py');
-$check('C7: el motor ya recibe y aplica el riesgo propio (no cambia en este parche)',
-    str_contains($job, "'risk_override_pct'        => \$sub->risk_override_pct,") && str_contains($eng, "override = sub.get('risk_override_pct')")
+$check('C7: el motor ya recibe y aplica el riesgo propio , y siempre le llega un valor',
+    str_contains($job, "'risk_override_pct'        => RealRisk::of(\$sub->risk_override_pct),") && str_contains($eng, "override = sub.get('risk_override_pct')")
     && str_contains($eng, "get('risk_per_trade_pct', 1.0)"));
 $paper = $src('app/Http/Controllers/PaperTradingController.php') . $src('python-engine/trading/paper_trader.py');
 $check('C8: Paper no usa el riesgo propio de Real', $paper !== '' && ! str_contains($paper, 'risk_override_pct'));

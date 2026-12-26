@@ -7,9 +7,9 @@
         $coin = str_replace('USDT', '', $sub->symbol);
         // p163 (D-98): la ★ preferida de su moneda para Real (D-85) explica el orden de la lista
         $isPref = (bool) $sub->paperStrategyConfig?->preferred;
-        // p178 (D-109): riesgo por operación en Real (propio o el de la configuración)
+        // p178 (D-109), p206 (D-134): riesgo por operación en Real, el de la suscripción
         $risk = $riskOf($sub);
-        $cfgRisk = \App\Support\RealRisk::effective(null, $sub->paperStrategyConfig?->params)['pct'];
+        $riskTxt = \App\Support\RealRisk::fmt($risk);
     @endphp
     <div class="acc-coin {{ $row['state'] }}" data-sub-row="{{ $sub->id }}" data-coin="{{ $sub->symbol }}" data-state="{{ $row['state'] }}">
         @if ($row['state'] === 'retiring')
@@ -19,11 +19,11 @@
             <span class="acc-coin-name"><b>{{ $coin }}</b> <span class="acc-st {{ $row['state'] }}">{{ $row['label'] }}</span>@if($isPref) <span class="acc-pref" title="Preferida de su moneda en Real: si dos dan señal a la vez, abre esta">★ prioridad</span>@endif</span>
             <span class="acc-coin-actions">
                 <form method="POST" action="{{ route('trading.subscriptions.risk', [$account, $sub]) }}" class="inline"
-                      onsubmit="return confirmSubRisk(event, this, @js($subName($sub)), @js($coin), @js($risk['own'] ? str_replace(' %', '', \App\Support\RealRisk::fmt($risk['pct'])) : ''), @js(\App\Support\RealRisk::fmt($cfgRisk)))">
+                      onsubmit="return confirmSubRisk(event, this, @js($subName($sub)), @js($coin), @js(str_replace(' %', '', $riskTxt)))">
                     @csrf @method('PATCH')
                     <input type="hidden" name="risk_pct" value="">
-                    <button type="submit" class="acc-mini acc-risk{{ $risk['own'] ? ' own' : '' }}"
-                            title="Riesgo por operación en Real{{ $risk['own'] ? ' (propio)' : ' (el de la configuración)' }}: tócalo para cambiarlo">Riesgo {{ \App\Support\RealRisk::fmt($risk['pct']) }}{{ $risk['own'] ? '' : ' (config.)' }} ✎</button>
+                    <button type="submit" class="acc-mini acc-risk{{ $risk != \App\Support\RealRisk::DEFAULT ? ' own' : '' }}"
+                            title="Riesgo por operación en Real: tócalo para cambiarlo">Riesgo {{ $riskTxt }} ✎</button>
                 </form>
                 <form method="POST" action="{{ route('trading.subscriptions.toggle', [$account, $sub]) }}" class="inline"
                       onsubmit="return confirmSubToggle(event, @js($subName($sub)), {{ $row['state'] === 'active' ? 'true' : 'false' }}, @js(implode(', ', $row['shares'])))">

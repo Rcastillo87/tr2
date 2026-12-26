@@ -30,10 +30,11 @@
             ->whereIn('status', \App\Models\RealTrade::RECONCILE_STATUSES)->distinct()->pluck('subscription_id')
             ->map(fn ($id) => (int) $id)->flip()->all();
         // p178 (D-109): riesgo por operación en Real de cada suscripción (la regla del motor) y cuánto suma si todas abren
-        $riskOf = fn ($s) => \App\Support\RealRisk::effective($s->risk_override_pct, $s->paperStrategyConfig?->params);
-        $ifAll = \App\Support\RealRisk::ifAllOpen($account->subscriptions->map(fn ($s) => [
-            'symbol' => (string) $s->symbol, 'status' => $s->retire_on_close ? 'retiring' : (string) $s->status, 'pct' => $riskOf($s)['pct'],
+        $riskOf = fn ($s) => \App\Support\RealRisk::of($s->risk_override_pct);
+        $byCoin = \App\Support\RealRisk::byCoin($account->subscriptions->map(fn ($s) => [
+            'symbol' => (string) $s->symbol, 'status' => $s->retire_on_close ? 'retiring' : (string) $s->status, 'pct' => $riskOf($s),
         ]));
+        $ifAll = round(array_sum($byCoin), 2);
         // p194 (D-119): el semáforo multiplica todas las órdenes nuevas de la cuenta
         $light = $risk[$account->id]['light'] ?? \App\Services\RiskLimits::light($account);
         $ifAllNow = round($ifAll * $light['mult'], 2);
@@ -43,7 +44,7 @@
         <div class="acc-note acc-paused-note">⏸️ Cuenta pausada: ninguna suscripción abre operaciones nuevas y las abiertas se siguen gestionando. Al reanudar la cuenta operan las que están «Activa».</div>
     @endif
     {{-- p178 (D-109): riesgo en Real de toda la cuenta --}}
-    <div class="acc-risk-bar">
+    <div class="acc-risk-bar" data-by-coin="{{ json_encode((object) $byCoin) }}" data-mult="{{ $light['mult'] }}">
         <span>Si todas abren a la vez: <b class="font-mono">{{ \App\Support\RealRisk::fmt($ifAllNow) }}</b> de la cuenta
             <span class="sb-sub">@if ($light['mult'] != 1.0){{ \App\Support\RealRisk::fmt($ifAll) }} × {{ \App\Support\SizeLight::num($light['mult']) }} del semáforo {{ $light['mult'] > 1 ? '🟢' : '🔴' }} · @endif{{ '' }}riesgo por operación en Real · una posición por moneda · Paper no cambia</span></span>
         <form method="POST" action="{{ route('trading.subscriptions.risk-all', $account) }}" class="inline"

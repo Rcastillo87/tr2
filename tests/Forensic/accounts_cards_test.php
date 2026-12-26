@@ -58,7 +58,7 @@ $check('A3: la lista usa la tarjeta compartida y calcula sus tarjetas si no se l
     str_contains($list, "@include('trading.partials._config_card', [") && str_contains($list, "'side' => 'trading.partials._sub_coins',")
     && str_contains($list, '$cards = $cards ?? app(\App\Services\SavedBacktests::class)->cardsByIds(')
     && str_contains($acc, "@include('trading.partials.subscriptions_list', ['account' => \$account, 'cards' => \$cards])")
-    && substr_count($subCtl, "view('trading.partials.subscriptions_list', compact('account'))") === 2
+    && substr_count($subCtl, "view('trading.partials.subscriptions_list', compact('account'))") === 1   // p206: agregar una o todas, el mismo camino
     && str_contains($acc, "@include('trading.partials._config_card', [") && str_contains($acc, "'side' => 'trading.partials._add_config_button',"));
 $check('A4: estrellas, retorno, Métricas con Win rate, Sharpe y Edge de color, tramos, etiquetas y alerta',
     str_contains($card, 'RatingHelper::getColor($rating)') && str_contains($card, "/ mes · {{ \$r['months'] }} meses")
@@ -68,7 +68,7 @@ $check('A4: estrellas, retorno, Métricas con Win rate, Sharpe y Edge de color, 
     && str_contains($card, 'Sin backtest guardado'));
 $check('A5: inversionista sin nombre ni configuración (sin JSON en el HTML); el riesgo sí se muestra',
     str_contains($card, '@if(! $anon)<span class="hb-cfg" data-cfg=') && substr_count($card, 'data-cfg') === 1
-    && ! preg_match('/@if\(! \$anon[^)]*\)[^@]*Riesgo/', $card) && str_contains($card, 'Riesgo {{ $risk }}% por operación')
+    && ! preg_match('/@if\(! \$anon[^)]*\)[^@]*Riesgo/', $card) && str_contains($card, 'Backtest al {{ $risk }}% por operación')
     && str_contains($list, '$title = $anon') && str_contains($list, '\App\Support\StrategyLabel::anon($subs->pluck(\'paper_strategy_config_id\')->all(), $symbols, (string) $interval)')
     && str_contains($acc, "auth()->user()?->isInversionista() ? \\App\\Support\\StrategyLabel::anon(\$group['config_ids'], \$group['symbols'], (string) \$group['interval']) : \$group['display_name']")
     && str_contains($add, '@unless($anon)config #') && str_contains($list, "'anon' => \$anon") && str_contains($acc, "'anon' => \$anonModal")

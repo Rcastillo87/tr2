@@ -27,6 +27,7 @@
     .acc-add.done { background: #16331F; color: var(--color-profit); border: 1px solid #1E4A2E; opacity: 1; }
     .acc-add-hint { text-align: right; margin-top: 4px; }
     .hb-row.acc-added { opacity: .55; }
+    .acc-foot { border-color: var(--color-border-soft) !important; }   /* p206: el pie de SweetAlert trae una línea blanca */
     .acc-spin { display: inline-block; width: 12px; height: 12px; border: 2px solid rgba(255, 255, 255, .35); border-top-color: #fff; border-radius: 50%;
                 vertical-align: -2px; margin-right: 6px; animation: acc-spin .8s linear infinite; }
     @keyframes acc-spin { to { transform: rotate(360deg); } }

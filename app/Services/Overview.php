@@ -260,7 +260,7 @@ final class Overview
     private static function subscriptions(BrokerAccount $a): array
     {
         return $a->subscriptions()->with('paperStrategyConfig')->get()->map(fn ($s) => ['id' => (int) $s->id, 'symbol' => (string) $s->symbol, 'status' => (string) $s->status,
-            'retire' => (bool) $s->retire_on_close, 'pct' => RealRisk::effective($s->risk_override_pct, $s->paperStrategyConfig?->params)['pct']])->all();
+            'retire' => (bool) $s->retire_on_close, 'pct' => RealRisk::of($s->risk_override_pct)])->all();
     }
 
     // ── estado y mercado ──
@@ -352,7 +352,7 @@ final class Overview
             $sub = $byId[(int) $p['sub']] ?? null;
             $exposed = $p['dir'] * ($p['entry'] - $p['sl']) > 0;
             if ($sub && $exposed && is_numeric($p['risk_base']) && (float) $p['risk_base'] > $sub['pct'] * 1.5) {
-                $out[] = [$p['sym'], 'abrió con riesgo de ' . RealRisk::fmt((float) $p['risk_base']) . '; hoy esa configuración usa ' . RealRisk::fmt($sub['pct']) . '.', 'w'];
+                $out[] = [$p['sym'], 'abrió con riesgo de ' . RealRisk::fmt((float) $p['risk_base']) . '; hoy esa suscripción usa ' . RealRisk::fmt($sub['pct']) . '.', 'w'];
             }
             if ($sub && $sub['retire']) {
                 $out[] = [$p['sym'], 'se retira de la cuenta cuando cierre su operación.', ''];

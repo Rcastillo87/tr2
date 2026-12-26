@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Models\BrokerAccount;
+use App\Support\RealRisk;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -78,7 +79,7 @@ class RealTradingAccountTickJob implements ShouldQueue, ShouldBeUnique
                 'interval'                 => $sub->interval,
                 'strategy_class'           => $config?->strategy_class,
                 'config_params'            => $config?->params,
-                'risk_override_pct'        => $sub->risk_override_pct,
+                'risk_override_pct'        => RealRisk::of($sub->risk_override_pct),   // p206 (D-134): nunca el del backtest
                 'entries_allowed'          => $entries,
             ];
         };
