@@ -7,8 +7,8 @@
 ---
 
 ## ▶ Próxima sesión (empezar aquí)
-**Estado al 26-dic: `main` = `fe3a698` (p203); p204 (pantallas más livianas) encima.** Decisiones
-vigentes: `docs/DECISIONES_DUENO.md` (hasta D-132). Regresión: 111 Python + 80 PHP.
+**Estado al 26-dic: `main` = `156f2a8` (p204); p205 (solo documentos) encima.** Decisiones
+vigentes: `docs/DECISIONES_DUENO.md` (hasta D-133). Regresión: 111 Python + 80 PHP.
 
 **Lo que rige hoy**
 - **Riesgo (D-110):** 0,3 % por operación en las configuraciones de los backtests y 0,6 % en Cruce de Medias Móviles · ZEC · 4 h (#203). Las
@@ -26,9 +26,7 @@ vigentes: `docs/DECISIONES_DUENO.md` (hasta D-132). Regresión: 111 Python + 80 
    mejora, medir cuánto tardan las señales antes de proponer nada.
 2. **Vigilar en vivo:** que la próxima operación de Real abra con el semáforo vigente (🔴 = 0,15 %); el primer cierre parcial en Bybit Demo
    (`tp1_partial_order` / `tp1_partial_filled`, libro de ejecuciones `ok`); cuántas señales salta Real por vencidas (`señal vencida` en engine.log).
-3. **Acordado con el dueño para después de p204:** estudio de solo lectura en `/root/ml_lab`: walk-forward (12 meses de búsqueda, 3 de examen, 4 rondas; D-67) y
-   mirar el conjunto de variantes, no solo la ganadora. Regla escrita antes de ver números; si no mejora lo que hay, se descarta.
-   **Opcional, solo si lo pide:** base `tr2test` en el servidor (D-65), funding en pantalla (D-90),
+3. **Opcional, solo si el dueño lo pide:** base `tr2test` en el servidor (D-65), funding en pantalla (D-90),
    `composer remove phpoffice/phpspreadsheet` (D-88).
 4. **Manual del dueño:** pegar `docs/PROMPT_MAESTRO.md` (V7.8) en las instrucciones del proyecto «Ruben Castillo» de claude.ai (el 24-dic están vacías).
 
@@ -40,6 +38,21 @@ operaciones ni búsquedas anteriores al 02-dic (D-78); los `.env` quedan 664 den
 ## 2026-11-13 (Bogotá) — Validación del Informe Maestro de Auditoría (13-nov)
 
 ## Después del ciclo 6
+
+### Buscar con 12 meses y examinar en los 3 siguientes: medido; nada que implementar — 26-dic · D-133 · p205 (solo documentos)
+- **Preguntas** (`/root/ml_lab/avance.py`, solo lectura, 51 min; regla escrita antes de ver números): ¿la elegida sigue ganando?, ¿conviene mirar cuántas de las 200
+  variantes del grupo ganaron?, ¿conviene rebuscar cada 3 meses? 90 grupos sin nada activo, 200 variantes al azar, 4 rondas (exámenes dic-25 → nov-26).
+- **Buscar: no queda demostrado.** 231 elegidas: 39 % ganó en su examen, −382,9 R (−0,091 por operación); solo ganó la primera ronda (+31,4 R). Le fue algo mejor que
+  al promedio de su grupo (−0,116), pero solo en el 86 % de los sorteos (se pedía 95).
+- **Mirar el grupo: descartado.** Solo 20 elegidas venían de un grupo sano (se pedían 30), y les fue peor (−0,170 contra −0,082).
+- **Rebuscar cada 3 meses: descartado.** Renovar −305,3 R, quedarse con la primera −363,4 R; 74 % de los sorteos. Las dos pierden.
+- **Hasta dónde vale:** variantes al azar sin el refinamiento de la búsqueda, 12 meses en vez de 24, y solo grupos que el dueño no opera (pudo haberlos descartado por
+  malos). No mide sus configuraciones activas. Lo que sí deja: **ganar en los meses con que se elige no asegura los siguientes**; el juez es lo que pasa después (Paper).
+
+### Mediciones de p204 en el servidor — 26-dic
+- Peor de 3: Paper 2.311 → 119 ms · Cuentas 1.034 → 132 · Trading 1.036 → 346 · Data collector 1.247 → 5 (sus datos, 1.461, llegan después) · precios de Paper 2.665 → 416.
+- Datos de «Resultados de búsqueda» (7.253 filas, iguales a las de antes): 13.250 → 4.871 KB; 8 mediciones entre 913 y 1.495 ms (antes 3.123). Los 2.483 ms del instalador no se
+  repitieron.
 
 ### Pantallas más livianas y aviso de carga — 26-dic · D-132 · p204 (sin base de datos, sin motor)
 - **Medido en el servidor antes** (peor de 3): datos de «Resultados de búsqueda» 3.123 ms y 13,2 MB; Paper 2.311 ms (2.221 esperando precios); Data collector 1.247;
