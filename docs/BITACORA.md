@@ -7,7 +7,7 @@
 ---
 
 ## ▶ Próxima sesión (empezar aquí)
-**Estado al 26-dic: `main` = `0faf98a` (p206); p207 (Paper con riesgo propio y semáforo) encima.** Decisiones
+**Estado al cierre del 26-dic: `main` = `089ed06` (p207, instalado y motor reiniciado); p208 encima, solo documentos.** Decisiones
 vigentes: `docs/DECISIONES_DUENO.md` (hasta D-135). Regresión: 112 Python + 80 PHP.
 
 **Lo que rige hoy**
@@ -25,7 +25,8 @@ vigentes: `docs/DECISIONES_DUENO.md` (hasta D-135). Regresión: 112 Python + 80 
    tiempo: 12,3 → 12,1 s**, contra 2,5 a 3,7 veces en local. Causa sin comprobar; sospecha: en esa estrategia pesa el cálculo de las señales, que p200 no
    toca y que la muestra repite mucho (el sorteo combina filtros). Primero comparar `elapsed_s` de la próxima búsqueda con una igual de antes; si no
    mejora, medir cuánto tardan las señales antes de proponer nada.
-2. **Vigilar en vivo:** que la próxima operación de Real abra con el semáforo vigente (🔴 = 0,15 %); el primer cierre parcial en Bybit Demo
+2. **Vigilar en vivo:** que la próxima operación de Paper abra con su riesgo y su semáforo (al cierre del 26-dic: 🔴 = 0,15 %; la etiqueta de la operación lo dice);
+   que la próxima operación de Real abra con el semáforo vigente (🔴 = 0,15 %); el primer cierre parcial en Bybit Demo
    (`tp1_partial_order` / `tp1_partial_filled`, libro de ejecuciones `ok`); cuántas señales salta Real por vencidas (`señal vencida` en engine.log).
 3. **Opcional, solo si el dueño lo pide:** base `tr2test` en el servidor (D-65), funding en pantalla (D-90),
    `composer remove phpoffice/phpspreadsheet` (D-88).
@@ -52,6 +53,9 @@ operaciones ni búsquedas anteriores al 02-dic (D-78); los `.env` quedan 664 den
 - **Error corregido:** el dinero de una operación de Paper con cierre parcial en el TP sumaba esa parte dos veces en la gráfica y en la Vista general (el motor ya la incluye).
 - La ventana ⚙ ya no compara el riesgo de la operación con el de la configuración: desde D-134 y D-135 no sale de ahí.
 - **Backtests al 1 % (D-134):** corridos y guardados los 42 el 26-dic (`/root/riesgo_uno.sh`); Real igual en las 22 suscripciones.
+- **Instalado el 26-dic 20:39 (Bogotá):** `089ed06`, 80 PHP + 112 Python en 5 min 48 s, motor reiniciado y respondiendo (27-dic 01:39:29 UTC). Con los datos reales, motor y
+  pantalla dicen lo mismo: 0,3 % · 🔴 ×0,5 · últimas 5: −3,42 · 18 de 30 cerradas · la próxima abre con 0,15 %. Automático: 30 operaciones (22 configuraciones activas, ~83 al mes).
+- **Al comparar Paper en dólares:** desde esta fecha arriesga 0,15–0,45 % por operación, antes 1 %. Las cifras de antes y después no se comparan en dinero, sí en R.
 
 ### El riesgo de Real es de la suscripción; backtests y Paper al 1 % — 26-dic · D-134 · p206
 - **Pedido del dueño:** todos los backtests al 1 % con sus estadísticas guardadas; al suscribir, 0,3 % por defecto y un campo para que el usuario decida. «Eso no cambia
