@@ -36,6 +36,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::middleware('can:viewAnalysisTools')->prefix('paper-control')->name('paper-control.')->group(function () {
         Route::post('/pausar', [PaperTradingController::class, 'pause'])->name('pause');
         Route::post('/encender', [PaperTradingController::class, 'resume'])->name('resume');
+        Route::patch('/riesgo', [PaperTradingController::class, 'size'])->name('size');   // p207 (D-135)
     });
 
     // Backtesting

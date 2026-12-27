@@ -7,12 +7,13 @@
 ---
 
 ## ▶ Próxima sesión (empezar aquí)
-**Estado al 26-dic: `main` = `e7a518e` (p205); p206 (riesgo por suscripción) encima.** Decisiones
-vigentes: `docs/DECISIONES_DUENO.md` (hasta D-134). Regresión: 111 Python + 80 PHP.
+**Estado al 26-dic: `main` = `0faf98a` (p206); p207 (Paper con riesgo propio y semáforo) encima.** Decisiones
+vigentes: `docs/DECISIONES_DUENO.md` (hasta D-135). Regresión: 112 Python + 80 PHP.
 
 **Lo que rige hoy**
 - **Riesgo (D-134):** cada suscripción de Real lleva su riesgo: 0,3 % y 0,6 % en Cruce de Medias Móviles · ZEC · 4 h; una nueva entra con 0,3 % o lo que escriba el
-  usuario. Backtests y Paper al 1 % (después de correr `/root/riesgo_uno.php`): **el riesgo del backtest ya no llega a Real**. Las operaciones abiertas antes del cambio (SUI y XRP, 1 %) siguen con el suyo hasta cerrar.
+  usuario. Los 42 backtests, al 1 % (corridos y
+  guardados el 26-dic). Paper tiene el suyo, 0,3 % para todas, con su propio semáforo (D-135): **el riesgo del backtest no llega ni a Paper ni a Real**. Las operaciones abiertas antes del cambio (SUI y XRP, 1 %) siguen con el suyo hasta cerrar.
 - **Semáforo (D-115, D-119, D-121):** encendido en todas las cuentas; cuántas mira es automático (11 días de sus suscripciones) y 5 mientras las junta;
   suma de +2 o más → ×1,5; suma negativa → ×0,5. En Bybit Demo la pérdida del mes y los trades abiertos están «sin límite» (lo eligió el dueño).
 - **Estrategias:** las lleva el dueño (D-125); no volver a preguntar por NEAR #65, BNF, BinHV45 ni Ichimoku. En enero él decide «Tendencia con
@@ -38,6 +39,19 @@ operaciones ni búsquedas anteriores al 02-dic (D-78); los `.env` quedan 664 den
 ## 2026-11-13 (Bogotá) — Validación del Informe Maestro de Auditoría (13-nov)
 
 ## Después del ciclo 6
+
+### Paper con su propio riesgo y el semáforo de Real — 26-dic · D-135 · p207 (reinicia el motor; sin migración)
+- **Pedido del dueño:** que Paper se parezca más a lo que hace Real: el mismo semáforo, con las mismas opciones y valores por defecto, y un riesgo para todas las
+  configuraciones, 0,3 % por defecto. Los backtests siguen al 1 %.
+- **Motor:** `trading/paper_size.py` da el riesgo base y el escalón al abrir; la regla es la de `size_light.py`. Ajustes en `python_engine_state` (clave `paper_size`, JSON;
+  sin ella, los de por defecto). La foto de la operación guarda `risk_per_trade_pct` (usado), `risk_base_pct` y `size_light_mult`, como Real. Si la lectura falla: 0,3 % × 1.
+- **Automático en Paper:** los mismos 11 días, sin el recorte de «una posición por moneda» (Paper abre una por configuración).
+- **R de Paper:** la tabla guarda el último SL; el inicial sale del % de la señal o del fijo (igual que la gráfica). Las ensanchadas por volatilidad no cuentan.
+- **Pantalla:** semáforo de ahora, «Riesgo 0,3 % ✎» y con cuánto abre la próxima; el panel comparte campos con Límites de riesgo (`partials/_size_light_fields`, `_size_light_js`) y
+  la validación (`SizeLight::rules`, `fromForm`, `savedText`). Solo administración.
+- **Error corregido:** el dinero de una operación de Paper con cierre parcial en el TP sumaba esa parte dos veces en la gráfica y en la Vista general (el motor ya la incluye).
+- La ventana ⚙ ya no compara el riesgo de la operación con el de la configuración: desde D-134 y D-135 no sale de ahí.
+- **Backtests al 1 % (D-134):** corridos y guardados los 42 el 26-dic (`/root/riesgo_uno.sh`); Real igual en las 22 suscripciones.
 
 ### El riesgo de Real es de la suscripción; backtests y Paper al 1 % — 26-dic · D-134 · p206
 - **Pedido del dueño:** todos los backtests al 1 % con sus estadísticas guardadas; al suscribir, 0,3 % por defecto y un campo para que el usuario decida. «Eso no cambia

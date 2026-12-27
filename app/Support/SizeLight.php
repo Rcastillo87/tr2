@@ -31,25 +31,25 @@ final class SizeLight
         return $risk > 0 ? (float) $net / $risk : null;
     }
 
-    /** Cuántas mirar según los trades al mes de las suscripciones activas; null si no se sabe. */
-    public static function autoWindow(mixed $monthly): ?int
+    /** Cuántas mirar según los trades al mes de las suscripciones activas; null si no se sabe. $share: Paper usa 1 (PaperSize). */
+    public static function autoWindow(mixed $monthly, float $share = self::ONE_PER_COIN): ?int
     {
-        $n = is_numeric($monthly) ? (float) $monthly * self::ONE_PER_COIN * self::AUTO_DAYS / 30 : 0.0;
+        $n = is_numeric($monthly) ? (float) $monthly * $share * self::AUTO_DAYS / 30 : 0.0;
 
         return $n > 0 ? max(self::AUTO_RANGE[0], min(self::AUTO_RANGE[1], (int) ($n + 0.5))) : null;
     }
 
     /** «25 operaciones (22 suscripciones · unas 68 al mes · cerca de 11 días)» o por qué no se puede calcular. */
-    public static function autoText(?array $pace): string
+    public static function autoText(?array $pace, float $share = self::ONE_PER_COIN, array $noun = ['suscripción', 'suscripciones', 'suscripciones activas']): string
     {
-        $w = self::autoWindow($pace['monthly'] ?? null);
+        $w = self::autoWindow($pace['monthly'] ?? null, $share);
         if ($w === null) {
-            return 'sin suscripciones activas con trades al mes: usa el número manual';
+            return "sin {$noun[2]} con trades al mes: usa el número manual";
         }
-        $real = (float) $pace['monthly'] * self::ONE_PER_COIN;
+        $real = (float) $pace['monthly'] * $share;
         $days = (int) round($w / $real * 30);
 
-        return "{$w} operaciones (" . $pace['subs'] . ($pace['subs'] === 1 ? ' suscripción' : ' suscripciones') . ' · unas '
+        return "{$w} operaciones (" . $pace['subs'] . ' ' . $noun[$pace['subs'] === 1 ? 0 : 1] . ' · unas '
             . number_format(max(1, round($real)), 0, ',', '.') . ' al mes · cerca de ' . $days . ($days === 1 ? ' día)' : ' días)');
     }
 
@@ -57,7 +57,7 @@ final class SizeLight
      * Ajustes de la cuenta con sus valores por defecto si faltan o están fuera de rango. 'window' = cuántas mira de verdad (en
      * automático, según $monthly: trades al mes de sus suscripciones activas).
      */
-    public static function settings(object|array $account, mixed $monthly = null): array
+    public static function settings(object|array $account, mixed $monthly = null, float $share = self::ONE_PER_COIN): array
     {
         $a = (array) ($account instanceof \Illuminate\Database\Eloquent\Model ? $account->getAttributes() : $account);
         $out = self::DEFAULTS;
@@ -77,7 +77,7 @@ final class SizeLight
             $out['auto'] = is_string($auto) && in_array(strtolower($auto), ['t', 'f'], true) ? strtolower($auto) === 't' : filter_var($auto, FILTER_VALIDATE_BOOLEAN);
         }
         if ($out['auto']) {
-            $out['window'] = self::autoWindow($monthly) ?? $out['window'];
+            $out['window'] = self::autoWindow($monthly, $share) ?? $out['window'];
         }
 
         return $out;
@@ -109,6 +109,39 @@ final class SizeLight
         }
 
         return ['mult' => 1.0, 'level' => 'normal', 'total' => $total, 'n' => count($rs), 'have' => $have];
+    }
+
+    /** Validación del formulario (partials/_size_light_fields): los mismos rangos de la base y del motor. */
+    public static function rules(): array
+    {
+        $num = fn (string $k, string $type = 'numeric') => ['required', $type, 'min:' . self::LIMITS[$k][0], 'max:' . self::LIMITS[$k][1]];
+
+        return ['size_light_enabled' => ['nullable', 'boolean'], 'size_light_auto' => ['required', 'boolean'], 'size_light_window' => $num('window', 'integer'),
+            'size_light_up_r' => $num('up_r'), 'size_light_up_mult' => $num('up_mult'), 'size_light_down_mult' => $num('down_mult')];
+    }
+
+    public const FIELD_NAMES = ['size_light_window' => 'operaciones que mira el semáforo', 'size_light_up_r' => 'suma para subir',
+        'size_light_up_mult' => 'multiplicador cuando van bien', 'size_light_down_mult' => 'multiplicador cuando van en negativo'];
+
+    /** Los ajustes ya validados con rules(), listos para guardar. */
+    public static function fromForm(array $v): array
+    {
+        return [
+            'size_light_enabled'   => filter_var($v['size_light_enabled'] ?? false, FILTER_VALIDATE_BOOLEAN),
+            'size_light_auto'      => filter_var($v['size_light_auto'], FILTER_VALIDATE_BOOLEAN),
+            'size_light_window'    => (int) $v['size_light_window'],
+            'size_light_up_r'      => round((float) $v['size_light_up_r'], 2),
+            'size_light_up_mult'   => round((float) $v['size_light_up_mult'], 2),
+            'size_light_down_mult' => round((float) $v['size_light_down_mult'], 2),
+        ];
+    }
+
+    /** «semáforo encendido (automático, últimas 25: ≥ +2 → ×1,5, en negativo → ×0,5)» o apagado. $looks: cuántas mira de verdad. */
+    public static function savedText(array $s, int $looks): string
+    {
+        return ! $s['size_light_enabled'] ? 'semáforo apagado (riesgo normal)'
+            : 'semáforo encendido (' . ($s['size_light_auto'] ? 'automático, ' : '') . "últimas {$looks}: ≥ +" . self::num($s['size_light_up_r'])
+              . ' → ×' . self::num($s['size_light_up_mult']) . ', en negativo → ×' . self::num($s['size_light_down_mult']) . ')';
     }
 
     /** «1,5» · «0,5» · «2». */

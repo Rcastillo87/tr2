@@ -84,42 +84,9 @@
                         </label>
                     </span>
                 </div>
-                {{-- p186 (D-115): semáforo de tamaño (encendido por defecto con los valores de la prueba del 23-dic) --}}
-                <div style="flex-basis:100%; display:flex; flex-direction:column; gap:6px; padding:8px 10px; border-radius:6px; border:1px solid var(--color-border-strong);">
-                    <label style="display:flex; align-items:center; gap:6px; font-size:11px; color:var(--color-text-primary);">
-                        <input type="hidden" name="size_light_enabled" value="0">
-                        <input type="checkbox" name="size_light_enabled" value="1" data-was="{{ $lc['enabled'] ? '1' : '0' }}" @checked($lc['enabled'])>
-                        <b>Semáforo de tamaño</b>
-                        <span style="color:var(--color-text-muted); font-size:10px;">· sube o baja el riesgo según cómo van las últimas operaciones de la cuenta</span>
-                    </label>
-                    <div style="display:flex; flex-wrap:wrap; gap:8px 14px;">
-                        {{-- p196 (D-121): automático según las suscripciones activas, o el número a mano (el servidor calcula y guarda) --}}
-                        <div role="radiogroup" aria-label="Cuántas operaciones mira el semáforo" style="flex-basis:100%; display:flex; flex-direction:column; gap:5px; font-size:11px; color:var(--color-text-secondary);">
-                            <span style="font-size:10px; color:var(--color-text-muted);">Mirar las últimas</span>
-                            <label style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                                <input type="radio" name="size_light_auto" value="1" @checked($lc['auto'])> <b style="color:var(--color-text-primary);">Automático:</b> {{ \App\Support\SizeLight::autoText($r['light_pace'] ?? null) }}
-                            </label>
-                            <label style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                                <input type="radio" name="size_light_auto" value="0" @checked(! $lc['auto'])> <b style="color:var(--color-text-primary);">Manual:</b>
-                                <input type="number" name="size_light_window" value="{{ $account->size_light_window ?? \App\Support\SizeLight::DEFAULTS['window'] }}" min="5" max="100" step="1" required class="font-mono" style="width:70px; {{ $inputStyle }}"
-                                       onfocus="this.form.querySelector('input[name=size_light_auto][value=\'0\']').checked = true"> operaciones ({{ implode('–', \App\Support\SizeLight::LIMITS['window']) }})
-                            </label>
-                        </div>
-                        <label style="display:flex; flex-direction:column; gap:3px; font-size:10px; color:var(--color-text-muted);">
-                            Subir si suman ≥ (0–20)
-                            <span><input type="number" name="size_light_up_r" value="{{ $lc['up_r'] + 0 }}" min="0" max="20" step="0.5" required class="font-mono" style="width:70px; {{ $inputStyle }}"> veces lo arriesgado</span>
-                        </label>
-                        <label style="display:flex; flex-direction:column; gap:3px; font-size:10px; color:var(--color-text-muted);">
-                            Riesgo cuando van bien (1–3)
-                            <span>× <input type="number" name="size_light_up_mult" value="{{ $lc['up_mult'] + 0 }}" min="1" max="3" step="0.05" required class="font-mono" style="width:70px; {{ $inputStyle }}"></span>
-                        </label>
-                        <label style="display:flex; flex-direction:column; gap:3px; font-size:10px; color:var(--color-text-muted);">
-                            Riesgo cuando van en negativo (0,1–1)
-                            <span>× <input type="number" name="size_light_down_mult" value="{{ $lc['down_mult'] + 0 }}" min="0.1" max="1" step="0.05" required class="font-mono" style="width:70px; {{ $inputStyle }}"></span>
-                        </label>
-                    </div>
-                    <div style="font-size:10px; color:var(--color-text-muted);">Ejemplo con 0,3 % por operación: van bien → {{ \App\Support\SizeLight::num(0.3 * $lc['up_mult']) }} % · normal → 0,3 % · en negativo → {{ \App\Support\SizeLight::num(0.3 * $lc['down_mult']) }} %. Mientras junta las cerradas que mira, decide con las últimas {{ \App\Support\SizeLight::WARMUP }}; con menos de {{ \App\Support\SizeLight::WARMUP }}: riesgo normal. Solo cambia el tamaño de las nuevas; las abiertas siguen igual.</div>
-                </div>
+                {{-- p186 (D-115): semáforo de tamaño; los mismos campos en Paper (p207) --}}
+                @include('partials._size_light_fields', ['lc' => $lc, 'who' => 'la cuenta', 'inputStyle' => $inputStyle,
+                    'autoText' => \App\Support\SizeLight::autoText($r['light_pace'] ?? null), 'window' => $account->size_light_window ?? \App\Support\SizeLight::DEFAULTS['window']])
                 <button type="submit" style="font-size:11px; font-weight:600; padding:6px 14px; border-radius:6px; border:none; background:var(--color-info); color:#fff;">Guardar</button>
                 <button type="button" onclick="toggleRiskEdit({{ $account->id }})" style="font-size:11px; padding:6px 12px; border-radius:6px; border:1px solid var(--color-border-strong); background:transparent; color:var(--color-text-secondary);">Cancelar</button>
                 <div style="flex-basis:100%; font-size:10px; color:var(--color-text-muted);">Pausa vacía = sin entradas nuevas hasta fin de mes. Con «Sin límite» marcado, el número y la pausa se ignoran (se guardan para cuando lo vuelvas a activar).</div>
@@ -128,28 +95,7 @@
     @endforeach
 </div>
 <script>
-// p186 (D-115): encender o apagar el semáforo pide confirmación; cambiar solo los números, no
-function confirmSizeLight(e, f) {
-    const cb = f.querySelector('input[type=checkbox][name=size_light_enabled]');
-    if (!cb || f.dataset.ok === '1' || cb.checked === (cb.dataset.was === '1') || typeof Swal === 'undefined') {
-        if (typeof showSaving === 'function') showSaving();
-        return true;
-    }
-    e.preventDefault();
-    Swal.fire({
-        title: cb.checked ? '¿Encender el semáforo de tamaño?' : '¿Apagar el semáforo de tamaño?',
-        html: cb.checked ? 'Desde la próxima orden, el riesgo sube o baja según cómo van las últimas operaciones de la cuenta.'
-            : 'Desde la próxima orden, todas usan el riesgo normal de su configuración o suscripción.',
-        icon: 'question', showCancelButton: true, confirmButtonText: cb.checked ? 'Sí, encender' : 'Sí, apagar',
-        cancelButtonText: 'Cancelar', background: '#1f2937', color: '#f3f4f6',
-    }).then(r => {
-        if (!r.isConfirmed) return;
-        f.dataset.ok = '1';
-        if (typeof showSaving === 'function') showSaving();
-        f.submit();
-    });
-    return false;
-}
+@include('partials._size_light_js')
 function toggleRiskEdit(id) {
     const f = document.getElementById('risk-edit-' + id);
     if (f) f.style.display = f.style.display === 'flex' ? 'none' : 'flex';

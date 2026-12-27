@@ -21,7 +21,8 @@ final class TradeConfigView
     public const TABLES = ['paper' => 'paper_trades', 'real' => 'real_trades'];
 
     /** Claves de la copia que no se comparan: el código y los niveles de la señal cambian sin que cambie la config. */
-    public const DIFF_SKIP = ['strategy_code', 'signal_be_pct', 'signal_sl_pct', 'signal_tp_pct', 'strategy_config'];
+    /** El riesgo no se compara: desde D-134 y D-135 no sale de la configuración (es el de la suscripción o el de Paper × semáforo). */
+    public const DIFF_SKIP = ['risk_per_trade_pct', 'strategy_code', 'signal_be_pct', 'signal_sl_pct', 'signal_tp_pct', 'strategy_config'];
 
     /** Estados de una operación que todavía está en el mercado. */
     public const OPEN_STATUSES = ['open', 'pending_open', 'orphaned', 'pending_close'];

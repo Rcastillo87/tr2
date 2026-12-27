@@ -53,16 +53,16 @@ def trade_r(net, size, entry, sl) -> float | None:
         return None
 
 
-def auto_window(monthly) -> int | None:
-    """Cuántas mirar según los trades al mes de las suscripciones; None si no se sabe."""
+def auto_window(monthly, one_per_coin: float = ONE_PER_COIN) -> int | None:
+    """Cuántas mirar según los trades al mes de las suscripciones; None si no se sabe. Paper: one_per_coin = 1."""
     try:
-        n = float(monthly) * ONE_PER_COIN * AUTO_DAYS / 30
+        n = float(monthly) * one_per_coin * AUTO_DAYS / 30
     except (TypeError, ValueError):
         return None
     return max(AUTO_RANGE[0], min(AUTO_RANGE[1], int(n + 0.5))) if n > 0 else None
 
 
-def settings(row: dict | None) -> dict:
+def settings(row: dict | None, one_per_coin: float = ONE_PER_COIN) -> dict:
     """Ajustes de la cuenta con sus valores por defecto si faltan o están fuera de rango (columna nueva: nunca rompe)."""
     out = dict(DEFAULTS)
     if not row:
@@ -81,7 +81,7 @@ def settings(row: dict | None) -> dict:
     if row.get('size_light_auto') is not None:
         out['auto'] = bool(row['size_light_auto'])
     if out['auto']:
-        out['window'] = auto_window(row.get('size_light_monthly')) or out['window']
+        out['window'] = auto_window(row.get('size_light_monthly'), one_per_coin) or out['window']
     return out
 
 

@@ -15,6 +15,7 @@ from dotenv import load_dotenv
 
 from trading.bybit_client import get_current_price
 from indicators.regime_indicators import calculate_atr, calculate_adx, calculate_bb_width, classify_regime
+from trading import paper_size, size_light
 from trading.risk_manager import RiskManager
 from collectors.bars import bars_frame, sorted_records
 from collectors.broker_resolver import closed_bars, final_closed_bars, interval_delta, pending_text, resolve_live_broker
@@ -403,8 +404,9 @@ class PaperTrader:
             sl, _ = strategy_instance.calculate_sl_tp(entry_price, side)
         be     = strategy_instance.calculate_breakeven(entry_price, side, signal_be_pct)   # D-45: de la señal si la hay
         tp     = strategy_instance.calculate_tp1(entry_price, side, signal_tp_pct)
-        risk_pct = cfg_params.get('risk_per_trade_pct',
-                   self.default_params.get('risk_per_trade_pct', 1.0))
+        # p207 (D-135): riesgo de Paper (uno para todas) × su semáforo; el del backtest (cfg_params) no decide el tamaño
+        base_risk_pct, light = await paper_size.current(self.pool)
+        risk_pct    = size_light.apply(base_risk_pct, light)
         risk_amount = VIRTUAL_BALANCE * (risk_pct / 100)
         sl_distance = abs(entry_price - sl)
         raw_size    = (risk_amount / sl_distance) if sl_distance > 0 else 0.0
@@ -430,7 +432,9 @@ class PaperTrader:
                     """,
                     display_name, config_id, symbol, interval, side, entry_price, sl, tp, be,
                     size, regime, datetime.now(timezone.utc).replace(tzinfo=None),
-                    json.dumps(snapshot_with_levels(cfg_params, signal_sl_pct, signal_tp_pct, signal_be_pct))
+                    json.dumps({**snapshot_with_levels(cfg_params, signal_sl_pct, signal_tp_pct, signal_be_pct),
+                                'risk_per_trade_pct': risk_pct, 'risk_base_pct': base_risk_pct,   # como Real (p186)
+                                'size_light_mult': light['mult']})
                 )
         except asyncpg.UniqueViolationError:
             logger.warning(f"[PAPER] {self._label(cfg)}: ya existe una posición abierta (tick concurrente); no se duplica")
@@ -438,7 +442,7 @@ class PaperTrader:
 
         logger.info(
             f"[PAPER] OPEN {self._label(cfg)} {symbol} {side.upper()} @ {entry_price} "
-            f"SL={sl} TP={tp} BE={be} regime={regime} interval={interval}"
+            f"SL={sl} TP={tp} BE={be} regime={regime} interval={interval} riesgo={base_risk_pct:g}% x{light['mult']:g}"
         )
 
     # ─────────────────────────────────────────────

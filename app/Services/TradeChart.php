@@ -215,16 +215,16 @@ final class TradeChart
     }
 
     /**
-     * Dinero de la operación: Real ya trae el total; Paper guarda el cierre y el TP1 parcial por separado (cada uno neto). El
-     * tamaño es el de apertura: al cerrar una parte, `size` no cambia (p199: antes se sumaba la parte otra vez en Paper).
+     * Dinero de la operación cerrada: Real y Paper ya traen el total, con la parte cerrada en el TP (paper_trader.close_trade la suma
+     * a pnl, commission y funding; p207: aquí se sumaba otra vez). El tamaño es el de apertura: al cerrar una parte, `size` no cambia.
      */
     public static function money(string $module, object $t): array
     {
         $n = fn ($v) => is_numeric($v) ? (float) $v : null;
         $real = $module === 'real';
-        $comm = (float) ($t->commission ?? 0) + ($real ? 0 : (float) ($t->tp1_partial_commission ?? 0));
-        $fund = (float) ($t->funding ?? 0) + ($real ? 0 : (float) ($t->tp1_partial_funding ?? 0));
-        $net = $real ? $n($t->net_pnl ?? $t->pnl ?? null) : ($n($t->pnl ?? null) === null ? null : (float) $t->pnl + (float) ($t->tp1_partial_net ?? 0));
+        $comm = (float) ($t->commission ?? 0);
+        $fund = (float) ($t->funding ?? 0);
+        $net = $real ? $n($t->net_pnl ?? $t->pnl ?? null) : $n($t->pnl ?? null);
         $gross = $real ? $n($t->pnl ?? null) : ($net === null ? null : $net + $comm + $fund);
         $size = $real ? ($n($t->original_size ?? null) ?? (float) $t->size) : (float) $t->size;
 

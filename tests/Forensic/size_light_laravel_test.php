@@ -86,12 +86,15 @@ if (class_exists($L, false) && method_exists($L, 'autoWindow')) {
 } else {
     $check('W8: existe SizeLight::autoWindow', false);
 }
-$v8 = $read('resources/views/trading/partials/risk_limits.blade.php');
+// p207: los campos y su confirmación son partials compartidos con Paper; el controlador usa rules() y fromForm()
+$form = $read('resources/views/trading/partials/risk_limits.blade.php') . $read('resources/views/partials/_size_light_fields.blade.php') . $read('resources/views/partials/_size_light_js.blade.php');
+$v8 = $form;
 $m8 = $read('database/sql-migrations/2026_12_24_03_size_light_auto.up.sql');
 $check('W8: Editar con automático / manual (escribir el número pasa a manual); se valida y se guarda',
     substr_count($v8, 'type="radio" name="size_light_auto"') === 2 && str_contains($v8, "SizeLight::autoText(\$r['light_pace'] ?? null)")
-    && str_contains($v8, 'value="{{ $account->size_light_window ??') && str_contains($read('app/Http/Controllers/BrokerAccountController.php'), "'size_light_auto'        => ['required', 'boolean'],")
-    && str_contains($read('app/Http/Controllers/BrokerAccountController.php'), "'size_light_auto'           => \$request->boolean('size_light_auto'),"));
+    && str_contains($v8, "'window' => \$account->size_light_window ??") && str_contains($v8, 'value="{{ $window }}"')
+    && $L::rules()['size_light_auto'] === ['required', 'boolean'] && $L::fromForm(['size_light_auto' => '0', 'size_light_window' => '30', 'size_light_up_r' => '2', 'size_light_up_mult' => '1.555', 'size_light_down_mult' => 0.5])
+        === ['size_light_enabled' => false, 'size_light_auto' => false, 'size_light_window' => 30, 'size_light_up_r' => 2.0, 'size_light_up_mult' => 1.56, 'size_light_down_mult' => 0.5]);
 $check('W8: migración: automático por defecto; una cuenta con otro número a mano sigue en manual; una sola vez',
     str_contains($m8, 'size_light_auto boolean NOT NULL DEFAULT true') && str_contains($m8, 'SET size_light_auto = false WHERE size_light_window <> 25')
     && str_contains($m8, "column_name = 'size_light_auto') THEN") && str_contains($read('database/schema/pgsql-schema.sql'), 'size_light_auto boolean DEFAULT true NOT NULL'));
@@ -115,9 +118,9 @@ $check('W7: solo administración, decidido en el servidor; solo cuentas propias 
     str_contains($tci, "\$showLight = Gate::allows('viewAnalysisTools');") && str_contains($tci, "\$sizeLights = \$showLight ? \\App\\Services\\RiskLimits::lights(BrokerAccount::where('user_id', \$user->id)->where('status', 'active')")
     && str_contains($tci, "->when(\$filterAccount !== 'all', fn (\$q) => \$q->where('id', (int) \$filterAccount))") && str_starts_with(trim((string) preg_replace('/\{\{--.*?--\}\}/s', '', $tag)), '@if ($showLight ?? false)')
     && str_contains($now, "@if ((\$sizeLights ?? []) !== [])"));
-$check('W7: la etiqueta en abiertas y cerradas, y el semáforo de ahora también sin posiciones abiertas; Paper no lo tiene',
+$check('W7: la etiqueta en abiertas y cerradas, y el semáforo de ahora también sin posiciones abiertas; en Paper, la etiqueta (p207)',
     substr_count($tix, "@include('trading.partials._size_light_tag')") === 2 && substr_count($tix, "@include('trading.partials._size_light_now')") === 2
-    && ! str_contains($read('resources/views/paper-trading/index.blade.php'), '_size_light_'));
+    && substr_count($read('resources/views/paper-trading/index.blade.php'), "@include('trading.partials._size_light_tag')") === 2);
 
 // ── W3
 $rl = $read('app/Services/RiskLimits.php');
@@ -137,15 +140,14 @@ $check('W3b: «Si todas abren a la vez» lleva el semáforo de la cuenta (tambi�
 // ── W4
 $ctl = $read('app/Http/Controllers/BrokerAccountController.php');
 $check('W4: guardar valida los rangos de SizeLight::LIMITS y guarda los cinco ajustes',
-    str_contains($ctl, "'size_light_window'      => ['required', 'integer', 'min:' . SizeLight::LIMITS['window'][0], 'max:' . SizeLight::LIMITS['window'][1]],")
-    && str_contains($ctl, "'size_light_down_mult'   => ['required', 'numeric', 'min:' . SizeLight::LIMITS['down_mult'][0], 'max:' . SizeLight::LIMITS['down_mult'][1]],")
-    && str_contains($ctl, "'size_light_enabled'        => \$request->boolean('size_light_enabled'),")
-    && str_contains($ctl, "'size_light_up_mult'        => round((float) \$validated['size_light_up_mult'], 2),"));
-$check('W4: el mensaje dice si quedó encendido (con sus valores) o apagado', str_contains($ctl, '"últimas {$looks}: ≥ +"') && str_contains($ctl, "'automático, '")
-    && str_contains($ctl, "'semáforo apagado (riesgo normal)'"));
+    $L::rules()['size_light_window'] === ['required', 'integer', 'min:5', 'max:100'] && $L::rules()['size_light_down_mult'] === ['required', 'numeric', 'min:0.1', 'max:1']
+    && str_contains($ctl, '] + SizeLight::rules(), [], [') && str_contains($ctl, '$lightForm = SizeLight::fromForm($validated);') && str_contains($ctl, '] + $lightForm);'));
+$check('W4: el mensaje dice si quedó encendido (con sus valores) o apagado', str_contains($ctl, 'SizeLight::savedText($lightForm, $looks)')
+    && $L::savedText(['size_light_enabled' => true, 'size_light_auto' => true, 'size_light_up_r' => 2.0, 'size_light_up_mult' => 1.5, 'size_light_down_mult' => 0.5], 25)
+        === 'semáforo encendido (automático, últimas 25: ≥ +2 → ×1,5, en negativo → ×0,5)' && $L::savedText(['size_light_enabled' => false], 25) === 'semáforo apagado (riesgo normal)');
 
 // ── W5
-$v = $read('resources/views/trading/partials/risk_limits.blade.php');
+$v = $form;
 $check('W5: etiqueta del semáforo en cada cuenta', str_contains($v, '[$lIcon, $lText, $lTone] = \App\Support\SizeLight::chip(') && str_contains($v, '{{ $lIcon }} {{ $lText }}'));
 $check('W5: cuadro «Semáforo de tamaño» en Editar con casilla y los cuatro valores', str_contains($v, '<b>Semáforo de tamaño</b>')
     && str_contains($v, '<input type="hidden" name="size_light_enabled" value="0">')

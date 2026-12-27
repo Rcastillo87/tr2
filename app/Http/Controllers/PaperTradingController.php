@@ -3,6 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Services\LivePrices;
+use App\Services\PaperSize;
+use App\Support\RealRisk;
+use App\Support\SizeLight;
 use App\Support\StrategyLabel;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -121,7 +124,12 @@ class PaperTradingController extends Controller
         $pause = app(\App\Services\PaperPause::class);
         $pausedAt = $pause->pausedAt();
 
+        // p207 (D-135): riesgo y semáforo de Paper; como en Trading, solo administración (es configuración)
+        $showLight = Gate::allows('viewAnalysisTools');
+
         return view('paper-trading.index', [
+            'showLight'       => $showLight,
+            'size'            => $showLight ? app(PaperSize::class)->state() : null,
             'pausedAt'        => $pausedAt,                                   // p143 (D-84)
             'pauseCounts'     => $pausedAt ? $pause->counts() : null,
             'diagnostics'     => $diagnostics,
@@ -169,6 +177,20 @@ class PaperTradingController extends Controller
             : 'Paper encendido con su historial.';
 
         return back()->with('status', $msg);
+    }
+
+    /** p207 (D-135): riesgo por operación y semáforo de Paper, para todas las configuraciones. Vale desde la próxima operación. */
+    public function size(Request $request, PaperSize $size)
+    {
+        Gate::authorize('viewAnalysisTools');
+        $v = $request->validate(['risk_pct' => ['required', 'numeric', 'min:' . RealRisk::MIN, 'max:' . RealRisk::MAX]] + SizeLight::rules(),
+            [], ['risk_pct' => 'riesgo por operación'] + SizeLight::FIELD_NAMES);
+        $light = SizeLight::fromForm($v);
+        $size->save(round((float) $v['risk_pct'], 2), $light, $request->user()->id);
+        $now = $size->state();
+
+        return back()->with('status', 'Paper: riesgo ' . RealRisk::fmt($now['risk']) . ' por operación; ' . SizeLight::savedText($light, $now['cfg']['window'])
+            . '. Vale desde la próxima operación; las abiertas no cambian.');
     }
 
     public function live(Request $request)

@@ -12,6 +12,9 @@
 @if (session('error'))
     <div class="rounded-lg border p-3 mb-3 text-sm" style="background:#3A1A1C; border-color:#5A2226; color:var(--color-loss);">{{ session('error') }}</div>
 @endif
+@if ($errors->any())
+    <div class="rounded-lg border p-3 mb-3 text-sm" style="background:#3A1A1C; border-color:#5A2226; color:var(--color-loss);">{{ implode(' ', $errors->all()) }}</div>
+@endif
 @include('partials._help_note', ['title' => '¿Qué controla cada configuración?', 'items' => [
     'Detener <b style="color:var(--color-text-primary); font-weight:500;">una configuración</b> (en el Historial) también frena sus entradas nuevas en Real.',
     'El botón de pausar <b style="color:var(--color-text-primary); font-weight:500;">todo Paper</b> es distinto: Real sigue igual.',
@@ -19,6 +22,7 @@
 ]])
 <div id="paperPauseBar" class="flex items-center justify-between gap-2 mb-3 flex-wrap">
     <div>
+        @include('paper-trading._size_now')
         @if ($pausedAt)
             <span class="px-2.5 py-1 rounded-full text-[11px] font-medium border" style="background:#3A2E12; color:#F5C451; border-color:#5A4A1E;">
                 ⏸ PAUSADO desde {{ $pausedAt->copy()->setTimezone('America/Bogota')->format('d-m H:i') }} · no abre operaciones nuevas; las abiertas se siguen vigilando
@@ -40,6 +44,8 @@
         @endif
     @endcan
 </div>
+
+@include('paper-trading._size_form')
 
 {{-- Filtros --}}
 <form method="GET" action="{{ route('paper-trading.index') }}" id="filterForm">
@@ -195,7 +201,7 @@
                     @php $lbs = ['60'=>'H1','120'=>'H2','240'=>'H4','D'=>'D1','1'=>'1m','5'=>'5m','15'=>'15m']; @endphp
                     <tr class="border-b" style="border-color:var(--color-border-soft);">
                         <td class="py-2 px-3" style="color:var(--color-text-primary);">{{ trim(explode('—', $trade->strategy)[0]) }} @include('trades._config_button', ['id' => $trade->id, 'module' => 'paper'])</td>
-                        <td class="py-2 px-3" style="white-space:nowrap;">{{ $trade->symbol }} @include('trades._chart_button', ['id' => $trade->id, 'module' => 'paper'])</td>
+                        <td class="py-2 px-3" style="white-space:nowrap;">{{ $trade->symbol }} @include('trades._chart_button', ['id' => $trade->id, 'module' => 'paper']) @include('trading.partials._size_light_tag')</td>
                         <td class="py-2 px-3">{{ $lbs[$trade->interval] ?? $trade->interval }}</td>
                         <td class="py-2 px-3">
                             <span style="color: {{ $trade->side === 'long' ? 'var(--color-profit)' : 'var(--color-loss)' }};">
@@ -273,7 +279,7 @@
                         @php $lbs = ['60'=>'H1','120'=>'H2','240'=>'H4','D'=>'D1','1'=>'1m','5'=>'5m','15'=>'15m']; @endphp
                         <tr class="border-b" style="border-color:var(--color-border-soft);">
                             <td class="py-2 px-3" style="color:var(--color-text-primary);">{{ trim(explode('—', $trade->strategy)[0]) }} @include('trades._config_button', ['id' => $trade->id, 'module' => 'paper'])</td>
-                            <td class="py-2 px-3" style="white-space:nowrap;">{{ $trade->symbol }} @include('trades._chart_button', ['id' => $trade->id, 'module' => 'paper'])</td>
+                            <td class="py-2 px-3" style="white-space:nowrap;">{{ $trade->symbol }} @include('trades._chart_button', ['id' => $trade->id, 'module' => 'paper']) @include('trading.partials._size_light_tag')</td>
                             <td class="py-2 px-3">{{ $lbs[$trade->interval] ?? $trade->interval }}</td>
                             <td class="py-2 px-3">
                                 <span style="color: {{ $trade->side === 'long' ? 'var(--color-profit)' : 'var(--color-loss)' }};">

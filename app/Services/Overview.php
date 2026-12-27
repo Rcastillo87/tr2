@@ -165,7 +165,7 @@ final class Overview
 
             return self::row($t, (float) $m['net'], SizeLight::tradeR($m['net'], $m['size'], $t->entry_price, TradeChart::initialSl('paper', $t)), $m['commission'] + $m['funding']);
         }, DB::select('SELECT id, symbol, side, strategy, paper_strategy_config_id AS cfg, entry_price, sl, size, pnl, commission, funding, be_activated, trailing_applied,'
-            . ' vol_widened, tp1_partial_size, tp1_partial_net, tp1_partial_commission, tp1_partial_funding, exit_reason,'
+            . ' vol_widened, exit_reason,'
             . " jsonb_build_object('signal_sl_pct', config_snapshot->'signal_sl_pct', 'sl_pct', config_snapshot->'sl_pct')::text AS config_snapshot,"
             . ' extract(epoch FROM entry_time)::bigint AS entered, extract(epoch FROM exit_time)::bigint AS closed_at'
             . " FROM paper_trades WHERE status = 'closed' AND exit_time >= to_timestamp(?) AT TIME ZONE 'UTC' ORDER BY exit_time, id", [$since]));
