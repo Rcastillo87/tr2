@@ -8,7 +8,6 @@ use App\Support\RealPnl;
 use App\Support\SafeLogBody;
 use App\Support\StrategyLabel;
 use App\Models\BrokerAccount;
-use App\Models\PaperStrategyConfig;
 use App\Models\RealTrade;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -245,73 +244,15 @@ class TradingController extends Controller
             ->orderBy('created_at', 'desc')
             ->get();
 
-        // Agrupar configuraciones activas por backtest_id
-        $allActiveConfigs = PaperStrategyConfig::active()->with('backtest')->get();
-        
-        $groupedConfigs = $allActiveConfigs->groupBy(function($config) {
-            return $config->backtest_id ?? 'config_' . $config->id;
-        })->map(function($group) {
-            $first = $group->first();
-            $backtest = $first->backtest;
-            
-            // Símbolos del backtest
-            $symbols = $backtest 
-                ? (is_array($backtest->symbols) ? $backtest->symbols : json_decode($backtest->symbols, true))
-                : [$first->symbol];
-            
-            $interval = $backtest ? $backtest->interval : $first->interval;
-            // p161 (D-96): el nombre va solo; monedas y temporalidad en la segunda línea de la tarjeta
-            $displayName = trim(explode(' — ', $first->display_name)[0]);
-            
-            // Extraer métricas del backtest de forma segura
-            $m = $backtest->metrics ?? [];
-            
-            return [
-                'id' => $first->id,
-                'config_ids' => $group->pluck('id')->toArray(),
-                // p163 (D-98): monedas donde esta configuración es la ★ preferida para Real (D-85)
-                'preferred' => $group->filter(fn ($c) => (bool) $c->preferred)->pluck('symbol')->map(fn ($s) => (string) $s)->values()->all(),
-                'display_name' => $displayName,
-                'backtest' => $backtest,
-                'symbols' => $symbols,
-                'coins' => $group->pluck('symbol')->map(fn ($s) => (string) $s)->unique()->values()->all(),   // p206: las que se suscriben
-                'interval' => $interval,
-                'months' => $backtest->months ?? 0,
-                'params' => $backtest->config_params ?? [],
-                'metrics' => [
-                    'win_rate' => (float)($m['win_rate'] ?? 0),
-                    'sharpe_ratio' => (float)($m['sharpe_ratio'] ?? 0),
-                    'profit_factor' => (float)($m['profit_factor'] ?? 0),
-                    'avg_monthly_pnl' => (float)($m['avg_monthly_pnl'] ?? 0),
-                    'consist_pct' => (float)($m['consist_pct'] ?? 0),
-                    'total_trades' => (int)($m['total_trades'] ?? 0),
-                ],
-            ];
-        })->values();
-
-        // p161 (D-96): tarjetas del Historial (SavedBacktests) para la lista y el modal, en una sola pasada (sin N+1)
+        // p161 (D-96): tarjetas del Historial (SavedBacktests) de las suscritas, en una sola pasada (sin N+1). Las demás se piden al
+        // abrir la ventana del plan (p210: RiskPlanController)
         $cards = app(\App\Services\SavedBacktests::class)->cardsByIds(
-            $accounts->flatMap(fn ($a) => $a->subscriptions->map(fn ($s) => $s->paperStrategyConfig?->backtest_id))
-                ->merge($groupedConfigs->map(fn ($g) => $g['backtest']?->id))->filter()->unique()->all());
-        // p163 (D-98): modal por moneda (A → Z) y luego prioridad (★ primero), como la lista de suscripciones
-        $groupedConfigs = $groupedConfigs->sort(fn ($a, $b) => \App\Support\CoinPriorityOrder::compare($a, $b))->values();
-
-        $availableConfigsByAccount = [];
-        $subscribedByAccount = $accounts->mapWithKeys(fn ($a) => [
-            $a->id => $a->subscriptions->pluck('paper_strategy_config_id')->filter()->toArray(),
-        ]);
-
-        foreach ($accounts as $account) {
-            $subscribedIds = $subscribedByAccount[$account->id];
-            $availableConfigsByAccount[$account->id] = $groupedConfigs->filter(function($group) use ($subscribedIds) {
-                $intersect = array_intersect($group['config_ids'], $subscribedIds);
-                return empty($intersect);
-            })->values();
-        }
+            $accounts->flatMap(fn ($a) => $a->subscriptions->map(fn ($s) => $s->paperStrategyConfig?->backtest_id))->filter()->unique()->all());
+        $costs = \App\Services\RiskPlan::allCosts();
 
         return view('trading.accounts', [
             'accounts' => $accounts,
-            'availableConfigsByAccount' => $availableConfigsByAccount,
+            'plans' => $accounts->mapWithKeys(fn ($a) => [$a->id => \App\Services\RiskPlan::panel($a, $costs)]),   // p210 (D-137)
             'cards' => $cards,
             'canCreateDemo' => $user->canCreateDemoAccounts(),
             'risk' => app(\App\Services\RiskLimits::class)->summary($accounts),

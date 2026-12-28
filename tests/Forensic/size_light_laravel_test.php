@@ -87,11 +87,11 @@ if (class_exists($L, false) && method_exists($L, 'autoWindow')) {
     $check('W8: existe SizeLight::autoWindow', false);
 }
 // p207: los campos y su confirmación son partials compartidos con Paper; el controlador usa rules() y fromForm()
-$form = $read('resources/views/trading/partials/risk_limits.blade.php') . $read('resources/views/partials/_size_light_fields.blade.php') . $read('resources/views/partials/_size_light_js.blade.php');
+$form = $read('resources/views/trading/partials/plan_modal.blade.php') . $read('resources/views/trading/partials/plan_panel.blade.php') . $read('resources/views/paper-trading/_size_form.blade.php') . $read('resources/views/partials/_size_light_fields.blade.php') . $read('resources/views/partials/_size_light_js.blade.php');
 $v8 = $form;
 $m8 = $read('database/sql-migrations/2026_12_24_03_size_light_auto.up.sql');
 $check('W8: Editar con automático / manual (escribir el número pasa a manual); se valida y se guarda',
-    substr_count($v8, 'type="radio" name="size_light_auto"') === 2 && str_contains($v8, "SizeLight::autoText(\$r['light_pace'] ?? null)")
+    substr_count($v8, 'type="radio" name="size_light_auto"') === 2 && str_contains($v8, '<span data-auto-text>{{ $autoText }}</span>') && str_contains($v8, "SizeLight::autoText(\$r['light_pace'] ?? null)")
     && str_contains($v8, "'window' => \$account->size_light_window ??") && str_contains($v8, 'value="{{ $window }}"')
     && $L::rules()['size_light_auto'] === ['required', 'boolean'] && $L::fromForm(['size_light_auto' => '0', 'size_light_window' => '30', 'size_light_up_r' => '2', 'size_light_up_mult' => '1.555', 'size_light_down_mult' => 0.5])
         === ['size_light_enabled' => false, 'size_light_auto' => false, 'size_light_window' => 30, 'size_light_up_r' => 2.0, 'size_light_up_mult' => 1.56, 'size_light_down_mult' => 0.5]);
@@ -132,17 +132,16 @@ $check('W3: una consulta para todas las cuentas, con la misma lectura del motor 
 
 // ── W3b (p194)
 $list = $read('resources/views/trading/partials/subscriptions_list.blade.php');
-$check('W3b: «Si todas abren a la vez» lleva el semáforo de la cuenta (también al refrescar la lista sin recargar)',
-    str_contains($list, "\$light = \$risk[\$account->id]['light'] ?? \\App\\Services\\RiskLimits::light(\$account);")
-    && str_contains($list, "\$ifAllNow = round(\$ifAll * \$light['mult'], 2);") && str_contains($list, 'RealRisk::fmt($ifAllNow) }}</b> de la cuenta')
-    && str_contains($rl, 'use App\Models\BrokerAccount;') && str_contains($rl, 'public static function light(BrokerAccount $a): array'));
+$check('W3b: «Si todas abren a la vez» lleva el semáforo de la cuenta ',
+    str_contains($list, "\$light = \$risk[\$account->id]['light'];")
+    && str_contains($list, "\$ifAllNow = round(\$ifAll * \$light['mult'], 2);") && str_contains($list, 'RealRisk::fmt($ifAllNow) }}</b> de la cuenta'));
 
 // ── W4
-$ctl = $read('app/Http/Controllers/BrokerAccountController.php');
+$ctl = $read('app/Http/Controllers/RiskPlanController.php');
 $check('W4: guardar valida los rangos de SizeLight::LIMITS y guarda los cinco ajustes',
     $L::rules()['size_light_window'] === ['required', 'integer', 'min:5', 'max:100'] && $L::rules()['size_light_down_mult'] === ['required', 'numeric', 'min:0.1', 'max:1']
-    && str_contains($ctl, '] + SizeLight::rules() + BlackLight::rules(), BlackLight::MESSAGES, [') && str_contains($ctl, '$lightForm = SizeLight::fromForm($validated);') && str_contains($ctl, '] + $lightForm + BlackLight::'));
-$check('W4: el mensaje dice si quedó encendido (con sus valores) o apagado', str_contains($ctl, 'SizeLight::savedText($lightForm, $looks)')
+    && str_contains($ctl, '] + SizeLight::rules() + BlackLight::rules(), BlackLight::MESSAGES + [') && str_contains($ctl, '$light = SizeLight::fromForm($v);') && str_contains($ctl, '] + $light + BlackLight::fromForm($v));'));
+$check('W4: el mensaje dice si quedó encendido (con sus valores) o apagado', str_contains($ctl, 'SizeLight::savedText($light, $looks)')
     && $L::savedText(['size_light_enabled' => true, 'size_light_auto' => true, 'size_light_up_r' => 2.0, 'size_light_up_mult' => 1.5, 'size_light_down_mult' => 0.5], 25)
         === 'semáforo encendido (automático, últimas 25: ≥ +2 → ×1,5, en negativo → ×0,5)' && $L::savedText(['size_light_enabled' => false], 25) === 'semáforo apagado (riesgo normal)');
 
@@ -154,7 +153,7 @@ $check('W5: cuadro «Semáforo de tamaño» en Editar con casilla y los cuatro v
     && str_contains($v, 'name="size_light_enabled" value="1" data-was="{{ $lc[\'enabled\'] ? \'1\' : \'0\' }}" @checked($lc[\'enabled\'])')
     && str_contains($v, 'name="size_light_window"') && str_contains($v, 'name="size_light_up_r"') && str_contains($v, 'name="size_light_up_mult"')
     && str_contains($v, 'name="size_light_down_mult"'));
-$check('W5: encender o apagar pide confirmación (cambiar solo números, no)', str_contains($v, 'onsubmit="return confirmSizeLight(event, this)"')
+$check('W5: en Paper, encender o apagar pide confirmación (cambiar solo números, no); en Real lo muestra el resumen del plan', str_contains($v, 'onsubmit="return confirmSizeLight(event, this)"')
     && str_contains($v, "cb.checked === (cb.dataset.was === '1')") && str_contains($v, "'¿Encender el semáforo de tamaño?' : '¿Apagar el semáforo de tamaño?'")
     && str_contains($v, "f.dataset.ok = '1';"));
 

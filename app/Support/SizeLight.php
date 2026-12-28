@@ -4,7 +4,7 @@ namespace App\Support;
 
 /**
  * p186 (dueño 23-dic, D-115): SEMÁFORO DE TAMAÑO por cuenta de Real. La misma regla del motor
- * (python-engine/trading/size_light.py), para mostrar en «Límites de riesgo» en qué escalón va cada cuenta:
+ * (python-engine/trading/size_light.py), para mostrar en el plan de riesgo en qué escalón va cada cuenta:
  * suma de las últimas `window` operaciones cerradas en «veces lo arriesgado» (R = neto ÷ (tamaño inicial × distancia al
  * SL inicial)); ≥ up_r → riesgo × up_mult; < 0 → × down_mult; en medio → ×1. Mientras junta `window` cerradas decide
  * con las últimas WARMUP (p194, D-119); con menos de esas, ×1. Puro: se prueba sin base.

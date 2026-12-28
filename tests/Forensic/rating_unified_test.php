@@ -132,7 +132,7 @@ $check('D3: historial y Estrategias: siempre la fórmula vigente', str_contains(
 // p161 (D-96): Cuentas (modal y suscripciones) usa las filas del Historial (SavedBacktests::cardsByIds -> rating()), sin copias
 $card = $read('resources/views/trading/partials/_config_card.blade.php');
 $check('D4: Real (agregar configuración y suscripciones) con la fórmula única del Historial',
-    str_contains($read($files[2]), 'public function cardsByIds(') && str_contains($read($files[5]), '->cardsByIds(')
+    str_contains($read($files[2]), 'public function cardsByIds(') && str_contains($read('app/Services/RiskPlan.php'), '->cardsByIds(')
     && str_contains($read('app/Http/Controllers/TradingController.php'), "app(\\App\\Services\\SavedBacktests::class)->cardsByIds(")
     && str_contains($card, "\$rating = (float) (\$r['rating'] ?? 0);") && ! str_contains($read($files[4]) . $read($files[5]) . $card, 'RatingHelper::from'));
 $check('D5: búsqueda (por moneda: PF, retorno, DD, meses, operaciones) y la config de Paper/Real (star_rating)',

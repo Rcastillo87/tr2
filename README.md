@@ -147,7 +147,7 @@ Tick cada minuto (`PaperTradingTickJob`, único). Misma estrategia, comisión, s
 - **Cierre parcial en el TP** (D-73): orden límite «solo reducir» al precio del TP; con «trailing solo para el resto», el trailing nativo se arma cuando la parte se llena (D-82).
 - **Suscripciones siguen a Paper** (D-69): implementar en Paper no agrega nada a Real; el dueño elige en «Agregar configuración». **Prioridad en Real** (D-85): si dos suscripciones de la misma moneda dan señal a la vez, abre la marcada con ★ en el Historial. El inversionista no ve nombres de estrategias (D-71, D-72).
 - **Cerrar a mano** (D-95): botón «Cerrar» en las operaciones `open` de `/trading`; cierra toda la posición en Bybit con la lógica de siempre (`POST /v1/real/close-trade`, turno exclusivo de la cuenta), motivo `manual_close`, auditado; la suscripción sigue activa.
-- **Límites de riesgo por cuenta** (pérdida máxima del mes y trades abiertos; pausa de 1–30 días al llegar a la pérdida máxima y opción «sin límite», D-66), editables por el dueño en `/trading/accounts`. **Avisos de broker** (`broker_events`) en la campana del dueño.
+- **Plan de riesgo por cuenta** (D-137, `/trading/accounts`): tope de pérdida del mes, suscripciones con su riesgo (la suma de lo que gasta cada una no pasa del tope), semáforo de tamaño y semáforo negro. Pausa de 1–30 días al llegar al tope y máximo de trades abiertos (D-66). **Avisos de broker** (`broker_events`) en la campana del dueño.
 
 ### Data Collector (`/collector`)
 - 12 monedas (BTC, ETH, SOL, XRP, ZEC, HYPE, ENA, DOGE, SUI, NEAR, 1000PEPE, LINK) × 1m, 5m, 15m, 1h, 2h, 4h, 1D = **84 series**, historia desde 2024-06-01 (BNB estuvo desactivada y volvió en diciembre: la lista vigente es la de `/collector`).
@@ -335,7 +335,7 @@ En `tests/Forensic/`. Las `.py` se corren desde `python-engine/` (`venv/bin/pyth
 | `bars_order_test.py [--db]` | Velas en orden: la base las entrega ordenadas (sin avisos `[BARS]`) en backtest, vivo y collector |
 | `filters_v2_test.py` | Regímenes permitidos y tendencia de BTC: exactos, sin mirar al futuro, sin datos no opera |
 | `funding_test.py` | Funding pesimista en los bordes |
-| `risk_limits_test.py`, `risk_limits_laravel_test.php` | Límites de riesgo por cuenta |
+| `risk_limits_test.py`, `risk_limits_laravel_test.php`, `risk_plan_test.php`, `risk_plan_db_test.php` | Límites y plan de riesgo por cuenta (las que usan base, solo en una que termine en «test») |
 | `broker_events_test.py`, `broker_events_drain_test.php`, `broker_event_messages_test.php` | Avisos de broker |
 | `bybit_order_idempotency_test.py`, `real_recovery_test.py` | Órdenes idempotentes y recuperación de `pending_open` |
 | `signal_reuse_test.py` | Señal ya operada y hora de salida como el motor (Paper y Real, sondas A y B, paridad con 1m) |
@@ -401,7 +401,7 @@ En `tests/Forensic/`. Las `.py` se corren desde `python-engine/` (`venv/bin/pyth
 
 \* Integración: Laravel + base real dentro de una transacción que se revierte; corren al instalar su parche.
 
-Regresión oficial (113 Python + 81 PHP, al 28-dic, desde p209): lista en `docs/CERTIFICACION_AUDITORIA.md`.
+Regresión oficial (113 Python + 81 PHP, al 28-dic, desde p210): lista en `docs/CERTIFICACION_AUDITORIA.md`.
 
 ---
 

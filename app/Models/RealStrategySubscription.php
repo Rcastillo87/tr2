@@ -23,7 +23,7 @@ class RealStrategySubscription extends Model
     ];
 
     // p178: risk_override_pct es numeric(5,2) (riesgo por operación en Real; sin valor, RealRisk::DEFAULT). Se asigna a mano,
-    // no va en $fillable (store/storeAll no lo reciben del formulario).
+    // no va en $fillable (solo lo escribe App\Services\RiskPlan).
     protected $casts = ['retire_on_close' => 'boolean'];
 
     public function user(): BelongsTo

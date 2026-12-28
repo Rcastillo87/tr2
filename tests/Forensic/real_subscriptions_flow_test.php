@@ -117,7 +117,7 @@ $check('D7: eliminar y pausar con SweetAlert (sin confirm() del navegador)', ! s
     && str_contains($blade, 'onsubmit="return confirmSubDelete(event, @js($subName($sub)))"')   // D-72: etiqueta según el rol
     && str_contains($blade, 'return confirmSubToggle(event, @js($subName($sub))'));
 $check('D8: una que se elimina al cerrar no muestra botones', (bool) preg_match(
-    "/@if \(\\\$row\['state'\] === 'retiring'\)(?:(?!@else).)*Quitada de Paper(?:(?!@else).)*@else/s", $blade));
+    "/@if \(\\\$row\['state'\] === 'retiring'\)(?:(?!@else).)*No abre más(?:(?!@else).)*@else/s", $blade));
 $acc = $read('resources/views/trading/accounts.blade.php');
 $tg = $method($acc, 'confirmSubToggle');
 $check('D9: confirmación de activar avisa la misma moneda (sin «pausará automáticamente») y escapa el nombre',

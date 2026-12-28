@@ -201,7 +201,7 @@ Detalle, pruebas y decisiones en `docs/BITACORA.md`; estado de cada hallazgo en 
 Detalle en `docs/BITACORA.md` (sección «Auditoría del 07-nov»); estado en `docs/CERTIFICACION_AUDITORIA.md`.
 - **Fuentes únicas nuevas (usarlas, no duplicar):** `RealTrade::RECONCILE_STATUSES` (estados que la reconciliación revisa y que bloquean borrar), `App\Support\StrategyLabel` (etiqueta y patrón LIKE escapado), `close_figures()` (cifras de un cierre Real), `_exclusive()` (turno por cuenta en `api/v1/real_trading.py`), `collectors/deletion_log.delete_bars()` (único borrado de velas), `api/internal_auth.py` (clave interna), `StrategyConfigSync::deleteBacktest()` (borrado de backtest), `BacktestPayload::configOverrideError()` (tipos del JSON de la estrategia).
 - **Real:** cierre con la posición ya cerrada en Bybit → closed-pnl, nunca `closed` sin cifras (p33); `pending_open` en la conciliación aunque la cuenta esté pausada (p34); turno exclusivo por cuenta, cierre **reclamado** (`open` → `pending_close` solo si sigue `open`) y UPDATE de estado con el estado esperado (p36); cierre normal liquidado con el closed-pnl (3 intentos; si no, comisión estimada y hora de la orden) y `pnl_pct` neto (p37).
-- **Semáforo de tamaño (D-115, p186):** cada cuenta de Real multiplica el riesgo de la orden según la suma de sus últimas N cerradas en R (N automático según sus suscripciones, D-121, o a mano; mientras las junta, las últimas 5) (≥ +2 → ×1,5; < 0 → ×0,5; si no ×1). Regla única en `trading/size_light.py` y `App\Support\SizeLight`; ajustes por cuenta en «Límites de riesgo». Paper y backtest no lo usan.
+- **Semáforo de tamaño (D-115, p186):** cada cuenta de Real multiplica el riesgo de la orden según la suma de sus últimas N cerradas en R (N automático según sus suscripciones, D-121, o a mano; mientras las junta, las últimas 5) (≥ +2 → ×1,5; < 0 → ×0,5; si no ×1). Regla única en `trading/size_light.py` y `App\Support\SizeLight`; ajustes por cuenta en el plan de riesgo. Paper y backtest no lo usan.
 - **Semáforo negro (D-136, p209):** opcional por cuenta (apagado): no abre cuando Paper va mucho peor de lo normal según los backtests de sus configuraciones (`r_stats`) y vuelve sola.
   Lo decide el motor (`trading/black_light.py`, un motivo más de `entry_limit_reason`) y deja el estado en `python_engine_state`; Laravel solo lo muestra. Paper nunca para.
 - **Paper:** final sin velas de 1m con la serie detenida > 26 h → velas del intervalo con SL primero, vela a vela (p35). Flags booleanos de la estrategia con `as_flag` (p39).
@@ -256,6 +256,9 @@ reglas D-50 a D-66 en `docs/DECISIONES_DUENO.md`.
 - **Análisis:** «no se pudo probar» no es «aprobada» en la protección contra mirar el futuro (D-55); búsqueda: se evalúan
   los 24 meses y solo se guardan configs con ≥ +16 % y 45 operaciones por moneda ganadora (D-89, antes +5 %, D-58); el comparador dice qué versión compara (D-59); DD del
   consolidado = «peor moneda» (D-62).
+- **Plan de riesgo (D-137, p210):** por cuenta, en cuatro pasos (tope del mes, suscripciones con su riesgo, semáforos, resumen). Único camino para agregar, quitar o cambiar el riesgo
+  (`App\Services\RiskPlan`, `RiskPlanController`, `public/js/risk-plan.js`). Gasto de cada una = riesgo × 0,5 × √(operaciones al mes × `r_stats.flat`²); la suma no pasa del tope. Es un cálculo; el
+  freno es la pérdida máxima del mes. La ventana siempre guarda con tope.
 - **Límites de riesgo (D-66):** base = patrimonio total (decisión del dueño); pausa de 1–30 días al llegar a la
   pérdida máxima (empieza en el ciclo, se respeta al cambiar de mes, al reanudar cuenta de cero); «sin límite» en
   pérdida y trades abiertos; interruptor `RISK_LIMIT_OPTIONS_ENABLED` (motor y Laravel).
@@ -315,7 +318,7 @@ Detalle en `docs/BITACORA.md` («Sesión del 30-nov», «Sesión del 02-dic» y 
 - **Búsqueda más rápida (D-127, p200):** lo que depende solo de las velas se calcula una vez (`shared`), sin cambiar pruebas ni resultados; la mejora se midió en local y falta confirmarla en el servidor. Quien toque el motor de backtest
   corre `engine_speed_parity_test` y `search_speed_parity_test`.
 - **Funding en pantalla:** pospuesto hasta que el dueño lo pida (D-90).
-- **Regresión vigente:** 113 Python + 81 PHP (desde p209) (lista en `docs/CERTIFICACION_AUDITORIA.md`).
+- **Regresión vigente:** 113 Python + 81 PHP (desde p210) (lista en `docs/CERTIFICACION_AUDITORIA.md`).
 
 ---
 

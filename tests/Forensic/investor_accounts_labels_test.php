@@ -36,12 +36,11 @@ $check('L3: el título del grupo usa la etiqueta para el inversionista', str_con
 $check('L4: las confirmaciones de pausar y eliminar usan la etiqueta', str_contains($list, 'confirmSubToggle(event, @js($subName($sub)),')
     && str_contains($list, 'confirmSubDelete(event, @js($subName($sub)))') && ! str_contains($list, '@js($sub->strategy)'));
 $acc = $read('resources/views/trading/accounts.blade.php');
-$check('M1: el modal «Agregar configuración» usa la etiqueta para el inversionista', str_contains($acc,
-    "auth()->user()?->isInversionista() ? \\App\\Support\\StrategyLabel::anon(\$group['config_ids'], \$group['symbols'], (string) \$group['interval']) : \$group['display_name']"));
+$check('M1: la ventana del plan usa la etiqueta para el inversionista', str_contains($read('app/Services/RiskPlan.php'), "'name' => \$anon ? StrategyLabel::anon(")
+    && str_contains($read('app/Http/Controllers/RiskPlanController.php'), '$anon = (bool) auth()->user()->isInversionista();'));
 $ctl = $read('app/Http/Controllers/RealStrategySubscriptionController.php');
-// p178: también el mensaje del riesgo en Real (D-109)
-$check('C1: los mensajes de activar, pausar, eliminar y riesgo usan la etiqueta para el inversionista',
-    substr_count($ctl, '$name = $this->label($subscription);') === 3 && ! str_contains($ctl, '"Estrategia \"{$subscription->strategy}\"')
+$check('C1: los mensajes de activar, pausar y eliminar usan la etiqueta para el inversionista',
+    substr_count($ctl, '$name = $this->label($subscription);') === 2 && ! str_contains($ctl, '"Estrategia \"{$subscription->strategy}\"')
     && str_contains($ctl, 'auth()->user()?->isInversionista()'));
 
 echo $fails === 0 ? "TODO OK\n" : "{$fails} FALLOS\n";

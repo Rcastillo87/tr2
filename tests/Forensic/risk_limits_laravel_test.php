@@ -1,6 +1,6 @@
 <?php
 /**
- * Límites de riesgo por cuenta en Laravel: estado (RiskLimits), edición (solo el dueño, dentro de rango) y panel.
+ * Límites de riesgo por cuenta en Laravel: estado (RiskLimits). Editar y el panel: risk_plan_db_test (p210).
  * TODO corre dentro de una transacción que se revierte: no deja cambios.
  * Uso: cd <raíz del proyecto> && php tests/Forensic/risk_limits_laravel_test.php
  */
@@ -11,13 +11,9 @@ require getcwd() . '/vendor/autoload.php';
 $app = require getcwd() . '/bootstrap/app.php';
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 
-use App\Http\Controllers\BrokerAccountController;
 use App\Models\BrokerAccount;
 use App\Services\RiskLimits;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 
 $fails = 0;
 $check = function (string $name, bool $ok, $detail = '') use (&$fails): void {
@@ -67,35 +63,6 @@ try {
         && $r2[$a->id]['state'] === 'ok' && str_contains($r2[$a->id]['note'], 'pendiente'), $r2[$a->id]);
     $check('sin saldo inicial el máximo de abiertos sigue aplicando', $r2[$b->id]['pct'] === null && $r2[$b->id]['state'] === 'full', $r2[$b->id]);
 
-    // Edición: el dueño, dentro de rango
-    Auth::loginUsingId($owner);
-    $ctrl = app(BrokerAccountController::class);
-    $call = function (BrokerAccount $acc, array $data) use ($ctrl) {
-        try {
-            $ctrl->updateLimits(Request::create('/', 'PATCH', $data), $acc);
-        } catch (ValidationException $e) {
-            return 'invalid';
-        } catch (Symfony\Component\HttpKernel\Exception\HttpException $e) {
-            return 'http' . $e->getStatusCode();
-        } catch (Throwable $e) {
-            // back() sin sesión en consola: el guardado ya ocurrió
-        }
-        return 'ok';
-    };
-    $check('dueño guarda 7,5 % y 4 trades', $call($a, ['max_monthly_loss_pct' => '7.5', 'max_open_trades' => '4']) === 'ok'
-        && (float) $a->fresh()->max_monthly_loss_pct === 7.5 && $a->fresh()->max_open_trades === 4, $a->fresh()->only(['max_monthly_loss_pct', 'max_open_trades']));
-    $check('fuera de rango (40 %) -> rechazado', $call($a, ['max_monthly_loss_pct' => '40', 'max_open_trades' => '4']) === 'invalid');
-    $check('no múltiplo de 0,5 (2,3 %) -> rechazado', $call($a, ['max_monthly_loss_pct' => '2.3', 'max_open_trades' => '4']) === 'invalid');
-    $check('0 trades -> rechazado', $call($a, ['max_monthly_loss_pct' => '5', 'max_open_trades' => '0']) === 'invalid');
-    Auth::loginUsingId($other);
-    $check('otro usuario -> 403', $call($a, ['max_monthly_loss_pct' => '20', 'max_open_trades' => '9']) === 'http403'
-        && (float) $a->fresh()->max_monthly_loss_pct === 7.5);
-
-    // Panel
-    $html = view('trading.partials.risk_limits', ['accounts' => $accounts->fresh(), 'risk' => app(RiskLimits::class)->summary($accounts->fresh())])->render();
-    $check('panel: título, estados y formulario por cuenta', str_contains($html, 'Límites de riesgo') && str_contains($html, 'Sin entradas nuevas')
-        && substr_count($html, 'name="max_open_trades"') === 2 && str_contains($html, route('trading.accounts.limits', $a)));
-    $check('ruta PATCH registrada', app('router')->getRoutes()->getByName('trading.accounts.limits')?->methods()[0] === 'PATCH');
     $check('restricción de la DB (max_open_trades 0) -> rechazada', (function () use ($a) {
         try { DB::transaction(fn () => DB::table('broker_accounts')->where('id', $a->id)->update(['max_open_trades' => 0])); return false; }
         catch (Throwable) { return true; }

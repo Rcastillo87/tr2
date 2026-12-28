@@ -53,8 +53,8 @@ $check('N2 listo para guardar', $f === ['black_enabled' => true, 'black_auto' =>
 $check('N2 sin casilla: apagado, y sin números conserva los de la cuenta', BL::fromForm(['black_auto' => '1']) === ['black_enabled' => false, 'black_auto' => true]);
 $check('N2 el mensaje dice cómo quedó', BL::savedText($acc(['black_enabled' => false])) === 'negro apagado' && BL::savedText($acc()) === 'negro encendido (automático)'
     && BL::savedText($acc(['black_auto' => false])) === 'negro encendido (para en −10, vuelve en −5)');
-$ctl = $read('app/Http/Controllers/BrokerAccountController.php');
-$check('N2 se guarda con los límites de la cuenta', str_contains($ctl, 'SizeLight::rules() + BlackLight::rules()') && str_contains($ctl, '$lightForm + BlackLight::fromForm($validated)')
+$ctl = $read('app/Http/Controllers/RiskPlanController.php');
+$check('N2 se guarda con los límites de la cuenta', str_contains($ctl, 'SizeLight::rules() + BlackLight::rules()') && str_contains($ctl, '$light + BlackLight::fromForm($v)')
     && array_diff(['black_enabled', 'black_auto', 'black_stop', 'black_back'], (new BrokerAccount)->getFillable()) === []);
 
 // N3
@@ -80,8 +80,8 @@ $html = fn (array $x, ?array $b) => view('partials._black_light_fields', ['accou
 $off = $html(['black_enabled' => false], $st);
 $on = $html([], $st);
 $check('N5 opcional y explica qué pasa', str_contains($off, 'Opcional') && str_contains($off, '¿Qué pasa si lo activas?') && str_contains($off, 'Lo malo:') && str_contains($off, 'No se cierra nada de golpe'));
-$check('N5 apagado: sin marcar, opciones ocultas, y dice qué haría', preg_match('/value="1" data-was="0"\s+onchange/', $off) === 1 && preg_match('/class="black-opts"\s+hidden/', $off) === 1 && str_contains($off, 'no abriría'));
-$check('N5 encendido: marcado, opciones a la vista, y dice que no abre', preg_match('/data-was="1"\s+checked/', $on) === 1 && preg_match('/class="black-opts"\s+hidden/', $on) === 0 && str_contains($on, '>no abre<'));
+$check('N5 apagado: sin marcar, opciones ocultas, y dice qué haría', preg_match('/name="black_enabled" value="1"\s+onchange/', $off) === 1 && preg_match('/class="black-opts"\s+hidden/', $off) === 1 && str_contains($off, 'no abriría'));
+$check('N5 encendido: marcado, opciones a la vista, y dice que no abre', preg_match('/name="black_enabled" value="1"\s+checked/', $on) === 1 && preg_match('/class="black-opts"\s+hidden/', $on) === 0 && str_contains($on, '>no abre<'));
 $check('N5 sin estado del motor no se rompe', str_contains($html([], null), 'próximo ciclo del motor'));
 $chip = view('trading.partials._size_light_now', ['sizeLights' => [['light' => ['level' => 'up', 'mult' => 1.5, 'total' => 3.0, 'n' => 5, 'have' => 25], 'cfg' => App\Support\SizeLight::DEFAULTS, 'label' => 'X', 'black' => 'Paper hoy va en −11']]])->render();
 $check('N5 en Trading: ⚫ en vez del color del tamaño', str_contains($chip, '⚫ Semáforo negro · no abre') && ! str_contains($chip, '×1,5'));

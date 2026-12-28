@@ -1,4 +1,4 @@
-{{-- p207: campos del semáforo de tamaño (p186, D-115; p196, D-121), los mismos en Real (Límites de riesgo) y en Paper.
+{{-- p207: campos del semáforo de tamaño (p186, D-115; p196, D-121), los mismos en Real (plan de riesgo) y en Paper.
      $lc ajustes, $who «la cuenta» | «Paper», $autoText, $window número a mano, $inputStyle, $base riesgo del ejemplo (0,3). --}}
 @php $sn = fn ($v) => rtrim(rtrim(number_format((float) $v, 3, ',', ''), '0'), ','); @endphp
 <div style="flex-basis:100%; display:flex; flex-direction:column; gap:6px; padding:8px 10px; border-radius:6px; border:1px solid var(--color-border-strong);">
@@ -13,7 +13,7 @@
         <div role="radiogroup" aria-label="Cuántas operaciones mira el semáforo" style="flex-basis:100%; display:flex; flex-direction:column; gap:5px; font-size:11px; color:var(--color-text-secondary);">
             <span style="font-size:10px; color:var(--color-text-muted);">Mirar las últimas</span>
             <label style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                <input type="radio" name="size_light_auto" value="1" @checked($lc['auto'])> <b style="color:var(--color-text-primary);">Automático:</b> {{ $autoText }}
+                <input type="radio" name="size_light_auto" value="1" @checked($lc['auto'])> <b style="color:var(--color-text-primary);">Automático:</b> <span data-auto-text>{{ $autoText }}</span>
             </label>
             <label style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                 <input type="radio" name="size_light_auto" value="0" @checked(! $lc['auto'])> <b style="color:var(--color-text-primary);">Manual:</b>

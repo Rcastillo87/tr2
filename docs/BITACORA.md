@@ -7,30 +7,27 @@
 ---
 
 ## ▶ Próxima sesión (empezar aquí)
-**Estado al 28-dic: `main` = `e344c8f` (p208); p209 (semáforo negro) encima. Sigue p210: el Plan de riesgo por cuenta.** Decisiones
-vigentes: `docs/DECISIONES_DUENO.md` (hasta D-136). Regresión: 113 Python + 81 PHP.
+**Estado al 28-dic: `main` = `70b3df6` (p209, instalado); p210 (Plan de riesgo por cuenta) encima.** Decisiones
+vigentes: `docs/DECISIONES_DUENO.md` (hasta D-137). Regresión: 113 Python + 81 PHP.
 
 **Lo que rige hoy**
-- **Riesgo (D-134):** cada suscripción de Real lleva su riesgo: 0,3 % y 0,6 % en Cruce de Medias Móviles · ZEC · 4 h; una nueva entra con 0,3 % o lo que escriba el
-  usuario. Los 42 backtests, al 1 % (corridos y
+- **Riesgo (D-134):** cada suscripción de Real lleva su riesgo (0,3 % y 0,6 % en Cruce de Medias Móviles · ZEC · 4 h al 28-dic). Se agregan,
+  se quitan y se les cambia el riesgo en el **plan de la cuenta** (D-137, p210): tope de pérdida del mes y una barra que suma lo que gasta cada una. Los 42 backtests, al 1 % (corridos y
   guardados el 26-dic). Paper tiene el suyo, 0,3 % para todas, con su propio semáforo (D-135): **el riesgo del backtest no llega ni a Paper ni a Real**. Las operaciones abiertas antes del cambio (SUI y XRP, 1 %) siguen con el suyo hasta cerrar.
 - **Semáforo (D-115, D-119, D-121):** encendido en todas las cuentas; cuántas mira es automático (11 días de sus suscripciones) y 5 mientras las junta;
-  suma de +2 o más → ×1,5; suma negativa → ×0,5. En Bybit Demo la pérdida del mes y los trades abiertos están «sin límite» (lo eligió el dueño).
+  suma de +2 o más → ×1,5; suma negativa → ×0,5. Bybit Demo: tope del mes 12 % desde p210 (antes «sin límite»); trades abiertos sin límite (lo eligió el dueño).
 - **Semáforo negro (D-136, p209):** opcional por cuenta y apagado. Con él, la cuenta no abre si Paper va mucho peor de lo normal para sus estrategias y vuelve sola.
 - **Estrategias:** las lleva el dueño (D-125); no volver a preguntar por NEAR #65, BNF, BinHV45 ni Ichimoku. En enero él decide «Tendencia con
   cortos» (#14) con el backtest que incluya diciembre (PF ≥ 1,2, diciembre en positivo en la mayoría de las monedas y ganancia en el total) y prueba
   «Ruptura tras compresión» (#15).
 
 **Por hacer**
-0. **p210, Plan de riesgo (aprobado el 28-dic con sus esquemas):** por cuenta, en 4 pasos (cuánto acepto perder al mes → suscripciones y riesgo con una barra → semáforo y
-   negro → resumen), editable sin seguir el orden y con «antes / ahora». Reemplaza «Límites de riesgo» y su ventana de agregar: lo que quede sin uso se borra. La barra
-   **suma** lo de cada suscripción: riesgo × √(operaciones al mes × `r_stats.flat`²) × 0,50; llega al tope 1 de cada 19 meses en el caso duro (1 de 9 con 3 a 5
-   suscripciones). La otra forma, contar cuáles pierden juntas, no pasó la regla. Bybit Demo entra con tope 12 % (decidido con el dueño). `/root/ml_lab/barra.py`.
 1. **Medir la búsqueda rápida en el servidor (p200).** La muestra del instalador (SOL, 4 h, 60 configuraciones, 14.951 operaciones) dio lo mismo pero **sin ganar
    tiempo: 12,3 → 12,1 s**, contra 2,5 a 3,7 veces en local. Causa sin comprobar; sospecha: en esa estrategia pesa el cálculo de las señales, que p200 no
    toca y que la muestra repite mucho (el sorteo combina filtros). Primero comparar `elapsed_s` de la próxima búsqueda con una igual de antes; si no
    mejora, medir cuánto tardan las señales antes de proponer nada.
-2. **Vigilar en vivo:** que la próxima operación de Paper abra con su riesgo y su semáforo (al cierre del 26-dic: 🔴 = 0,15 %; la etiqueta de la operación lo dice);
+2. **Vigilar en vivo:** con cuánto para y vuelve el negro cuando Paper junte 33 cerradas (23 el 28-dic; si el «vuelve» queda muy alto, a mano) y si la barra del plan se parece a lo que
+   pierden los meses malos; que la próxima operación de Paper abra con su riesgo y su semáforo (al cierre del 26-dic: 🔴 = 0,15 %; la etiqueta de la operación lo dice);
    que la próxima operación de Real abra con el semáforo vigente (🔴 = 0,15 %); el primer cierre parcial en Bybit Demo
    (`tp1_partial_order` / `tp1_partial_filled`, libro de ejecuciones `ok`); cuántas señales salta Real por vencidas (`señal vencida` en engine.log).
 3. **Opcional, solo si el dueño lo pide:** base `tr2test` en el servidor (D-65), funding en pantalla (D-90),
@@ -45,6 +42,18 @@ operaciones ni búsquedas anteriores al 02-dic (D-78); los `.env` quedan 664 den
 ## 2026-11-13 (Bogotá) — Validación del Informe Maestro de Auditoría (13-nov)
 
 ## Después del ciclo 6
+
+### Plan de riesgo por cuenta — 28-dic · D-137 · p210 (sin migración; no reinicia el motor)
+- **Pedido del dueño:** empezar por la pérdida máxima tolerable del mes, agregar suscripciones hasta llegar a ese tope, elegir el riesgo por operación (pocas con más o muchas con
+  menos), editar sin repetir todo; «si código obsoleto, se borra». Aprobó los esquemas («procede»).
+- **Pantalla:** el panel «Plan de riesgo» reemplaza «Límites de riesgo»; ventana de cuatro pasos (`plan_modal`, `public/js/risk-plan.js`) que se pide al abrir. Si no cabe: bajar todas, quitar,
+  o entrar con menos riesgo; «Calcular por mí» da el riesgo parejo más alto que cabe. Al editar, «antes / ahora».
+- **La barra** (`App\Services\RiskPlan`): gasto = riesgo × 0,5 × √(operaciones al mes × `flat`²), y se **suma**. Prueba (`/root/ml_lab/barra.py`, regla escrita antes, riesgo fijo): 600 cuentas al azar;
+  como si nada ganara, llegan al tope 1 de cada 19 meses (3 a 5 suscripciones, 1 de 9; 11 a 20, 1 de 167: ahí exagera). Contar cuáles pierden juntas no pasó (1 de 11 con las del 24-dic; se pedía 1 de 12).
+- **Guardar:** todo o nada; el servidor vuelve a sumar y rechaza lo que pase del tope. La que se quita con operación abierta sale al cerrarla; las pausadas cuentan y siguen pausadas.
+- **Datos:** las cuentas «sin límite» de pérdida pasan a tope 12 % (Bybit Demo; el anterior queda en `/root/patches/p210/topes.txt`).
+- **Se quitó:** la ventana «Agregar configuración», «Añadir todas», «Riesgo de todas…», el ✎ de cada moneda, el formulario de límites, sus cinco rutas y métodos, `RealRisk::parse` / `byCoin`,
+  `RiskLimits::light`, seis funciones de JavaScript que ya no usaba nadie y `real_risk_override_test` (lo vigente pasó a `risk_plan_test`). El motor conserva «pérdida sin límite» (D-66), sin uso desde la pantalla.
 
 ### Semáforo negro: Real deja de abrir cuando Paper va muy mal — 28-dic · D-136 · p209 (migración; reinicia el motor)
 - **Pedido del dueño:** otro color, «el negro», para no operar; que lo decida Paper porque nunca para; con cuánto parar y volver, calculado con las estrategias, su win rate y

@@ -7,6 +7,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\PaperTradingController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RealStrategySubscriptionController;
+use App\Http\Controllers\RiskPlanController;
 use App\Http\Controllers\TradingController;
 use App\Http\Controllers\UserManagementController;
 use Illuminate\Support\Facades\Route;
@@ -99,16 +100,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/accounts',                                                 [TradingController::class, 'accounts'])->name('accounts');
         Route::post('/accounts',                                                [BrokerAccountController::class, 'store'])->name('accounts.store');
         Route::patch('/accounts/{account}/toggle-status',                       [BrokerAccountController::class, 'toggleStatus'])->name('accounts.toggle-status');
-        Route::patch('/accounts/{account}/limits',                              [BrokerAccountController::class, 'updateLimits'])->name('accounts.limits');
+        // p210 (D-137): plan de riesgo de la cuenta (tope del mes, suscripciones con su riesgo y semáforos)
+        Route::get('/accounts/{account}/plan',                                  [RiskPlanController::class, 'show'])->name('accounts.plan');
+        Route::patch('/accounts/{account}/plan',                                [RiskPlanController::class, 'save'])->name('accounts.plan.save');
         Route::delete('/accounts/{account}',                                    [BrokerAccountController::class, 'destroy'])->name('accounts.destroy');
 
-        Route::post('/accounts/{account}/subscriptions',                        [RealStrategySubscriptionController::class, 'store'])->name('subscriptions.store');
-        Route::post('/accounts/{account}/subscriptions/all',                    [RealStrategySubscriptionController::class, 'storeAll'])->name('subscriptions.store-all');
         Route::patch('/accounts/{account}/subscriptions/{subscription}/toggle', [RealStrategySubscriptionController::class, 'toggle'])->name('subscriptions.toggle');
         Route::delete('/accounts/{account}/subscriptions/{subscription}',       [RealStrategySubscriptionController::class, 'destroy'])->name('subscriptions.destroy');
-        // p178 (D-109): riesgo por operación en Real, de una suscripción o de todas las de la cuenta
-        Route::patch('/accounts/{account}/subscriptions/risk',                  [RealStrategySubscriptionController::class, 'riskAll'])->name('subscriptions.risk-all');
-        Route::patch('/accounts/{account}/subscriptions/{subscription}/risk',   [RealStrategySubscriptionController::class, 'risk'])->name('subscriptions.risk');
     });
 
     // Perfil

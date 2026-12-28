@@ -250,7 +250,7 @@ namespace {
     $notes = array_map($read, ['resources/views/strategies/form.blade.php', 'resources/views/paper-trading/index.blade.php', 'resources/views/trading/accounts.blade.php']);
     $check('T14 p198: una nota de ayuda plegable en Estrategias, Paper y Cuentas, con las reglas vigentes',
         array_map(fn ($v) => substr_count($v, "@include('partials._help_note'"), $notes) === [1, 1, 1]
-        && str_contains($notes[0], 'no detiene') && str_contains($notes[1], 'también frena sus entradas nuevas en Real') && str_contains($notes[2], 'manda sobre el de la configuración')
+        && str_contains($notes[0], 'no detiene') && str_contains($notes[1], 'también frena sus entradas nuevas en Real') && str_contains($notes[2], 'se hace en')
         && str_contains($read('app/Models/RealStrategySubscription.php'), "whereHas('paperStrategyConfig', fn (\$c) => \$c->where('active', true))"));
 
     echo $fails === 0 ? "\nTODO OK\n" : "\n{$fails} FALLAS\n";

@@ -2,14 +2,13 @@
 
 namespace App\Services;
 
-use App\Models\BrokerAccount;
 use App\Support\SizeLight;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Estado de los límites de riesgo de cada cuenta de broker (lo que muestra el panel «Límites de riesgo» de Trading).
+ * Estado de los límites de riesgo de cada cuenta de broker (lo que muestra el «Plan de riesgo» de Trading › Gestionar cuentas).
  * La misma regla que aplica el motor antes de cada orden (RealTrader.entry_limit_reason):
  *   - pérdida = suma neta de los trades cerrados desde el día 1 (00:00 Bogotá), en % del saldo inicial del mes
  *     (month_start_balance); D-66: tras una pausa, desde que se reanudó y sobre el patrimonio de ese momento;
@@ -109,12 +108,6 @@ final class RiskLimits
         }
 
         return $out;
-    }
-
-    /** p194 (D-119): escalón del semáforo de una sola cuenta. */
-    public static function light(BrokerAccount $a): array
-    {
-        return self::lights([$a])[(int) $a->id]['light'];
     }
 
     /** p195 (D-120): escalón y ajustes del semáforo de varias cuentas, en dos consultas: [id => ['light', 'cfg', 'pace', 'label', 'black' (cómo va Paper si está en negro)]]. */

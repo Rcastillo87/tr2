@@ -7,7 +7,7 @@
 <div class="black-light" style="flex-basis:100%; padding:10px; border-radius:6px; border:1px solid var(--color-border-strong); font-size:11px; line-height:1.55; color:var(--color-text-secondary);">
     <label style="display:flex; align-items:center; flex-wrap:wrap; gap:6px; color:var(--color-text-primary);">
         <input type="hidden" name="black_enabled" value="0">
-        <input type="checkbox" name="black_enabled" value="1" data-was="{{ $account->black_enabled ? '1' : '0' }}" @checked($account->black_enabled)
+        <input type="checkbox" name="black_enabled" value="1" @checked($account->black_enabled)
                onchange="this.closest('.black-light').querySelector('.black-opts').hidden = !this.checked">
         <b>⚫ Semáforo negro</b>
         <span style="padding:0 8px; border-radius:999px; border:1px solid var(--color-border-strong); font-size:10px; color:var(--color-text-secondary);">Opcional</span>

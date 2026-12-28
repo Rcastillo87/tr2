@@ -3,8 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\BrokerAccount;
-use App\Services\BlackLight;
-use App\Support\SizeLight;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
@@ -109,52 +107,6 @@ class BrokerAccountController extends Controller
         return back()->with('status', $account->status === 'active'
             ? "Cuenta {$account->label} activada: operan sus suscripciones activas."
             : "Cuenta {$account->label} pausada: no abre operaciones nuevas y las abiertas se siguen gestionando hasta cerrarse. Cada suscripción conserva su estado.");
-    }
-
-    /** Límites de riesgo de la cuenta: solo el usuario que la conectó. */
-    public function updateLimits(Request $request, BrokerAccount $account)
-    {
-        Gate::authorize('viewRealTrading');
-
-        if ($account->user_id !== auth()->id()) {
-            abort(403);
-        }
-
-        $rl = config('trading.risk_limits');
-        $validated = $request->validate([
-            'max_monthly_loss_pct'  => ['required', 'numeric', "min:{$rl['monthly_loss_min']}", "max:{$rl['monthly_loss_max']}", 'multiple_of:0.5'],
-            'max_open_trades'       => ['required', 'integer', "min:{$rl['open_trades_min']}", "max:{$rl['open_trades_max']}"],
-            // D-66: «sin límite» en cada uno (el número se conserva) y pausa de 1–30 días al llegar a la pérdida máxima
-            'monthly_loss_unlimited' => ['nullable', 'boolean'],
-            'open_trades_unlimited'  => ['nullable', 'boolean'],
-            'loss_pause_days'        => ['nullable', 'integer', 'min:1', 'max:30'],
-            // p186 (D-115): semáforo de tamaño (SizeLight::rules)
-        ] + SizeLight::rules() + BlackLight::rules(), BlackLight::MESSAGES, [
-            'max_monthly_loss_pct' => 'pérdida máxima del mes',
-            'max_open_trades'      => 'trades abiertos máximos',
-            'loss_pause_days'      => 'días de pausa',
-        ] + SizeLight::FIELD_NAMES + BlackLight::FIELD_NAMES);
-
-        $lightForm = SizeLight::fromForm($validated);
-        $lossOn = ! $request->boolean('monthly_loss_unlimited');
-        $openOn = ! $request->boolean('open_trades_unlimited');
-        $days = $validated['loss_pause_days'] ?? null;
-        $account->update([
-            'max_monthly_loss_pct'      => $validated['max_monthly_loss_pct'],
-            'max_open_trades'           => $validated['max_open_trades'],
-            'monthly_loss_enabled'      => $lossOn,
-            'open_trades_limit_enabled' => $openOn,
-            'loss_pause_days'           => $days,
-        ] + $lightForm + BlackLight::fromForm($validated));   // p186 (D-115), p209 (D-136)
-
-        $loss = $lossOn ? 'pérdida del mes −' . ($validated['max_monthly_loss_pct'] + 0) . ' %'
-            . ($days ? ", pausa de {$days} día(s) al llegar" : ', hasta fin de mes al llegar') : 'pérdida sin límite';
-        $open = $openOn ? "{$validated['max_open_trades']} trades abiertos como máximo" : 'trades abiertos sin límite';
-
-        $looks = SizeLight::settings($account, \App\Services\RiskLimits::paces([(int) $account->id])[(int) $account->id]['monthly'] ?? null)['window'];
-        $light = SizeLight::savedText($lightForm, $looks);
-
-        return back()->with('status', "Límites de {$account->label}: {$loss}; {$open}; {$light}; " . BlackLight::savedText($account) . '. Valen desde la próxima orden.');
     }
 
     public function destroy(BrokerAccount $account)

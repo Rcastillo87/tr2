@@ -1,4 +1,4 @@
-{{-- p207: confirmación al encender o apagar el semáforo (Real y Paper); va dentro de un <script> --}}
+{{-- p207: confirmación al encender o apagar el semáforo de Paper (en Real lo muestra el resumen del plan, p210); va dentro de un <script> --}}
 // p186 (D-115): encender o apagar el semáforo pide confirmación; cambiar solo los números, no
 function confirmSizeLight(e, f) {
     const cb = f.querySelector('input[type=checkbox][name=size_light_enabled]');

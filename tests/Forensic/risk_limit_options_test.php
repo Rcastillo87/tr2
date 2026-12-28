@@ -3,7 +3,7 @@
  * D-66 (p111): opciones de los límites de riesgo en Laravel. PHP puro, sin base.
  * - A: App\Services\RiskLimits::evaluate (la regla del panel, la misma del motor): pausa en curso y terminada, conteo
  *   desde que se reanudó, «sin límite» en cada límite, interruptor general, huérfanas en el conteo de abiertos.
- * - B: formulario y validación (BrokerAccountController::updateLimits): checkbox «Sin límite» con su oculto, pausa 1–30.
+ * - B: formulario y validación (RiskPlanController::save, p210): pausa 1–30 y abiertas sin límite.
  * - C: avisos (monthly_limit_reached con la pausa, loss_pause_ended), vigilante y configuración.
  * Uso: cd <raíz del proyecto> && php tests/Forensic/risk_limit_options_test.php
  */
@@ -91,23 +91,20 @@ $check('A15: la pérdida se suma desde el período (si empezó este mes) o desde
     str_contains($svc, "CASE WHEN ?::boolean AND ba.loss_period_start > ?::timestamp AND ba.loss_period_balance > 0")
     && str_contains($svc, "[\$options ? 'true' : 'false', \$since, \$since]"));
 
-$ctl = file_get_contents("{$root}/app/Http/Controllers/BrokerAccountController.php");
-$check('B1: validación: «sin límite» booleanos y pausa entera de 1 a 30 (vacía permitida)',
-    str_contains($ctl, "'monthly_loss_unlimited' => ['nullable', 'boolean']") && str_contains($ctl, "'open_trades_unlimited'  => ['nullable', 'boolean']")
-    && str_contains($ctl, "'loss_pause_days'        => ['nullable', 'integer', 'min:1', 'max:30']"));
-$check('B2: guarda activado = no marcado, conserva el número y la pausa vacía = null',
-    str_contains($ctl, "'monthly_loss_enabled'      => \$lossOn") && str_contains($ctl, "'open_trades_limit_enabled' => \$openOn")
-    && str_contains($ctl, "\$lossOn = ! \$request->boolean('monthly_loss_unlimited')") && str_contains($ctl, "\$days = \$validated['loss_pause_days'] ?? null"));
-$blade = file_get_contents("{$root}/resources/views/trading/partials/risk_limits.blade.php");
-$check('B3: formulario: «Sin límite» en los dos (con su oculto 0) y campo de pausa 1–30',
-    substr_count($blade, '> Sin límite') === 2 && str_contains($blade, '<input type="hidden" name="monthly_loss_unlimited" value="0">')
-    && str_contains($blade, '<input type="hidden" name="open_trades_unlimited" value="0">')
-    && str_contains($blade, 'name="loss_pause_days" value="{{ $r[\'pause_days\'] }}" min="1" max="30"'));
+$ctl = file_get_contents("{$root}/app/Http/Controllers/RiskPlanController.php");
+$check('B1: validación: abiertas «sin límite» y pausa entera de 1 a 30 (vacía permitida)', str_contains($ctl, "'open_trades_unlimited' => ['nullable', 'boolean']")
+    && str_contains($ctl, "'loss_pause_days'       => ['nullable', 'integer', 'min:1', 'max:30']"));
+$check('B2: el plan siempre tiene tope; abiertas activado = no marcado; pausa vacía = null', str_contains($ctl, "'monthly_loss_enabled'      => true,")
+    && str_contains($ctl, "'open_trades_limit_enabled' => ! \$request->boolean('open_trades_unlimited')") && str_contains($ctl, "\$v['loss_pause_days'] ?? null"));
+$blade = file_get_contents("{$root}/resources/views/trading/partials/plan_panel.blade.php");
+$modal = file_get_contents("{$root}/resources/views/trading/partials/plan_modal.blade.php");
+$check('B3: «Más opciones» del plan: pausa 1–30, abiertas y sin límite de abiertas', str_contains($modal, 'name="loss_pause_days" value="{{ $r[\'pause_days\'] }}" min="1" max="30"')
+    && str_contains($modal, 'name="max_open_trades"') && str_contains($modal, 'name="open_trades_unlimited" value="1"'));
 $check('B4b: panel: los dos estados nuevos con su texto (no «Opera normal»)',
     str_contains($blade, "'waiting_baseline' => ['Esperando saldo base · sin entradas nuevas', 'var(--color-neutral)']")
     && str_contains($blade, "'unresolved' => ['Operación sin confirmar · sin entradas nuevas', 'var(--color-neutral)']"));
-$check('B4: panel: «/ sin límite», etiqueta del conteo y estado «En pausa hasta …»',
-    substr_count($blade, '/ sin límite') === 2 && str_contains($blade, "{{ \$r['label'] }}")
+$check('B4: panel: «Sin tope», etiqueta del conteo y estado «En pausa hasta …»',
+    str_contains($blade, '>Sin tope<') && str_contains($blade, "\$r['label'] === 'Mes' ? 'Este mes va'")
     && str_contains($blade, "\$stateLabel = 'En pausa hasta ' . \$r['paused_text'];"));
 preg_match_all('/@(if|endif)\b/', $blade, $m);
 $check('B5: Blade con @if / @endif balanceados', count(array_keys($m[1], 'if')) === count(array_keys($m[1], 'endif')), array_count_values($m[1]));

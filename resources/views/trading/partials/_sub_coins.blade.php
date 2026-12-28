@@ -14,17 +14,11 @@
     <div class="acc-coin {{ $row['state'] }}" data-sub-row="{{ $sub->id }}" data-coin="{{ $sub->symbol }}" data-state="{{ $row['state'] }}">
         @if ($row['state'] === 'retiring')
             <span class="acc-coin-name"><b>{{ $coin }}</b> <span class="acc-st retiring">{{ $row['label'] }}</span>@if($isPref) <span class="acc-pref" title="Preferida de su moneda en Real: si dos dan señal a la vez, abre esta">★ prioridad</span>@endif
-                <span class="sb-sub">Quitada de Paper · su operación sigue hasta el SL/TP</span></span>
+                <span class="sb-sub">No abre más · su operación sigue hasta el SL/TP</span></span>
         @else
             <span class="acc-coin-name"><b>{{ $coin }}</b> <span class="acc-st {{ $row['state'] }}">{{ $row['label'] }}</span>@if($isPref) <span class="acc-pref" title="Preferida de su moneda en Real: si dos dan señal a la vez, abre esta">★ prioridad</span>@endif</span>
             <span class="acc-coin-actions">
-                <form method="POST" action="{{ route('trading.subscriptions.risk', [$account, $sub]) }}" class="inline"
-                      onsubmit="return confirmSubRisk(event, this, @js($subName($sub)), @js($coin), @js(str_replace(' %', '', $riskTxt)))">
-                    @csrf @method('PATCH')
-                    <input type="hidden" name="risk_pct" value="">
-                    <button type="submit" class="acc-mini acc-risk{{ $risk != \App\Support\RealRisk::DEFAULT ? ' own' : '' }}"
-                            title="Riesgo por operación en Real: tócalo para cambiarlo">Riesgo {{ $riskTxt }} ✎</button>
-                </form>
+                <span class="acc-mini acc-risk{{ $risk != \App\Support\RealRisk::DEFAULT ? ' own' : '' }}" title="Riesgo por operación en Real: se cambia en «Editar plan»">Riesgo {{ $riskTxt }}</span>
                 <form method="POST" action="{{ route('trading.subscriptions.toggle', [$account, $sub]) }}" class="inline"
                       onsubmit="return confirmSubToggle(event, @js($subName($sub)), {{ $row['state'] === 'active' ? 'true' : 'false' }}, @js(implode(', ', $row['shares'])))">
                     @csrf @method('PATCH')

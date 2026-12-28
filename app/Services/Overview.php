@@ -345,7 +345,7 @@ final class Overview
             $out[] = ['Datos atrasados:', implode(', ', array_map(fn ($s) => str_replace('USDT', '', $s), array_slice($late, 0, 6))) . (count($late) > 6 ? '…' : '') . '.', 'l'];
         }
         if ($risk && $risk['state'] !== 'ok' && $risk['state'] !== 'full') {
-            $out[] = ['La cuenta no abre operaciones nuevas.', (string) ($risk['note'] ?: 'Mira «Límites de riesgo».'), 'l'];
+            $out[] = ['La cuenta no abre operaciones nuevas.', (string) ($risk['note'] ?: 'Mira el plan de riesgo en Gestionar cuentas.'), 'l'];
         }
         $byId = array_column($subs, null, 'id');
         foreach ($open as $p) {
