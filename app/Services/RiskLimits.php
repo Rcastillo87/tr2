@@ -78,7 +78,8 @@ final class RiskLimits
             ->orderBy('id')->get(['id', 'broker_account_id', 'symbol', 'status'])
             ->groupBy('broker_account_id')->map(fn ($g) => (array) $g->first());
 
-        $lights = self::lights($accounts);   // p186 (D-115)
+        $black = BlackLight::state();                // p209 (D-136)
+        $lights = self::lights($accounts, $black);   // p186 (D-115)
 
         $next = $sinceUtc->copy()->timezone(self::TZ)->addMonth()->locale('es')->isoFormat('D [de] MMMM');
         $out = [];
@@ -99,7 +100,8 @@ final class RiskLimits
                 'period_start_text' => $start ? explode(' ', self::bogota($start))[0] : null,
                 'period_balance'    => $a->loss_period_balance !== null ? (float) $a->loss_period_balance : null,
             ], (float) ($pnl[$a->id] ?? 0), (int) ($open[$a->id] ?? 0), $month, $sinceUtc->getTimestamp(), time(), $options, $next,
-                $unresolved[$a->id] ?? null);
+                $unresolved[$a->id] ?? null, $lights[(int) $a->id]['black']);
+            $out[$a->id]['black'] = $black;
             $l = $lights[(int) $a->id];   // p186 (D-115)
             $out[$a->id]['light_cfg'] = $l['cfg'];
             $out[$a->id]['light'] = $l['light'];
@@ -115,9 +117,10 @@ final class RiskLimits
         return self::lights([$a])[(int) $a->id]['light'];
     }
 
-    /** p195 (D-120): escalón y ajustes del semáforo de varias cuentas, en dos consultas: [id => ['light', 'cfg', 'pace', 'label']]. */
-    public static function lights(iterable $accounts): array
+    /** p195 (D-120): escalón y ajustes del semáforo de varias cuentas, en dos consultas: [id => ['light', 'cfg', 'pace', 'label', 'black' (cómo va Paper si está en negro)]]. */
+    public static function lights(iterable $accounts, ?array $black = null): array
     {
+        $black ??= BlackLight::state();
         $accounts = collect($accounts);
         $ids = $accounts->map(fn ($a) => (int) $a->id)->values()->all();
         $recent = self::recentResults($ids);
@@ -126,7 +129,8 @@ final class RiskLimits
         foreach ($accounts as $a) {
             $pace = $paces[(int) $a->id] ?? null;
             $cfg = SizeLight::settings($a, $pace['monthly'] ?? null);
-            $out[(int) $a->id] = ['pace' => $pace, 'light' => SizeLight::level($recent[(int) $a->id] ?? [], $cfg), 'cfg' => $cfg, 'label' => (string) $a->label];
+            $out[(int) $a->id] = ['pace' => $pace, 'light' => SizeLight::level($recent[(int) $a->id] ?? [], $cfg), 'cfg' => $cfg, 'label' => (string) $a->label,
+                'black' => BlackLight::isOn($a, $black) ? BlackLight::nowText($a, $black)[0] : null];
         }
 
         return $out;
@@ -184,10 +188,10 @@ final class RiskLimits
      * month_balance, loss_enabled, open_enabled, pause_days, paused_until / period_start (segundos Unix) con sus textos
      * en hora de Bogotá, period_balance. $since / $now en segundos Unix; $next = «1 de diciembre». $unresolved = la
      * operación dudosa más antigua de la cuenta (id, symbol, status) o null. El orden es el del motor: pausa, saldo base,
-     * operación dudosa, pérdida máxima, trades abiertos.
+     * operación dudosa, pérdida máxima, trades abiertos, semáforo negro ($black = cómo va Paper si está en negro).
      */
     public static function evaluate(array $a, float $pnl, int $openN, string $month, int $since, int $now, bool $options, string $next,
-                                    ?array $unresolved = null): array
+                                    ?array $unresolved = null, ?string $black = null): array
     {
         $maxLoss = (float) $a['max_loss'];
         $maxOpen = max(1, (int) $a['max_open']);
@@ -212,6 +216,7 @@ final class RiskLimits
                 ? "Pérdida máxima alcanzada: pausa de {$days} día(s) desde el próximo ciclo del motor."
                 : "Pérdida del mes alcanzada: sin entradas hasta el {$next}."],
             $openOn && $openN >= $maxOpen       => ['full', 'Máximo de trades abiertos: abre de nuevo al cerrarse uno.'],
+            $black !== null                     => ['black', "{$black}. No abre operaciones nuevas hasta que Paper mejore; las abiertas siguen con su SL y su TP."],   // p209
             default                             => ['ok', ''],
         };
         $off = array_filter([$lossOn || $maxLoss <= 0 ? null : 'pérdida del mes', $openOn ? null : 'trades abiertos']);

@@ -79,7 +79,7 @@ $r = $ev($acc(['pause_days' => 3, 'paused_until' => $now + 60, 'paused_until_tex
     ['id' => 1, 'symbol' => 'X', 'status' => 'orphaned']);
 $check('A19: la pausa va primero (como el motor)', $r['state'] === 'paused', $r['state']);
 $check('A20b: el panel le pasa a la regla la operación dudosa de cada cuenta',
-    str_contains(file_get_contents("{$root}/app/Services/RiskLimits.php"), "\$unresolved[\$a->id] ?? null);"));
+    str_contains(file_get_contents("{$root}/app/Services/RiskLimits.php"), "\$unresolved[\$a->id] ?? null, \$lights"));
 $check('A20: la consulta de operaciones dudosas usa la regla del motor (orphaned o pending_open de más de 3 min)',
     str_contains($svc_src = file_get_contents("{$root}/app/Services/RiskLimits.php"), "->where('status', 'orphaned')->orWhere(fn (\$p) => \$p->where('status', 'pending_open')")
     && str_contains($svc_src, 'RealTrade::PENDING_OPEN_STALE_MIN'));

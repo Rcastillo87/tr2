@@ -202,6 +202,8 @@ Detalle en `docs/BITACORA.md` (sección «Auditoría del 07-nov»); estado en `d
 - **Fuentes únicas nuevas (usarlas, no duplicar):** `RealTrade::RECONCILE_STATUSES` (estados que la reconciliación revisa y que bloquean borrar), `App\Support\StrategyLabel` (etiqueta y patrón LIKE escapado), `close_figures()` (cifras de un cierre Real), `_exclusive()` (turno por cuenta en `api/v1/real_trading.py`), `collectors/deletion_log.delete_bars()` (único borrado de velas), `api/internal_auth.py` (clave interna), `StrategyConfigSync::deleteBacktest()` (borrado de backtest), `BacktestPayload::configOverrideError()` (tipos del JSON de la estrategia).
 - **Real:** cierre con la posición ya cerrada en Bybit → closed-pnl, nunca `closed` sin cifras (p33); `pending_open` en la conciliación aunque la cuenta esté pausada (p34); turno exclusivo por cuenta, cierre **reclamado** (`open` → `pending_close` solo si sigue `open`) y UPDATE de estado con el estado esperado (p36); cierre normal liquidado con el closed-pnl (3 intentos; si no, comisión estimada y hora de la orden) y `pnl_pct` neto (p37).
 - **Semáforo de tamaño (D-115, p186):** cada cuenta de Real multiplica el riesgo de la orden según la suma de sus últimas N cerradas en R (N automático según sus suscripciones, D-121, o a mano; mientras las junta, las últimas 5) (≥ +2 → ×1,5; < 0 → ×0,5; si no ×1). Regla única en `trading/size_light.py` y `App\Support\SizeLight`; ajustes por cuenta en «Límites de riesgo». Paper y backtest no lo usan.
+- **Semáforo negro (D-136, p209):** opcional por cuenta (apagado): no abre cuando Paper va mucho peor de lo normal según los backtests de sus configuraciones (`r_stats`) y vuelve sola.
+  Lo decide el motor (`trading/black_light.py`, un motivo más de `entry_limit_reason`) y deja el estado en `python_engine_state`; Laravel solo lo muestra. Paper nunca para.
 - **Paper:** final sin velas de 1m con la serie detenida > 26 h → velas del intervalo con SL primero, vela a vela (p35). Flags booleanos de la estrategia con `as_flag` (p39).
 - **Configs:** identidad por id en rename, borrado de estrategia y filtros (p38); borrar un backtest se bloquea con Paper abierto o Real por reconciliar y deja auditoría `deleted` con la identidad en `new_params.deleted` (FK `SET NULL`, p40b).
 - **Backtest y búsqueda:** `ready_for_paper` = métricas (`passed`) **y** calidad (`quality_ok`: sin slippage 0, comisión menor que la taker, falta de funding ni velas incompletas) (p42); tramos en/fuera de muestra sin trades que cruzan el corte y al capital inicial (p43); JSON de la estrategia validado por tipos (p45).
@@ -313,7 +315,7 @@ Detalle en `docs/BITACORA.md` («Sesión del 30-nov», «Sesión del 02-dic» y 
 - **Búsqueda más rápida (D-127, p200):** lo que depende solo de las velas se calcula una vez (`shared`), sin cambiar pruebas ni resultados; la mejora se midió en local y falta confirmarla en el servidor. Quien toque el motor de backtest
   corre `engine_speed_parity_test` y `search_speed_parity_test`.
 - **Funding en pantalla:** pospuesto hasta que el dueño lo pida (D-90).
-- **Regresión vigente:** 112 Python + 80 PHP (desde p207) (lista en `docs/CERTIFICACION_AUDITORIA.md`).
+- **Regresión vigente:** 113 Python + 81 PHP (desde p209) (lista en `docs/CERTIFICACION_AUDITORIA.md`).
 
 ---
 
@@ -321,6 +323,7 @@ Detalle en `docs/BITACORA.md` («Sesión del 30-nov», «Sesión del 02-dic» y 
 
 | Error | Regla |
 |---|---|
+| Los estudios del 23 al 28-dic tomaron R = `pnl` ÷ 100, pero el backtest arriesga un % del saldo que va creciendo: inflaba lo reciente de las que más ganan | R = `pnl_pct` ÷ riesgo por operación; la pérdida promedio tiene que quedar cerca de 1. Si no, el estudio está mal |
 | C5-03: la auditoría marcó como «defecto» una decisión de diseño (evaluar 24 meses en la búsqueda) y se propuso cambiarla como si fuera un arreglo | Clasificar cada punto del informe: **defecto** (contradice una decisión, dato equivocado o riesgo de dinero/datos → arreglo recomendado), **sugerencia** (cambia algo que funciona como el dueño decidió → opción con pros y contras, decide el dueño, sin recomendarla como arreglo) o **refutado**. Buscar primero en DECISIONES si el punto ya está decidido. |
 | La reparación de código guardado (VWAP, p80) cambió estrategia y configs pero no los backtests guardados, y daba por verificada una config con 0 velas | Una reparación de código cubre TODAS las copias (`strategies`, `paper_strategy_configs.params`, `backtests.config_params` y `strategy_snapshot`, que es lo que copia «Implementar en Paper»), exige una cobertura mínima por config y lista una por una las verificadas, omitidas y pendientes (C5-05). |
 | Las pruebas con base de la regresión del instalador corrían contra PRODUCCIÓN (el motor carga su `.env` al importarse, p92; la de p82 creaba y borraba datos falsos en cada instalación) | Toda prueba que usa PostgreSQL pasa por `tests/Forensic/test_db.py` (`require_test_db` / `test_dsn`): solo una base cuyo nombre termina en «test»; `test_db_guard_static_test` lo vigila. Las pruebas PHP que arrancan Laravel se corren a mano y siempre en una transacción revertida (D-56). |

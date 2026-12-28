@@ -14,6 +14,17 @@ def counted_trades(trades: list[dict]) -> list[dict]:
     return [t for t in trades if t.get('exit_reason') != END_OF_DATA]
 
 
+def r_stats(trades: list[dict], risk_pct: float) -> dict | None:
+    """p209 (D-136): resultado por operación en veces lo arriesgado (R = % del saldo al abrir ÷ riesgo por operación): n, avg, sd y flat
+    (cuánto se mueve si dejara de ganar: los aciertos achicados hasta promedio cero, las pérdidas enteras). None sin operaciones."""
+    rs = np.array([t['pnl_pct'] for t in counted_trades(trades)], dtype=float) / float(risk_pct or 1.0)
+    if not len(rs):
+        return None
+    up, down = rs[rs > 0].sum(), -rs[rs <= 0].sum()
+    flat = np.where(rs > 0, rs * (min(1.0, down / up) if up > 0 else 1.0), rs)
+    return {'n': len(rs), 'avg': round(float(rs.mean()), 4), 'sd': round(float(rs.std()), 4), 'flat': round(float(np.sqrt((flat ** 2).mean())), 4)}
+
+
 def calculate_metrics(trades: list[dict], initial_balance: float = 10000.0) -> dict:
     """
     Calcula métricas de rendimiento a partir de una lista de trades cerrados (sin el 'end_of_data': D-35).

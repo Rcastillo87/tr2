@@ -97,6 +97,7 @@ class BacktestingController extends Controller
         $warnings = [];
         $totalTrades = 0;
         $tradesBySymbol = [];
+        $rStats = [];
         $closedAtEnd = 0;
         $totalWins = 0;
         $totalPnl = 0;
@@ -212,6 +213,7 @@ class BacktestingController extends Controller
                 $atEnd = (int) ($res['closed_at_end'] ?? 0);
                 $closedAtEnd += $atEnd;
                 $tradesBySymbol[$sym] = max(0, (int) ($agg['total_trades'] ?? 0) - $atEnd);
+                $rStats[$sym] = $agg['r_stats'] ?? null;   // p209 (D-136)
                 $totalWins += $agg['winning_trades'] ?? 0;
                 $totalPnl += $agg['total_return_pct'] ?? 0;
                 $grossProfit += (float) ($agg['gross_profit'] ?? 0);
@@ -306,6 +308,7 @@ class BacktestingController extends Controller
                     'max_drawdown_floating_pct' => $maxDdFloat,
                     'trades_by_symbol' => $tradesBySymbol,
                     'closed_at_end' => $closedAtEnd,
+                    'r_stats' => array_filter($rStats),
                 ]
             ]
         ];

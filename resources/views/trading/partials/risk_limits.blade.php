@@ -5,6 +5,7 @@
     $rl = config('trading.risk_limits');
     $stateStyle = ['ok' => ['Opera normal', 'var(--color-profit)'], 'full' => ['Sin entradas nuevas', 'var(--color-neutral)'], 'blocked' => ['Bloqueada', 'var(--color-loss)'], 'paused' => ['En pausa', 'var(--color-neutral)'],
                    'waiting_baseline' => ['Esperando saldo base · sin entradas nuevas', 'var(--color-neutral)'],   // C6-02 (D-51)
+                   'black' => ['⚫ Semáforo negro · sin entradas nuevas', 'var(--color-neutral)'],   // p209 (D-136)
                    'unresolved' => ['Operación sin confirmar · sin entradas nuevas', 'var(--color-neutral)']];   // C6-02 (D-50)
     $inputStyle = 'padding:5px 8px; border-radius:6px; border:1px solid var(--color-border-strong); background:var(--color-surface-raised); color:var(--color-text-primary); font-size:12px;';
 @endphp
@@ -87,6 +88,7 @@
                 {{-- p186 (D-115): semáforo de tamaño; los mismos campos en Paper (p207) --}}
                 @include('partials._size_light_fields', ['lc' => $lc, 'who' => 'la cuenta', 'inputStyle' => $inputStyle,
                     'autoText' => \App\Support\SizeLight::autoText($r['light_pace'] ?? null), 'window' => $account->size_light_window ?? \App\Support\SizeLight::DEFAULTS['window']])
+                @include('partials._black_light_fields', ['black' => $r['black']])
                 <button type="submit" style="font-size:11px; font-weight:600; padding:6px 14px; border-radius:6px; border:none; background:var(--color-info); color:#fff;">Guardar</button>
                 <button type="button" onclick="toggleRiskEdit({{ $account->id }})" style="font-size:11px; padding:6px 12px; border-radius:6px; border:1px solid var(--color-border-strong); background:transparent; color:var(--color-text-secondary);">Cancelar</button>
                 <div style="flex-basis:100%; font-size:10px; color:var(--color-text-muted);">Pausa vacía = sin entradas nuevas hasta fin de mes. Con «Sin límite» marcado, el número y la pausa se ignoran (se guardan para cuando lo vuelvas a activar).</div>

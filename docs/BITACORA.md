@@ -7,8 +7,8 @@
 ---
 
 ## ▶ Próxima sesión (empezar aquí)
-**Estado al cierre del 26-dic: `main` = `089ed06` (p207, instalado y motor reiniciado); p208 encima, solo documentos.** Decisiones
-vigentes: `docs/DECISIONES_DUENO.md` (hasta D-135). Regresión: 112 Python + 80 PHP.
+**Estado al 28-dic: `main` = `e344c8f` (p208); p209 (semáforo negro) encima. Sigue p210: el Plan de riesgo por cuenta.** Decisiones
+vigentes: `docs/DECISIONES_DUENO.md` (hasta D-136). Regresión: 113 Python + 81 PHP.
 
 **Lo que rige hoy**
 - **Riesgo (D-134):** cada suscripción de Real lleva su riesgo: 0,3 % y 0,6 % en Cruce de Medias Móviles · ZEC · 4 h; una nueva entra con 0,3 % o lo que escriba el
@@ -16,11 +16,16 @@ vigentes: `docs/DECISIONES_DUENO.md` (hasta D-135). Regresión: 112 Python + 80 
   guardados el 26-dic). Paper tiene el suyo, 0,3 % para todas, con su propio semáforo (D-135): **el riesgo del backtest no llega ni a Paper ni a Real**. Las operaciones abiertas antes del cambio (SUI y XRP, 1 %) siguen con el suyo hasta cerrar.
 - **Semáforo (D-115, D-119, D-121):** encendido en todas las cuentas; cuántas mira es automático (11 días de sus suscripciones) y 5 mientras las junta;
   suma de +2 o más → ×1,5; suma negativa → ×0,5. En Bybit Demo la pérdida del mes y los trades abiertos están «sin límite» (lo eligió el dueño).
+- **Semáforo negro (D-136, p209):** opcional por cuenta y apagado. Con él, la cuenta no abre si Paper va mucho peor de lo normal para sus estrategias y vuelve sola.
 - **Estrategias:** las lleva el dueño (D-125); no volver a preguntar por NEAR #65, BNF, BinHV45 ni Ichimoku. En enero él decide «Tendencia con
   cortos» (#14) con el backtest que incluya diciembre (PF ≥ 1,2, diciembre en positivo en la mayoría de las monedas y ganancia en el total) y prueba
   «Ruptura tras compresión» (#15).
 
 **Por hacer**
+0. **p210, Plan de riesgo (aprobado el 28-dic con sus esquemas):** por cuenta, en 4 pasos (cuánto acepto perder al mes → suscripciones y riesgo con una barra → semáforo y
+   negro → resumen), editable sin seguir el orden y con «antes / ahora». Reemplaza «Límites de riesgo» y su ventana de agregar: lo que quede sin uso se borra. La barra
+   **suma** lo de cada suscripción: riesgo × √(operaciones al mes × `r_stats.flat`²) × 0,50; llega al tope 1 de cada 19 meses en el caso duro (1 de 9 con 3 a 5
+   suscripciones). La otra forma, contar cuáles pierden juntas, no pasó la regla. Bybit Demo entra con tope 12 % (decidido con el dueño). `/root/ml_lab/barra.py`.
 1. **Medir la búsqueda rápida en el servidor (p200).** La muestra del instalador (SOL, 4 h, 60 configuraciones, 14.951 operaciones) dio lo mismo pero **sin ganar
    tiempo: 12,3 → 12,1 s**, contra 2,5 a 3,7 veces en local. Causa sin comprobar; sospecha: en esa estrategia pesa el cálculo de las señales, que p200 no
    toca y que la muestra repite mucho (el sorteo combina filtros). Primero comparar `elapsed_s` de la próxima búsqueda con una igual de antes; si no
@@ -40,6 +45,20 @@ operaciones ni búsquedas anteriores al 02-dic (D-78); los `.env` quedan 664 den
 ## 2026-11-13 (Bogotá) — Validación del Informe Maestro de Auditoría (13-nov)
 
 ## Después del ciclo 6
+
+### Semáforo negro: Real deja de abrir cuando Paper va muy mal — 28-dic · D-136 · p209 (migración; reinicia el motor)
+- **Pedido del dueño:** otro color, «el negro», para no operar; que lo decida Paper porque nunca para; con cuánto parar y volver, calculado con las estrategias, su win rate y
+  sus operaciones; opcional, y que la pantalla explique qué pasa si se activa.
+- **Regla:** `trading/black_light.py`. Suma en R de las últimas cerradas de Paper (~11 días) contra lo que se espera de esas configuraciones según su backtest. Para bajo −1,5 movimientos
+  normales, vuelve en −0,5. A mano: dos números. Es un motivo más de `entry_limit_reason`, después de los límites de siempre; si no se puede calcular, se opera normal.
+- **Datos:** el backtest devuelve `r_stats` (n, promedio, desviación y `flat`, en R) y la configuración lo guarda; el instalador lo llenó para las activas corriendo su backtest.
+- **Estado:** lo escribe el motor en `python_engine_state` (`black_light`) en cada ciclo; Laravel (`App\Services\BlackLight`) solo lo muestra.
+- **Estudio** (`/root/ml_lab/nucleo.py`, solo lectura; regla escrita antes): mar → dic-2026, ganancia 101 % de la de siempre, peor caída 6,5 → 5,5 %, diciembre +2,2 → +7,1 %; con las
+  configuraciones del 24-dic, 96 %, 5,8 → 4,9 % y −1,3 → +1,2 %. 4 paradas, 44 días: pocos casos. No sirvieron: riesgo propio por configuración, colores calculados ni todo junto.
+- **Ojo:** lo esperado sale del backtest, que suele ser mejor que lo real: si Paper rinde menos que el backtest puede tardar en volver. Revisarlo con operaciones reales.
+- **Error de los estudios desde el 23-dic (corregido):** `tope.py`, `semaforo.py` y `nucleo.py` tomaban R = pnl ÷ 100, pero el backtest arriesga 1 % del saldo **que va creciendo**:
+  inflaba lo reciente de las que más ganan (pérdida promedio 1,44; corregida, 0,99). Repetido con riesgo fijo (`corrige.py`): el semáforo de 25 se sostiene (ganancia ÷ caída
+  64,1 contra 47,9 sin semáforo) y las pausas de D-130 siguen descartadas. En los próximos estudios usar `pnl_pct` ÷ riesgo.
 
 ### Paper con su propio riesgo y el semáforo de Real — 26-dic · D-135 · p207 (reinicia el motor; sin migración)
 - **Pedido del dueño:** que Paper se parezca más a lo que hace Real: el mismo semáforo, con las mismas opciones y valores por defecto, y un riesgo para todas las

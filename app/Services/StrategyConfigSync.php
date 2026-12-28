@@ -105,7 +105,8 @@ final class StrategyConfigSync
         $params      = self::canonicalParams($runParams);
         $metricAttrs = $this->metricAttributes((array) ($backtest->metrics ?? []), $runParams, (int) $backtest->months);
         $perSymbolTrades = fn (string $symbol): array => ['avg_monthly_trades' => self::tradesPerMonth(
-            (array) ($backtest->metrics ?? []), $runParams, (int) $backtest->months, $symbol, count($symbols))];
+            (array) ($backtest->metrics ?? []), $runParams, (int) $backtest->months, $symbol, count($symbols)),
+            'r_stats' => self::rStats((array) ($backtest->metrics ?? []), $symbol)];   // p209 (D-136)
         $summary     = ['created' => [], 'updated' => [], 'unchanged' => [], 'deactivated' => []];
 
         DB::transaction(function () use ($backtest, $symbols, $params, $metricAttrs, $perSymbolTrades, $source, $activate, $userId, &$summary) {
@@ -443,6 +444,23 @@ final class StrategyConfigSync
         }
 
         return round(min($trades / $span, 9999.99), 2);   // numeric(6,2)
+    }
+
+    /**
+     * p209 (D-136): resultado por operación de UNA moneda del backtest, en veces lo arriesgado (motor: metrics.r_stats): n, avg, sd,
+     * flat. null si falta o no es creíble (viene del navegador al guardar): el semáforo negro usa entonces el promedio de las demás.
+     */
+    public static function rStats(array $metrics, string $symbol): ?array
+    {
+        $s = $metrics['r_stats'][$symbol] ?? null;
+        foreach (['n', 'avg', 'sd', 'flat'] as $k) {
+            if (! is_array($s) || ! isset($s[$k]) || ! is_numeric($s[$k])) {
+                return null;
+            }
+        }
+        $ok = $s['n'] >= 1 && abs($s['avg']) <= 50 && $s['sd'] >= 0 && $s['sd'] <= 200 && $s['flat'] >= 0 && $s['flat'] <= 200;
+
+        return $ok ? ['n' => (int) $s['n'], 'avg' => (float) $s['avg'], 'sd' => (float) $s['sd'], 'flat' => (float) $s['flat']] : null;
     }
 
     /**

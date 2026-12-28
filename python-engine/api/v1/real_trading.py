@@ -19,7 +19,7 @@ from trading.real_trader import (RealTrader, BybitClient, CIRCUIT_BREAKER_THRESH
                                  ORDER_DEAD_STATUSES, epoch_ms, executed_qty,
                                  orphan_message, is_close_orphan)
 from trading.risk_manager import RiskManager
-from trading import execution_ledger
+from trading import black_light, execution_ledger
 from trading.broker_events import emit_event, manual_position_actions
 from trading.bybit_client import api_permission_problems
 
@@ -159,6 +159,7 @@ async def _process_account(trader, account):
         await trader.ensure_month_baseline(account.id, client)
         await trader.ensure_loss_pause_end(account.id, client)   # D-66
         await _track_permissions(trader.pool, account.id, client)
+        await black_light.refresh(trader.pool)   # p209 (D-136): estado para la pantalla
 
         entries_allowed = account.entries_allowed
         error_count = await trader.get_circuit_breaker_errors(account.id) if entries_allowed else 0

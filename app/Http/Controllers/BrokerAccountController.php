@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\BrokerAccount;
+use App\Services\BlackLight;
 use App\Support\SizeLight;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -128,11 +129,11 @@ class BrokerAccountController extends Controller
             'open_trades_unlimited'  => ['nullable', 'boolean'],
             'loss_pause_days'        => ['nullable', 'integer', 'min:1', 'max:30'],
             // p186 (D-115): semáforo de tamaño (SizeLight::rules)
-        ] + SizeLight::rules(), [], [
+        ] + SizeLight::rules() + BlackLight::rules(), BlackLight::MESSAGES, [
             'max_monthly_loss_pct' => 'pérdida máxima del mes',
             'max_open_trades'      => 'trades abiertos máximos',
             'loss_pause_days'      => 'días de pausa',
-        ] + SizeLight::FIELD_NAMES);
+        ] + SizeLight::FIELD_NAMES + BlackLight::FIELD_NAMES);
 
         $lightForm = SizeLight::fromForm($validated);
         $lossOn = ! $request->boolean('monthly_loss_unlimited');
@@ -144,7 +145,7 @@ class BrokerAccountController extends Controller
             'monthly_loss_enabled'      => $lossOn,
             'open_trades_limit_enabled' => $openOn,
             'loss_pause_days'           => $days,
-        ] + $lightForm);   // p186 (D-115)
+        ] + $lightForm + BlackLight::fromForm($validated));   // p186 (D-115), p209 (D-136)
 
         $loss = $lossOn ? 'pérdida del mes −' . ($validated['max_monthly_loss_pct'] + 0) . ' %'
             . ($days ? ", pausa de {$days} día(s) al llegar" : ', hasta fin de mes al llegar') : 'pérdida sin límite';
@@ -153,7 +154,7 @@ class BrokerAccountController extends Controller
         $looks = SizeLight::settings($account, \App\Services\RiskLimits::paces([(int) $account->id])[(int) $account->id]['monthly'] ?? null)['window'];
         $light = SizeLight::savedText($lightForm, $looks);
 
-        return back()->with('status', "Límites de {$account->label}: {$loss}; {$open}; {$light}. Valen desde la próxima orden.");
+        return back()->with('status', "Límites de {$account->label}: {$loss}; {$open}; {$light}; " . BlackLight::savedText($account) . '. Valen desde la próxima orden.');
     }
 
     public function destroy(BrokerAccount $account)

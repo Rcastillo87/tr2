@@ -161,6 +161,11 @@ CREATE TABLE public.broker_accounts (
     size_light_up_mult numeric(4,2) DEFAULT 1.5 NOT NULL,
     size_light_down_mult numeric(4,2) DEFAULT 0.5 NOT NULL,
     size_light_auto boolean DEFAULT true NOT NULL,
+    black_enabled boolean DEFAULT false NOT NULL,
+    black_auto boolean DEFAULT true NOT NULL,
+    black_stop numeric(6,2) DEFAULT '-10'::integer NOT NULL,
+    black_back numeric(6,2) DEFAULT '-5'::integer NOT NULL,
+    CONSTRAINT broker_accounts_black_check CHECK (((black_stop >= ('-100'::integer)::numeric) AND (black_stop <= ('-1'::integer)::numeric) AND ((black_back >= ('-99'::integer)::numeric) AND (black_back <= (50)::numeric)) AND (black_back > black_stop))),
     CONSTRAINT broker_accounts_account_type_check CHECK (((account_type)::text = ANY ((ARRAY['real'::character varying, 'demo'::character varying])::text[]))),
     CONSTRAINT broker_accounts_loss_pause_days_check CHECK (((loss_pause_days IS NULL) OR ((loss_pause_days >= 1) AND (loss_pause_days <= 30)))),
     CONSTRAINT broker_accounts_max_monthly_loss_chk CHECK (((max_monthly_loss_pct >= (1)::numeric) AND (max_monthly_loss_pct <= (30)::numeric))),
@@ -564,7 +569,8 @@ CREATE TABLE public.paper_strategy_configs (
     consistency_pct numeric(5,1),
     profit_factor numeric(5,2),
     backtest_id bigint NOT NULL,
-    preferred boolean DEFAULT false NOT NULL
+    preferred boolean DEFAULT false NOT NULL,
+    r_stats jsonb
 );
 
 

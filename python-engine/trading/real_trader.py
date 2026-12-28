@@ -44,7 +44,7 @@ from backtesting import auto_levels
 from backtesting.strategies.base_strategy import opposite_exit_rule, NATIVE_TRAILING_MIN_BUFFER_PCT, tp1_partial_fraction
 from backtesting.exit_reasons import STOP_LOSS, stop_exit_reason
 from trading.broker_events import emit_event
-from trading import size_light
+from trading import black_light, size_light
 
 load_dotenv()
 logger = logging.getLogger(__name__)
@@ -1687,7 +1687,7 @@ class RealTrader:
             acc = await conn.fetchrow(
                 "SELECT max_monthly_loss_pct, max_open_trades, month_start_balance, month_start_at,"
                 " monthly_loss_enabled, open_trades_limit_enabled, loss_pause_days, loss_paused_until,"
-                " loss_period_start, loss_period_balance FROM broker_accounts WHERE id = $1", account_id)
+                " loss_period_start, loss_period_balance, black_enabled FROM broker_accounts WHERE id = $1", account_id)
             # C5-16: las 'orphaned' cuentan (pueden estar vivas en Bybit)
             open_count = await conn.fetchval(
                 "SELECT count(*) FROM real_trades WHERE broker_account_id = $1"
@@ -1749,6 +1749,8 @@ class RealTrader:
                 return f"{what} {pct:.2f} % alcanzó el máximo −{limit_pct:g} %"
         if open_on and int(open_count or 0) >= int(acc['max_open_trades']):
             return f"máximo de trades abiertos ({open_count}/{acc['max_open_trades']})"
+        if acc.get('black_enabled'):   # p209 (D-136): semáforo negro, lo decide Paper
+            return await black_light.block_reason(self.pool, account_id)
         return None
 
     @staticmethod

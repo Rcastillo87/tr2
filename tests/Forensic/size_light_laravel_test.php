@@ -125,7 +125,7 @@ $check('W7: la etiqueta en abiertas y cerradas, y el semáforo de ahora también
 // ── W3
 $rl = $read('app/Services/RiskLimits.php');
 $check('W3: una consulta para todas las cuentas, con la misma lectura del motor (cerradas con SL inicial, más nuevas primero)',
-    str_contains($rl, "\$lights = self::lights(\$accounts);") && str_contains($rl, "\$recent = self::recentResults(\$ids);") && str_contains($rl, 'row_number() OVER (PARTITION BY broker_account_id ORDER BY exit_time DESC, id DESC) AS rn')
+    str_contains($rl, "\$lights = self::lights(\$accounts, \$black);") && str_contains($rl, "\$recent = self::recentResults(\$ids);") && str_contains($rl, 'row_number() OVER (PARTITION BY broker_account_id ORDER BY exit_time DESC, id DESC) AS rn')
     && str_contains($rl, "AND status = 'closed' AND exit_time IS NOT NULL AND original_sl IS NOT NULL) x WHERE rn <= ?")
     && str_contains($rl, 'COALESCE(net_pnl, pnl, 0) AS net, COALESCE(original_size, size) AS size, entry_price,')
     && str_contains($rl, "\$out[\$a->id]['light'] = \$l['light'];") && str_contains($rl, 'SizeLight::level($recent[(int) $a->id] ?? [], $cfg)'));
@@ -141,7 +141,7 @@ $check('W3b: «Si todas abren a la vez» lleva el semáforo de la cuenta (tambi�
 $ctl = $read('app/Http/Controllers/BrokerAccountController.php');
 $check('W4: guardar valida los rangos de SizeLight::LIMITS y guarda los cinco ajustes',
     $L::rules()['size_light_window'] === ['required', 'integer', 'min:5', 'max:100'] && $L::rules()['size_light_down_mult'] === ['required', 'numeric', 'min:0.1', 'max:1']
-    && str_contains($ctl, '] + SizeLight::rules(), [], [') && str_contains($ctl, '$lightForm = SizeLight::fromForm($validated);') && str_contains($ctl, '] + $lightForm);'));
+    && str_contains($ctl, '] + SizeLight::rules() + BlackLight::rules(), BlackLight::MESSAGES, [') && str_contains($ctl, '$lightForm = SizeLight::fromForm($validated);') && str_contains($ctl, '] + $lightForm + BlackLight::'));
 $check('W4: el mensaje dice si quedó encendido (con sus valores) o apagado', str_contains($ctl, 'SizeLight::savedText($lightForm, $looks)')
     && $L::savedText(['size_light_enabled' => true, 'size_light_auto' => true, 'size_light_up_r' => 2.0, 'size_light_up_mult' => 1.5, 'size_light_down_mult' => 0.5], 25)
         === 'semáforo encendido (automático, últimas 25: ≥ +2 → ×1,5, en negativo → ×0,5)' && $L::savedText(['size_light_enabled' => false], 25) === 'semáforo apagado (riesgo normal)');

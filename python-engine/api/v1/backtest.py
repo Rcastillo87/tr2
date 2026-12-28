@@ -18,7 +18,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, model_validator
 from dotenv import load_dotenv
 from backtesting import request_rules
-from backtesting.metrics import calculate_metrics, counted_trades
+from backtesting.metrics import calculate_metrics, counted_trades, r_stats
 from backtesting.engine import BacktestEngine
 from collectors.bars import bars_frame
 from collectors.funding_collector import FundingData, load_funding
@@ -528,6 +528,7 @@ def _simulate(request: BacktestRequest, data: BacktestData, start: datetime, end
     if result.get('closed_at_end'):
         warnings.append("Aviso: 1 posición seguía abierta al final del rango: se muestra valorada al último cierre "
                         "(motivo end_of_data) y NO cuenta en las métricas (D-35).")
+    result['metrics']['r_stats'] = r_stats(result['trades'], request.risk_per_trade_pct)   # p209 (D-136)
     result['aggregate_metrics'] = result['metrics']
     result['n_windows'] = request.n_windows if request.walk_forward else 1
     result['window_results'] = (window_stats(result['trades'], start, end, request.n_windows, request.initial_balance)

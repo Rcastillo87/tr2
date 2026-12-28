@@ -112,7 +112,7 @@ final class Overview
         // Sin estrategia, SL, TP, R, riesgo, semáforo ni motivo de cierre
         return [
             'role' => 'investor', 'has_account' => true, 'now' => $now,
-            'running' => $a->status === 'active' && in_array($state, ['ok', 'full'], true),
+            'running' => $a->status === 'active' && in_array($state, ['ok', 'full', 'black'], true),
             'today' => self::money(S::sum(S::between($real, $t['today']))), 'month' => self::money(S::sum(S::between($real, $t['month']))),
             'all' => self::money(S::sum($real)), 'since' => $first,
             'balance' => $base === null ? null : self::balance((int) $a->id, $base, $real), 'base' => $base,

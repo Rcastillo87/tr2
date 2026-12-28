@@ -26,6 +26,7 @@ class BrokerAccount extends Model
         'open_trades_limit_enabled',  // D-66: false = «sin límite»
         // p186 (D-115): semáforo de tamaño (App\Support\SizeLight)
         'size_light_enabled', 'size_light_auto', 'size_light_window', 'size_light_up_r', 'size_light_up_mult', 'size_light_down_mult',
+        'black_enabled', 'black_auto', 'black_stop', 'black_back',   // p209 (D-136): semáforo negro (App\Services\BlackLight)
         'loss_pause_days',            // D-66: 1–30; null = hasta fin de mes
     ];
 
@@ -46,6 +47,10 @@ class BrokerAccount extends Model
         'size_light_up_r' => 'float',
         'size_light_up_mult' => 'float',
         'size_light_down_mult' => 'float',
+        'black_enabled' => 'boolean',   // p209 (D-136)
+        'black_auto' => 'boolean',
+        'black_stop' => 'float',
+        'black_back' => 'float',
         // loss_paused_until / loss_period_start: UTC sin zona (como exit_time); sin cast, se leen con Carbon::parse(…, 'UTC')
     ];
 
