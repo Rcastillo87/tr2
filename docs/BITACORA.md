@@ -7,13 +7,14 @@
 ---
 
 ## ▶ Próxima sesión (empezar aquí)
-**Estado al 28-dic: `main` = `70b3df6` (p209, instalado); p210 (Plan de riesgo por cuenta) encima.** Decisiones
+**Estado al 28-dic: `main` = `5fd1400` (p210, instalado); p211 (solo documentos) encima.** Real quedó en cero y Bybit Demo es ahora de un
+usuario inversionista: no abre nada hasta que se guarde su plan (ver «Después del ciclo 6»). Decisiones
 vigentes: `docs/DECISIONES_DUENO.md` (hasta D-137). Regresión: 113 Python + 81 PHP.
 
 **Lo que rige hoy**
-- **Riesgo (D-134):** cada suscripción de Real lleva su riesgo (0,3 % y 0,6 % en Cruce de Medias Móviles · ZEC · 4 h al 28-dic). Se agregan,
+- **Riesgo (D-134):** cada suscripción de Real lleva su riesgo (desde la limpieza del 28-dic no hay ninguna). Se agregan,
   se quitan y se les cambia el riesgo en el **plan de la cuenta** (D-137, p210): tope de pérdida del mes y una barra que suma lo que gasta cada una. Los 42 backtests, al 1 % (corridos y
-  guardados el 26-dic). Paper tiene el suyo, 0,3 % para todas, con su propio semáforo (D-135): **el riesgo del backtest no llega ni a Paper ni a Real**. Las operaciones abiertas antes del cambio (SUI y XRP, 1 %) siguen con el suyo hasta cerrar.
+  guardados el 26-dic). Paper tiene el suyo, 0,3 % para todas, con su propio semáforo (D-135): **el riesgo del backtest no llega ni a Paper ni a Real**.
 - **Semáforo (D-115, D-119, D-121):** encendido en todas las cuentas; cuántas mira es automático (11 días de sus suscripciones) y 5 mientras las junta;
   suma de +2 o más → ×1,5; suma negativa → ×0,5. Bybit Demo: tope del mes 12 % desde p210 (antes «sin límite»); trades abiertos sin límite (lo eligió el dueño).
 - **Semáforo negro (D-136, p209):** opcional por cuenta y apagado. Con él, la cuenta no abre si Paper va mucho peor de lo normal para sus estrategias y vuelve sola.
@@ -32,7 +33,8 @@ vigentes: `docs/DECISIONES_DUENO.md` (hasta D-137). Regresión: 113 Python + 81 
    (`tp1_partial_order` / `tp1_partial_filled`, libro de ejecuciones `ok`); cuántas señales salta Real por vencidas (`señal vencida` en engine.log).
 3. **Opcional, solo si el dueño lo pide:** base `tr2test` en el servidor (D-65), funding en pantalla (D-90),
    `composer remove phpoffice/phpspreadsheet` (D-88).
-4. **Manual del dueño:** pegar `docs/PROMPT_MAESTRO.md` (V7.8) en las instrucciones del proyecto «Ruben Castillo» de claude.ai (el 24-dic están vacías).
+4. **Idea a futuro, sin compromiso (no empezarla sin que el dueño la pida):** operar mercados distintos de cripto, empezando por el oro. Medido el 28-dic; ver «Otros mercados».
+5. **Manual del dueño:** pegar `docs/PROMPT_MAESTRO.md` (V7.8) en las instrucciones del proyecto «Ruben Castillo» de claude.ai (el 24-dic están vacías).
 
 **Para tener en cuenta:** los backtests guardados antes de D-70 (25-nov) salen sin tramos ni alerta y con retorno «≈» hasta volver a guardarlos; no hay
 operaciones ni búsquedas anteriores al 02-dic (D-78); los `.env` quedan 664 dentro de `/home/tr2` 770 (no poner 600).
@@ -42,6 +44,35 @@ operaciones ni búsquedas anteriores al 02-dic (D-78); los `.env` quedan 664 den
 ## 2026-11-13 (Bogotá) — Validación del Informe Maestro de Auditoría (13-nov)
 
 ## Después del ciclo 6
+
+### Idea a futuro: otros mercados (oro, bolsa, empresas, divisas) — 28-dic · sin parche, no se desarrolla
+- **Pedido del dueño:** dejarlo anotado como posible cambio, no necesariamente para hacer.
+- **Se puede por la misma conexión:** Bybit los ofrece como contratos USDT (`category=linear`, `symbolType` = `commodity`, `ETF`, `stock`, `forex`), igual que las criptos.
+- **Medido en el servidor** (`revisar_mercados.sh`, solo datos públicos; regla escrita antes: 18 meses o más se puede probar, 9 a 18 historia corta, menos de 9 muy nuevo; mínimo
+  5 millones USDT al día y 0,05 % de spread). 343 contratos distintos de cripto:
+
+  | Grupo | Contratos | Se puede probar | Historia corta | Muy nuevo | Poco dinero |
+  |---|---|---|---|---|---|
+  | Oro, plata, petróleo | 10 | 1 (XAUT) | 3 (XAU, XAG, CL) | 1 | 5 |
+  | Divisas | 4 | 0 | 0 | 0 | 4 |
+  | Fondos de bolsa (ETF) | 71 | 0 | 0 | 8 | 63 |
+  | Empresas | 258 | 0 | 0 | 16 | 242 |
+
+- **El oro es el mejor candidato:** XAUUSDT mueve 158 millones al día (BNB, 21), tiene 10 meses y se parece poco a Bitcoin (+0,36; ETH +0,87). XAUTUSDT (oro en token) tiene 21 meses y
+  20 millones; PAXGUSDT, 33 meses pero 3,7 millones. El petróleo (CLUSDT) va por su lado (−0,05), con 9 meses.
+- **Divisas, descartadas por ahora:** unos 0,1 millones al día y 0,6 % de movimiento diario. **Empresas y ETF:** 8 meses o menos.
+- **Cuidados:** el fin de semana casi no se mueven (oro 0,5 % contra 2,0 % entre semana); las estrategias se eligieron con criptos y habría que buscarlas de nuevo.
+- **Sin comprobar:** si funcionan en la cuenta Demo y desde Colombia, y la comisión. Metales, petróleo y acciones piden firmar un acuerdo con la cuenta principal: por la web de Bybit, nunca por
+  API (la clave necesitaría permisos de transferencia o retiro).
+- **Cuándo volver a mirar:** hacia septiembre de 2027 XAUUSDT llega a 18 meses. Si el dueño lo pide antes: buscar con XAUTUSDT y dejarlo solo en Paper.
+
+### Real en cero y cuenta demo de un inversionista — 28-dic · solo base de datos, sin código
+- **Pedido del dueño:** ver cómo funciona la plataforma desde un perfil inversionista.
+- **Limpieza de Trading:** 7 operaciones abiertas cerradas en Bybit Demo (#182, 183, 186, 190, 198, 201, 202); borradas 25 suscripciones y 26 operaciones de Real. **El historial de Real empieza de
+  cero** (no hubo respaldo, por decisión del dueño). Paper intacto (33 operaciones), igual que los backtests.
+- **Usuarios:** el administrador se llama «Administrador», con correo nuevo y sin cuentas; «Ruben Castillo» es ahora un usuario inversionista y dueño de Bybit Demo, con la misma clave del
+  administrador (conviene cambiar una). Bybit Demo no abre nada hasta que él guarde un plan.
+- **p210 instalado:** `5fd1400`; el motor no se reinició.
 
 ### Plan de riesgo por cuenta — 28-dic · D-137 · p210 (sin migración; no reinicia el motor)
 - **Pedido del dueño:** empezar por la pérdida máxima tolerable del mes, agregar suscripciones hasta llegar a ese tope, elegir el riesgo por operación (pocas con más o muchas con

@@ -171,4 +171,4 @@
 
 | Tema | Pregunta abierta | Contexto |
 |---|---|---|
-| — | Ninguna (24-dic) | D-129 |
+| Otros mercados | ¿Se opera algo distinto de cripto (oro primero)? Idea a futuro, sin compromiso: no empezarla ni proponerla hasta que el dueño la pida | Medido el 28-dic; `docs/BITACORA.md`, «Otros mercados» |
