@@ -7,22 +7,24 @@
 ---
 
 ## ▶ Próxima sesión (empezar aquí)
-**Estado al 28-dic: `main` = `5fd1400` (p210, instalado); p211 (solo documentos) encima.** Real quedó en cero y Bybit Demo es ahora de un
-usuario inversionista: no abre nada hasta que se guarde su plan (ver «Después del ciclo 6»). Decisiones
-vigentes: `docs/DECISIONES_DUENO.md` (hasta D-137). Regresión: 113 Python + 81 PHP.
+**Estado al 28-dic: `main` = `34ae540` (p211, instalado); p212 (solo documentos) encima.** Real empezó de cero el 28-dic: Bybit Demo es de un usuario
+inversionista y opera el grupo AZUL (D-138, ver «Después del ciclo 6»). Decisiones
+vigentes: `docs/DECISIONES_DUENO.md` (hasta D-138). Regresión: 113 Python + 81 PHP.
 
 **Lo que rige hoy**
-- **Riesgo (D-134):** cada suscripción de Real lleva su riesgo (desde la limpieza del 28-dic no hay ninguna). Se agregan,
+- **Riesgo (D-134):** cada suscripción de Real lleva su riesgo (las 10 de Bybit Demo, 0,5 %; D-138). Se agregan,
   se quitan y se les cambia el riesgo en el **plan de la cuenta** (D-137, p210): tope de pérdida del mes y una barra que suma lo que gasta cada una. Los 42 backtests, al 1 % (corridos y
   guardados el 26-dic). Paper tiene el suyo, 0,3 % para todas, con su propio semáforo (D-135): **el riesgo del backtest no llega ni a Paper ni a Real**.
 - **Semáforo (D-115, D-119, D-121):** encendido en todas las cuentas; cuántas mira es automático (11 días de sus suscripciones) y 5 mientras las junta;
-  suma de +2 o más → ×1,5; suma negativa → ×0,5. Bybit Demo: tope del mes 12 % desde p210 (antes «sin límite»); trades abiertos sin límite (lo eligió el dueño).
+  suma de +2 o más → ×1,5; suma negativa → ×0,5. Bybit Demo: tope del mes 8 % desde el 28-dic (D-138); trades abiertos sin límite (lo eligió el dueño).
 - **Semáforo negro (D-136, p209):** opcional por cuenta y apagado. Con él, la cuenta no abre si Paper va mucho peor de lo normal para sus estrategias y vuelve sola.
 - **Estrategias:** las lleva el dueño (D-125); no volver a preguntar por NEAR #65, BNF, BinHV45 ni Ichimoku. En enero él decide «Tendencia con
   cortos» (#14) con el backtest que incluya diciembre (PF ≥ 1,2, diciembre en positivo en la mayoría de las monedas y ganancia en el total) y prueba
   «Ruptura tras compresión» (#15).
 
 **Por hacer**
+0. **Fin de enero: el duelo en vivo (D-138).** Comparar AZUL, ROJO y VERDE con las operaciones de Paper abiertas desde el 29-dic (mismo riesgo, una por moneda, sin semáforo) y ver
+   si Bybit Demo se parece a lo que AZUL hizo en Paper. No armar más grupos con los mismos 24 meses: ya no distinguen. Los guiones siguen en `/root/ml_lab`.
 1. **Medir la búsqueda rápida en el servidor (p200).** La muestra del instalador (SOL, 4 h, 60 configuraciones, 14.951 operaciones) dio lo mismo pero **sin ganar
    tiempo: 12,3 → 12,1 s**, contra 2,5 a 3,7 veces en local. Causa sin comprobar; sospecha: en esa estrategia pesa el cálculo de las señales, que p200 no
    toca y que la muestra repite mucho (el sorteo combina filtros). Primero comparar `elapsed_s` de la próxima búsqueda con una igual de antes; si no
@@ -44,6 +46,28 @@ operaciones ni búsquedas anteriores al 02-dic (D-78); los `.env` quedan 664 den
 ## 2026-11-13 (Bogotá) — Validación del Informe Maestro de Auditoría (13-nov)
 
 ## Después del ciclo 6
+
+### Parejas por moneda, grupos y plan del inversionista — 28-dic · D-138 · solo base de datos, sin código
+- **Pedido del dueño:** comprobar si la segunda estrategia de una moneda de verdad complementa a la primera, sabiendo que en Real solo cabe una operación por moneda; que la ★ esté en la
+  mejor; y escoger un grupo de monedas que en 24 meses no haya perdido ninguno, con dos grupos compitiendo, para el perfil inversionista.
+- **Medido** (`/root/ml_lab/grupos.py`, `estrella.py`, `duelo.py`, `tercero.py`; reglas escritas antes; dic-24 a nov-26, 0,3 % fijo, sin semáforo, las 25 activas):
+  - **Parejas:** se complementan PEPE, DOGE, ENA, NEAR y ZEC; dudosas BTC (la mejor: de 8 meses malos a 3), LINK, SOL y SUI; se estorban BNB (#126 sola +21,5 %, con #127 +11,2 %) y
+    ETH (#154 encontró la moneda ocupada 58 de 58 veces).
+  - **★:** solo decide cuando dos dan señal a la vez, y casi nunca pasa: moverla cambia poco. Bien puesta en 6 monedas, pareja en BTC, LINK y SOL.
+  - **Duelo** (dos grupos de 4 a 6 monedas sin repetir): los dos con 0 meses en pérdida de 24. Gana AZUL 4 a 1:
+
+    | | ROJO: BTC DOGE ENA LINK NEAR XRP | AZUL: PEPE ETH HYPE SOL SUI ZEC | VERDE: BTC ETH SOL SUI XRP ZEC |
+    |---|---|---|---|
+    | Ganancia | +177,8 % | +177,6 % | +194,4 % |
+    | Peor caída | −4,8 % | −6,2 % | −7,7 % |
+    | Diciembre | −1,7 % | −0,4 % | +1,1 % (se usó para escoger) |
+    | Diciembre, lo que no conocían | −2,3 % (8) | −3,1 % (10) | −2,9 % (10) |
+
+  - **A ciegas, escoger grupo no fue mejor que el azar:** los escogidos perdieron en 8 % de los meses y los sacados al azar en 6 %. Un grupo limpio en 24 meses no garantiza nada;
+    lo que parece ayudar es repartir entre varias monedas. Pedir que el último mes no salga mal dio casi lo mismo (+91,1 % contra +90,2 % en 12 meses).
+- **Aplicado en la base:** ★ de SUI de #135 a #150 y de ENA de #140 (ya detenida) a #157; BNB #127 y ETH #154 fuera de Paper (de 25 a 23 activas; #127 tenía una operación abierta, que
+  sigue hasta su SL o TP). Bybit Demo: plan con AZUL (#129, #130, #153, #138, #119, #151, #135, #150, #122, #147), tope 8 %, 0,5 % por operación, barra 7,27 %, semáforo encendido, negro
+  apagado, abiertas sin límite. Con 0,5 % la peor caída del pasado habría sido −10,3 %.
 
 ### Idea a futuro: otros mercados (oro, bolsa, empresas, divisas) — 28-dic · sin parche, no se desarrolla
 - **Pedido del dueño:** dejarlo anotado como posible cambio, no necesariamente para hacer.
@@ -71,7 +95,7 @@ operaciones ni búsquedas anteriores al 02-dic (D-78); los `.env` quedan 664 den
 - **Limpieza de Trading:** 7 operaciones abiertas cerradas en Bybit Demo (#182, 183, 186, 190, 198, 201, 202); borradas 25 suscripciones y 26 operaciones de Real. **El historial de Real empieza de
   cero** (no hubo respaldo, por decisión del dueño). Paper intacto (33 operaciones), igual que los backtests.
 - **Usuarios:** el administrador se llama «Administrador», con correo nuevo y sin cuentas; «Ruben Castillo» es ahora un usuario inversionista y dueño de Bybit Demo, con la misma clave del
-  administrador (conviene cambiar una). Bybit Demo no abre nada hasta que él guarde un plan.
+  administrador (conviene cambiar una). El plan de Bybit Demo se guardó el mismo día (D-138).
 - **p210 instalado:** `5fd1400`; el motor no se reinició.
 
 ### Plan de riesgo por cuenta — 28-dic · D-137 · p210 (sin migración; no reinicia el motor)
