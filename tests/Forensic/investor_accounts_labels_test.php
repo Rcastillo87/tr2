@@ -31,8 +31,8 @@ $list = $read('resources/views/trading/partials/subscriptions_list.blade.php') .
 $check('L1: la lista decide por el rol y arma «Config #N» para el inversionista', str_contains($list, '$anon = (bool) auth()->user()?->isInversionista();')
     && str_contains($list, '\App\Support\StrategyLabel::anon([(int) $s->paper_strategy_config_id], [(string) $s->symbol], (string) $s->interval)'));
 $check('L2: el aviso de misma moneda usa esa etiqueta (no el nombre)', str_contains($list, "'strategy' => \$subName(\$s),"));
-$check('L3: el título del grupo usa la etiqueta para el inversionista', str_contains($list,
-    "\\App\\Support\\StrategyLabel::anon(\$subs->pluck('paper_strategy_config_id')->all(), \$symbols, (string) \$interval)"));
+$check('L3: el grupo del inversionista va en su tarjeta, que no recibe el nombre (p219)', str_contains($list, "\$anon ? 'trading.partials._investor_card' : ")
+    && ! str_contains($read('resources/views/trading/partials/_investor_card.blade.php'), '$title'));
 $check('L4: las confirmaciones de pausar y eliminar usan la etiqueta', str_contains($list, 'confirmSubToggle(event, @js($subName($sub)),')
     && str_contains($list, 'confirmSubDelete(event, @js($subName($sub)))') && ! str_contains($list, '@js($sub->strategy)'));
 $acc = $read('resources/views/trading/accounts.blade.php');

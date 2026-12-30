@@ -293,6 +293,7 @@ class SavedBacktests
             // p155 (diseño de «Resultados de búsqueda»)
             'summary'     => $summary,
             'tramos'      => $tramos,
+            'by_month'    => $months,   // p219 (D-143): barras de la tarjeta del inversionista
             'labels'      => BacktestBoard::labels($summary, $tramos, $meta),
             'sortv'       => SearchLabels::sortValues($summary, $tramos['test']['ret'] ?? null),   // p187 (D-116): ordenar por etiqueta
             'loss_alert'  => SearchLabels::lossAlert($summary),

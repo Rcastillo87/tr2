@@ -109,6 +109,7 @@ final class RiskPlan
                 'monthly' => (float) $g->sum(fn ($c) => (float) $c->avg_monthly_trades),
                 'on' => $on, 'risk' => $on ? (float) $state : null,
                 'live' => $on && $g->contains(fn ($c) => isset($live[(int) $subs[$c->id]->id])),
+                'subs' => $g->map(fn ($c) => $subs[$c->id]->id ?? null)->filter()->map(fn ($i) => (int) $i)->values()->all(),   // p219: para mostrar cómo van
                 'leaving' => $state === 'leaving',   // sale al cerrar su operación: todavía no se puede volver a agregar
             ];
         })->sort(fn ($a, $b) => \App\Support\CoinPriorityOrder::compare($a, $b))->values();

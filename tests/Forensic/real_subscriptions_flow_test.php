@@ -112,7 +112,8 @@ $blade = $read('resources/views/trading/partials/subscriptions_list.blade.php') 
 $check('D5: la lista usa SubscriptionRows y ya no el estado de la primera moneda del grupo',
     str_contains($blade, '\App\Support\SubscriptionRows::build(') && ! str_contains($blade, '$status = $first->status')
     && str_contains($blade, "\$row = \$rows[\$sub->id];") && str_contains($blade, "{{ \$row['label'] }}"));
-$check('D6: el botón dice la moneda', str_contains($blade, "'⏸️ Pausar ' . \$coin") && str_contains($blade, "'▶️ Reanudar ' . \$coin"));
+$check('D6: el botón dice la moneda', str_contains($blade, "'⏸️ Pausar ' . (\$anon ? '' : \$coin)") && str_contains($blade, "'▶️ Reanudar ' . (\$anon ? '' : \$coin)")
+    && str_contains($blade, "'Pausar' : 'Reanudar' }} {{ \$coin }}\""));
 $check('D7: eliminar y pausar con SweetAlert (sin confirm() del navegador)', ! str_contains($blade, 'confirm(\'')
     && str_contains($blade, 'onsubmit="return confirmSubDelete(event, @js($subName($sub)))"')   // D-72: etiqueta según el rol
     && str_contains($blade, 'return confirmSubToggle(event, @js($subName($sub))'));

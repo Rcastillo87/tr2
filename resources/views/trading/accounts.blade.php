@@ -127,7 +127,7 @@
             </div>
 
             <div id="account-subs-{{ $account->id }}">
-                    @include('trading.partials.subscriptions_list', ['account' => $account, 'cards' => $cards])
+                    @include('trading.partials.subscriptions_list', ['account' => $account, 'cards' => $cards, 'live' => $live])
                 </div>
         </div>
     </div>
@@ -159,7 +159,6 @@ document.addEventListener('DOMContentLoaded', () => renderCfgTags());
 // ── p163 (D-98): filtros de Trading › Cuentas (en la página, sin recargar ni guardar nada) y acordeón de cada cuenta ──
 // Los datos salen de las tarjetas (data-f-*). El de estrategia solo existe para el admin: al inversionista el servidor
 // no le escribe data-f-sid (D-72), así que aquí no hay nada que mostrar.
-const ACC_PLAIN = @json($anon);   // p218 (D-142): el inversionista filtra por moneda y temporalidad, sin ordenar por métricas: quedan juntas las de una moneda
 const ACC_LABELS = @json(\App\Support\SearchLabels::sortDefs());   // p188 (D-116): botones de orden, sin umbral
 const ACC_SCORE_HELP = @json(\App\Support\SearchLabels::SCORE_HELP);   // p189
 const ACC_IVL = @json(\App\Support\StrategyLabel::INTERVAL_LABELS);
@@ -251,13 +250,13 @@ function accBuildBar(bar) {
         b.textContent = SB.sortButton(k, f.labs, ACC_LABELS); labs.append(b);
     });
     const foot = document.createElement('div'); foot.className = 'acc-flt-foot';
-    bar.append(...(ACC_PLAIN ? [] : [labs]), foot);
+    bar.append(labs, foot);
     accApply(bar);
 }
 function accApply(bar) {
     const f = accFilterState.get(bar) || accBlank(), on = accActive(f), cards = accCards(bar);
     let shown = 0;
-    if (cards.length && !ACC_PLAIN) accSort(cards, f);   // p189 (D-116)
+    if (cards.length) accSort(cards, f);   // p189 (D-116)
     if (bar.dataset.kind === 'subs') {
         document.querySelectorAll('.acc-account').forEach(acc => {
             const id = acc.dataset.acc, visible = !f.acc || f.acc === id;

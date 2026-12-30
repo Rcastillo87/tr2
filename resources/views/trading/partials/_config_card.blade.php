@@ -1,9 +1,8 @@
 {{-- p161 (D-96): tarjeta de dos líneas del Historial / «Resultados de búsqueda» (estilos en param-search._cards) para
      Trading › Cuentas: la lista «Configuraciones suscritas» y el modal «Agregar configuración».
      Recibe: $r (fila de App\Services\SavedBacktests::cardsByIds o null si la config no tiene backtest guardado),
-     $title, $subtitle, $anon (inversionista), $side (vista de la última columna) y $sideData; opcionales $rowId y $rowClass.
-     D-72: al inversionista no le llega ni el nombre (lo arma quien incluye) ni la configuración: el JSON de parámetros
-     no se escribe en el HTML. p218 (D-142): en vez de métricas, estrellas y etiquetas ve _plain_past con $cardRisk, el riesgo de su cuenta. --}}
+     $title, $subtitle, $side (vista de la última columna) y $sideData; opcionales $filter, $rowId y $rowClass.
+     Solo administración (lleva la configuración); el inversionista tiene la suya: _investor_card (p219, D-143). --}}
 @php
     $pct = fn ($v, int $d = 1) => $v === null ? '—' : (($v > 0 ? '+' : '') . number_format((float) $v, $d) . '%');
     $cls = fn ($v) => $v === null ? '' : ($v > 0 ? 'sb-pos' : ($v < 0 ? 'sb-neg' : ''));
@@ -21,27 +20,20 @@
     $starColor = \App\Helpers\RatingHelper::getColor($rating);
     $stars = (int) round($rating);
 @endphp
-{{-- p163 (D-98): $filter = datos para los filtros de la página (moneda, temporalidad, etiquetas, cuenta y, solo admin, estrategia) --}}
 <div @if(!empty($rowId)) id="{{ $rowId }}" @endif class="hb-row acc-card {{ $r['age'] ?? '' }} {{ $rowClass ?? '' }}"
-     @isset($filter) data-f-coins="{{ json_encode(array_values($filter['coins'])) }}" data-f-iv="{{ $filter['iv'] }}"
-     data-f-labels="{{ json_encode(array_values($filter['labels'])) }}" data-f-sort="{{ json_encode((object) ($filter['sort'] ?? [])) }}"@isset($filter['acc']) data-f-acc="{{ $filter['acc'] }}"@endisset
-     @if(! $anon && ($filter['sid'] ?? null) !== null) data-f-sid="{{ $filter['sid'] }}"@endif @endisset>
-    <div class="hb-grid acc-grid{{ $anon ? ' acc-plain' : '' }}">
-        {{-- Configuración: nombre (anónimo para el inversionista) y estrellas --}}
+     @include('trading.partials._card_filter')>
+    <div class="hb-grid acc-grid">
+        {{-- Configuración: nombre y estrellas --}}
         <div style="font-size:12px">
             <b style="color:var(--color-text-primary)">{{ $title }}</b>
             @if($subtitle !== '')<span class="sb-sub">{{ $subtitle }}</span>@endif
-            @if($anon)
-            @elseif($r)
+            @if($r)
                 <span class="sb-stars" style="color:{{ $starColor }};">{{ str_repeat('★', $stars) . str_repeat('☆', 5 - $stars) }}</span>
                 <b style="color:{{ $starColor }};">{{ number_format($rating, 1) }}</b>
             @else
                 <span class="sb-sub">Sin backtest guardado: no hay métricas para mostrar</span>
             @endif
         </div>
-        @if($anon)
-        @include('trading.partials._plain_past')
-        @else
         {{-- Retorno total y promedio al mes --}}
         <div>
             @if($m)
@@ -78,12 +70,11 @@
                 <span class="sb-sub">guardado sin sus meses</span>
             @endif
         </div>
-        @endif
         {{-- Última columna: monedas de la suscripción o botón de agregar --}}
         <div>@include($side, $sideData)</div>
     </div>
-    {{-- Solo administración: configuración, riesgo del backtest y etiquetas; sin backtest guardado no hay nada que mostrar --}}
-    @if($r && ! $anon)
+    {{-- Configuración, riesgo por operación y etiquetas; sin backtest guardado no hay nada que mostrar --}}
+    @if($r)
     <div class="hb-bot">
         <span class="hb-cfg" data-cfg="{{ json_encode($r['cfg']) }}"></span>
         @if($risk !== null && $risk !== '')<span class="sb-tag acc-risk">Backtest al {{ $risk }}% por operación</span>@endif

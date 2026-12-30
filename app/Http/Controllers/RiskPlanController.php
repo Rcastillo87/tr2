@@ -6,6 +6,7 @@ use App\Models\BrokerAccount;
 use App\Services\BlackLight;
 use App\Services\RiskLimits;
 use App\Services\RiskPlan;
+use App\Services\SubscriptionLive;
 use App\Support\RealRisk;
 use App\Support\SizeLight;
 use Illuminate\Http\Request;
@@ -21,7 +22,10 @@ class RiskPlanController extends Controller
         $anon = (bool) auth()->user()->isInversionista();   // D-72: sin nombres de estrategias ni configuración
         $risk = app(RiskLimits::class)->summary(collect([$account]))[$account->id];
 
-        return view('trading.partials.plan_modal', ['account' => $account, 'anon' => $anon, 'r' => $risk] + $plan->units($account, $anon));
+        $data = $plan->units($account, $anon);
+
+        return view('trading.partials.plan_modal', ['account' => $account, 'anon' => $anon, 'r' => $risk,
+            'live' => $anon ? SubscriptionLive::of($data['units']->flatMap(fn ($u) => $u['subs'])->all()) : []] + $data);
     }
 
     public function save(Request $request, BrokerAccount $account, RiskPlan $plan)

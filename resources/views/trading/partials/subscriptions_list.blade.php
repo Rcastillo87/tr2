@@ -59,16 +59,16 @@
                 $interval = $r ? $r['interval'] : $first->interval;
                 $baseName = trim(explode(' — ', $first->strategy)[0]);
                 $coins = implode(', ', array_map(fn ($x) => str_replace('USDT', '', $x), $symbols));
-                $title = $anon
-                    ? \App\Support\StrategyLabel::anon($subs->pluck('paper_strategy_config_id')->all(), $symbols, (string) $interval)
-                    : $baseName;
-                $subtitle = $anon
-                    ? ''
-                    : $coins . ' · ' . ($ivl[$interval] ?? $interval) . ($r ? ' · ' . $r['months'] . ' m' : '')
-                      . ' · config #' . $subs->pluck('paper_strategy_config_id')->filter()->unique()->implode(', #');
+                $ids = $subs->pluck('paper_strategy_config_id')->filter()->unique()->values()->all();
+                $turns = $subs->filter(fn ($s) => $rows[$s->id]['shares'] !== [])->map(fn ($s) => str_replace('USDT', '', $s->symbol))->unique()->implode(', ');
             @endphp
-            @include('trading.partials._config_card', [
-                'r' => $r, 'title' => $title, 'subtitle' => $subtitle, 'anon' => $anon, 'cardRisk' => $riskOf($first),
+            @include($anon ? 'trading.partials._investor_card' : 'trading.partials._config_card', [
+                'r' => $r,
+                // administración
+                'title' => $baseName, 'subtitle' => $coins . ' · ' . ($ivl[$interval] ?? $interval) . ($r ? ' · ' . $r['months'] . ' m' : '') . ' · config #' . implode(', #', $ids),
+                // inversionista (p219): sin nombre de estrategia (D-72)
+                'ids' => $ids, 'interval' => (string) $interval, 'cardRisk' => $riskOf($first), 'now' => \App\Services\SubscriptionLive::sum($live, $subs->pluck('id')->all()),
+                'foot' => $turns === '' ? '' : "Se turna con otra de {$turns}: solo una abre a la vez",
                 // p163 (D-98): datos de los filtros (el de estrategia solo para el admin, D-72)
                 'filter' => ['acc' => $account->id, 'coins' => $subs->pluck('symbol')->unique()->values()->all(), 'iv' => (string) $interval,
                              'labels' => $r['labels'] ?? [], 'sid' => $anon ? null : $baseName, 'sort' => $r['sortv'] ?? []],

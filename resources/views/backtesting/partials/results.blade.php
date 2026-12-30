@@ -126,7 +126,7 @@
     <div class="bt-res-card">
         <div class="hb-grid acc-grid bt-res-grid hb-head"><span>Configuración</span><span>Retorno</span><span>Métricas</span><span>Tramos</span><span>{{ $prevCard ? 'Contra lo guardado' : 'Operaciones' }}</span></div>
         @include('trading.partials._config_card', [
-            'r' => $card, 'anon' => false, 'title' => $result['strategy'],
+            'r' => $card, 'title' => $result['strategy'],
             'subtitle' => implode(', ', array_map(fn ($x) => str_replace('USDT', '', $x), $symbolsList)) . ' · '
                 . (\App\Support\StrategyLabel::INTERVAL_LABELS[$result['interval']] ?? $result['interval']) . ' · ' . $runMonths . ' m'
                 . (! empty($runCfg['start_date']) ? ' · ' . $runCfg['start_date'] . ' → ' . ($runCfg['end_date'] ?? '') : ''),

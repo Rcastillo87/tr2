@@ -22,7 +22,7 @@
                 <form method="POST" action="{{ route('trading.subscriptions.toggle', [$account, $sub]) }}" class="inline"
                       onsubmit="return confirmSubToggle(event, @js($subName($sub)), {{ $row['state'] === 'active' ? 'true' : 'false' }}, @js(implode(', ', $row['shares'])))">
                     @csrf @method('PATCH')
-                    <button type="submit" class="acc-mini">{{ $row['state'] === 'active' ? '⏸️ Pausar ' . $coin : '▶️ Reanudar ' . $coin }}</button>
+                    <button type="submit" class="acc-mini" title="{{ $row['state'] === 'active' ? 'Pausar' : 'Reanudar' }} {{ $coin }}">{{ $row['state'] === 'active' ? '⏸️ Pausar ' . ($anon ? '' : $coin) : '▶️ Reanudar ' . ($anon ? '' : $coin) }}</button>
                 </form>
                 @if (isset($liveSubs[(int) $sub->id]))
                     {{-- p162 (D-97): con operación viva no se elimina (el servidor también lo bloquea, R-04) --}}
@@ -38,9 +38,7 @@
             </span>
         @endif
     </div>
-    @if ($note && $anon)
-        <div class="acc-turns">Se turna con {{ count($row['shares']) > 1 ? 'las otras' : 'la otra' }} de {{ $coin }}: solo una abre a la vez.</div>
-    @elseif ($note)
+    @if ($note && ! $anon)
         <div class="acc-note">ⓘ {{ $note }}</div>
     @endif
 @endforeach

@@ -48,7 +48,7 @@ $ctl = $read('app/Http/Controllers/TradingController.php');
 $acts = $fn($ctl, 'accounts');
 $acc = $read('resources/views/trading/accounts.blade.php');
 $list = $read('resources/views/trading/partials/subscriptions_list.blade.php');
-$card = $read('resources/views/trading/partials/_config_card.blade.php');
+$card = $read('resources/views/trading/partials/_card_filter.blade.php');   // p219: los mismos datos en las dos tarjetas
 $coins = $read('resources/views/trading/partials/_sub_coins.blade.php');
 $plan = $read('app/Services/RiskPlan.php');
 $modal = $read('resources/views/trading/partials/plan_modal.blade.php');
@@ -61,7 +61,7 @@ $check('F2: el modal y la lista se ordenan por moneda y prioridad', str_contains
     && str_contains($list, "['symbols' => \$a->pluck('symbol')->all(), 'preferred' => \$a->filter(fn (\$s) => (bool) \$s->paperStrategyConfig?->preferred)->pluck('symbol')->all()"));
 $check('F3: datos del filtro en cada tarjeta; estrategia solo para el admin',
     str_contains($card, 'data-f-coins="{{ json_encode(array_values($filter[\'coins\'])) }}"') && str_contains($card, 'data-f-iv="{{ $filter[\'iv\'] }}"')
-    && str_contains($card, 'data-f-labels=') && str_contains($card, "@if(! \$anon && (\$filter['sid'] ?? null) !== null) data-f-sid=")
+    && str_contains($card, 'data-f-labels=') && str_contains($card, "@if((\$filter['sid'] ?? null) !== null) data-f-sid=")
     && str_contains($list, "'sid' => \$anon ? null : \$baseName") && str_contains($modal, "'sid' => \$anon ? null : \$u['name']")
     && str_contains($list, "'acc' => \$account->id") && str_contains($coins, 'data-coin="{{ $sub->symbol }}" data-state="{{ $row[\'state\'] }}"'));
 $build = $fn($acc, 'accBuildBar');

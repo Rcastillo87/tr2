@@ -52,23 +52,22 @@ $check('A2: cardsByIds sanea ids, no consulta sin ids y usa enrich() con whereIn
     str_contains($byIds, "fn (int \$id) => \$id > 0") && (bool) preg_match('/if \(\$ids === \[\]\) \{\s*return \[\];\s*\}/', $byIds)
     && str_contains($byIds, "\$this->enrich(\$this->query(self::filters([]))->whereIn('backtests.id', \$ids)")
     && str_contains($byIds, "->keyBy('id')->all()") && strpos($byIds, 'return [];') < strpos($byIds, '$this->enrich('));
+$pick = "@include(\$anon ? 'trading.partials._investor_card' : 'trading.partials._config_card', [";   // p219 (D-143)
 $check('A3: la lista usa la tarjeta compartida y la ventana del plan, la misma',
-    str_contains($list, "@include('trading.partials._config_card', [") && str_contains($list, "'side' => 'trading.partials._sub_coins',")
-    && str_contains($acc, "@include('trading.partials.subscriptions_list', ['account' => \$account, 'cards' => \$cards])")
-    && str_contains($modal, "@include('trading.partials._config_card', [") && str_contains($modal, "'side' => 'trading.partials._plan_side',"));
+    str_contains($list, $pick) && str_contains($list, "'side' => 'trading.partials._sub_coins',")
+    && str_contains($acc, "@include('trading.partials.subscriptions_list', ['account' => \$account, 'cards' => \$cards, 'live' => \$live])")
+    && str_contains($modal, $pick) && str_contains($modal, "'side' => 'trading.partials._plan_side',"));
 $check('A4: estrellas, retorno, Métricas con Win rate, Sharpe y Edge de color, tramos, etiquetas y alerta',
     str_contains($card, 'RatingHelper::getColor($rating)') && str_contains($card, "/ mes · {{ \$r['months'] }} meses")
     && str_contains($card, '<span>Win rate</span>') && str_contains($card, "<span>Sharpe</span><span>{{ number_format(\$r['sharpe'], 2) }}</span>")
     && str_contains($card, "class=\"hb-edge {{ \$r['edge']['level'] ?? '' }}\"") && str_contains($card, "['is' => 'Elegir', 'oos' => 'Validación', 'test' => 'Prueba final']")
     && str_contains($card, '\App\Support\SearchLabels::LABELS[$k]') && str_contains($card, 'meses seguidos perdiendo')
     && str_contains($card, 'Sin backtest guardado'));
-$check('A5: inversionista sin nombre ni configuración (sin JSON en el HTML); el riesgo sí se muestra (p218: el de su cuenta)',
-    str_contains($card, '<span class="hb-cfg" data-cfg=') && strpos($card, '@if($r && ! $anon)') < strpos($card, 'data-cfg')   // p218 && substr_count($card, 'data-cfg') === 1
-    && ! preg_match('/@if\(! \$anon[^)]*\)[^@]*Riesgo/', $card) && str_contains($card, 'Backtest al {{ $risk }}% por operación')
-    && str_contains($list, '$title = $anon') && str_contains($list, '\App\Support\StrategyLabel::anon($subs->pluck(\'paper_strategy_config_id\')->all(), $symbols, (string) $interval)')
+$check('A5: la tarjeta con la configuración es solo de administración (p219: la del inversionista, en investor_card_test)',
+    substr_count($card, 'data-cfg') === 1 && str_contains($card, '<span class="hb-cfg" data-cfg=') && str_contains($card, 'Backtest al {{ $risk }}% por operación')
+    && ! str_contains($read('resources/views/trading/partials/_investor_card.blade.php'), 'data-cfg')
     && str_contains($plan, "'name' => \$anon ? StrategyLabel::anon(\$g->pluck('id')->all(), \$symbols, \$interval)")
-    && str_contains($modal, "'subtitle' => \$anon ? ''") && str_contains($list, "'anon' => \$anon") && str_contains($modal, "'anon' => \$anon")
-    && ! str_contains($list . $modal, "'anon' => false"));
+    && str_contains($list, "'anon' => \$anon") && str_contains($modal, "'anon' => \$anon"));
 $check('A6: mismas funciones (rutas, formularios, confirmaciones, retiro sin botones, aviso de misma moneda)',
     str_contains($coins, "route('trading.subscriptions.toggle', [\$account, \$sub])") && str_contains($coins, "route('trading.subscriptions.destroy', [\$account, \$sub])")
     && str_contains($coins, 'return confirmSubToggle(event, @js($subName($sub))') && str_contains($coins, 'return confirmSubDelete(event, @js($subName($sub)))')
@@ -81,10 +80,10 @@ $check('A8: la ventana del plan pinta las etiquetas de configuración al llegar'
 $check('A9: sin la grilla de SL/TP/BE/duración ni las cuatro notas de estrellas en el modal',
     ! str_contains($acc, 'Stop Loss</p>') && ! str_contains($acc, 'Riesgo/trade</p>') && ! str_contains($acc, 'fromMetricsDetail(')
     && ! str_contains($acc, 'LevelsLabel::'));
-$check('A10: un solo diseño (parciales del Historial) y ajustes propios bajo .acc-* y .plan-*',
+$check('A10: un solo diseño (parciales del Historial) y ajustes propios bajo .acc-*, .plan-* e .inv-*',
     str_contains($acc, "@include('param-search._styles')") && str_contains($acc, "@include('param-search._helpers')")
     && str_contains($acc, "@include('param-search._cards')") && str_contains($acc, "@include('trading.partials._account_cards_css')")
-    && ! preg_match('/^\s*\.(?!acc-|plan-|hb-grid\.acc-grid|hb-row\.plan-on|sb-tag\.acc-risk)[a-z]/m', preg_replace('/@media[^{]*\{|@keyframes[^}]*\}\s*\}/', '', $css)));
+    && ! preg_match('/^\s*\.(?!acc-|plan-|inv-|hb-grid\.acc-grid|hb-row\.plan-on|sb-tag\.acc-risk)[a-z]/m', preg_replace('/@media[^{]*\{|@keyframes[^}]*\}\s*\}/', '', $css)));
 
 echo $fails === 0 ? "TODO OK\n" : "{$fails} FALLOS\n";
 exit($fails === 0 ? 0 : 1);

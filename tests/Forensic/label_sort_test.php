@@ -118,7 +118,7 @@ $check('O6: ordenar no cuenta como filtro en el resumen de la cuenta', str_conta
 $js = $read('resources/views/param-search/_helpers.blade.php');
 $check('O7: el navegador usa la misma cuenta: peso de SCORE_DECAY, nota por puesto, sin dato 0', str_contains($js, 'decay = {{ \App\Support\SearchLabels::SCORE_DECAY }}')
     && str_contains($js, '(n > 1 ? (n - 1 - better.get(v)) / (n - 1) * 100 : 100)') && str_contains($js, 'v === null ? 0 :') && str_contains($js, 'SWAL, scores, scoreText, withFinal, sortButton };'));
-$card = $read('resources/views/trading/partials/_config_card.blade.php');
+$card = $read('resources/views/trading/partials/_card_filter.blade.php');   // p219
 $check('O7: los valores viajan en las filas de las tres pantallas; el mismo texto y ayuda',
     str_contains($sv, "'sortv'       => SearchLabels::sortValues(\$summary, \$tramos['test']['ret'] ?? null),")
     && str_contains($read('app/Services/ParamSearchService.php'), "'sortv'      => SearchLabels::sortValues(\$summary, \$row['test']['ret'] ?? null),")

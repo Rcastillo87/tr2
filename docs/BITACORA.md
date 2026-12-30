@@ -7,9 +7,9 @@
 ---
 
 ## ▶ Próxima sesión (empezar aquí)
-**Estado al 30-dic: `main` = `92a6f05` (p217, instalado); p218 («Gestionar cuentas» en palabras para el inversionista) encima.** Real empezó de cero el 28-dic: Bybit Demo es de un usuario
+**Estado al 30-dic: `main` = `a2806f5` (p218, instalado); p219 (tarjeta del inversionista: cómo va y cómo le fue) encima.** Real empezó de cero el 28-dic: Bybit Demo es de un usuario
 inversionista y opera el grupo AZUL (D-138, ver «Después del ciclo 6»). Decisiones
-vigentes: `docs/DECISIONES_DUENO.md` (hasta D-142). Regresión: 113 Python + 85 PHP.
+vigentes: `docs/DECISIONES_DUENO.md` (hasta D-143). Regresión: 113 Python + 85 PHP.
 
 **Lo que rige hoy**
 - **Riesgo (D-134):** cada suscripción de Real lleva su riesgo (las 10 de Bybit Demo, 0,5 %; D-138). Se agregan,
@@ -46,6 +46,23 @@ operaciones ni búsquedas anteriores al 02-dic (D-78); los `.env` quedan 664 den
 ## 2026-11-13 (Bogotá) — Validación del Informe Maestro de Auditoría (13-nov)
 
 ## Después del ciclo 6
+
+### Tarjeta del inversionista: cómo va y cómo le fue — p219 · D-143 (30-dic) · no toca la base ni el motor
+- **Por qué:** al dueño le gustaba más la tarjeta anterior a p218 (métricas, tramos, etiquetas), que p218 quitó sin mostrarle antes cómo quedaba. Comparó tres versiones y pidió algo mejor.
+- **Ahora, en «Gestionar cuentas» y en el paso 2 del plan:** moneda y botones · **cómo va en su cuenta** (dinero, ganadas y lo abierto a precio de hace un minuto) · **el pasado con su riesgo**, con el
+  del backtest al lado («+30,4 % (+62,1 % al 1 %)») · los meses en barras y los tramos · etiquetas. Sharpe y Edge, en «Más datos». En el plan, el pasado cambia al mover el riesgo.
+- **Código:** `_investor_card` para el inversionista y `_config_card` solo para administración (comparten `_card_filter`); `App\Support\AtRisk` (llevar un resultado a otro riesgo),
+  `App\Services\SubscriptionLive` (cómo van, dos consultas por pantalla). Se borraron `PlainPast` y `_plain_past`. De paso, el 🗑️ ya no se sale de la tarjeta y A5 de `accounts_cards_test`, que
+  p218 había dejado a medias por un comentario mal puesto, vuelve a probar todo.
+- **Ojo:** «cómo va» cuenta las operaciones de la suscripción actual: si se quita y se vuelve a agregar, empieza de cero.
+
+### Diciembre: Paper copia bien al backtest, y los dos pierden — 30-dic · solo lectura, sin parche
+- **Medido** (`/root/ml_lab/comparar.py`): 23 operaciones cerradas en los dos, Paper −14,3 R y backtest −14,2 R. 27 de 37 con gemela (se pedía 80 %): una por el corte de la prueba; las otras 9,
+  probablemente porque el backtest ya tenía otra abierta (sin comprobar una por una).
+- **Backtest de las 23 activas:** de mayo a noviembre, +62 R al mes con 40 % ganadas; diciembre, el primer mes que no conocían, **−15 R con 17 %** (16 de 94). Estos 10 días: entre los peores 3,4 de cada 100.
+- **Semáforo negro:** en automático volvía en +12,7 (con Paper empatando, 23 de cada 100 tandas; se pedían 25). El dueño lo enciende en Bybit Demo, **a mano: para en −5, vuelve en 0**, para probarlo.
+- **A fin de enero** (reglas puestas antes de ver los números): `/root/seguir_negro.sh` dice si las que no abrió habrían perdido (ayudó) o ganado (estorbó); y se repite `comparar.py` con enero:
+  30 R o más, diciembre pudo ser un mal mes; de 0 a 30, menos de lo prometido; en pérdida, cambiar la forma de escoger. Propuesto por mí; falta que el dueño confirme esta última regla. Sin dinero real mientras.
 
 ### «Gestionar cuentas» en palabras para el inversionista — p218 · D-142 (30-dic) · no toca la base ni el motor
 - **Problema (captura del dueño, 28-dic):** el inversionista veía la tarjeta técnica del Historial, con la ganancia del backtest al 1 % por operación (+163 %) cuando su cuenta arriesga 0,5 %,

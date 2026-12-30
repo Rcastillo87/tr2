@@ -18,6 +18,17 @@ final class StrategyLabel
 
     public const INTERVAL_LABELS = ['1' => '1m', '5' => '5m', '15' => '15m', '60' => 'H1', '120' => 'H2', '240' => 'H4', 'D' => 'D1'];
 
+    /** Para quien no conoce «H4» (p219): «4 horas». */
+    public static function intervalText(string $interval): string
+    {
+        return match (true) {
+            $interval === 'D'       => '1 día',
+            $interval === '60'      => '1 hora',
+            (int) $interval % 60 === 0 => ((int) $interval / 60) . ' horas',
+            default                 => $interval . ' minutos',
+        };
+    }
+
     /**
      * D-72 (dueño, 25-nov): etiqueta SIN nombre de estrategia para el inversionista: «Config #74 · DOGEUSDT · H4».
      * El número de config distingue dos configs de la misma moneda y temporalidad.

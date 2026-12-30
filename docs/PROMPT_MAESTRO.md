@@ -318,7 +318,7 @@ Detalle en `docs/BITACORA.md` («Sesión del 30-nov», «Sesión del 02-dic» y 
 - **Búsqueda más rápida (D-127, p200):** lo que depende solo de las velas se calcula una vez (`shared`), sin cambiar pruebas ni resultados; la mejora se midió en local y falta confirmarla en el servidor. Quien toque el motor de backtest
   corre `engine_speed_parity_test` y `search_speed_parity_test`.
 - **Funding en pantalla:** pospuesto hasta que el dueño lo pida (D-90).
-- **Regresión vigente:** 113 Python + 85 PHP (desde p218) (lista en `docs/CERTIFICACION_AUDITORIA.md`).
+- **Regresión vigente:** 113 Python + 85 PHP (desde p219) (lista en `docs/CERTIFICACION_AUDITORIA.md`).
 
 ---
 

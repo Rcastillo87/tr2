@@ -56,19 +56,20 @@
         </div>
         <div class="acc-flt" data-kind="avail" data-scope="planList"></div>
         @if ($anon)
-        <p class="plan-sub">Lo que ves de cada una es cómo le fue en el pasado. No garantiza lo que viene.</p>
+        <p class="plan-sub">Lo que ves de cada una es cómo le fue en el pasado, con el riesgo que tiene en este plan. No garantiza lo que viene.</p>
         @else
         <div class="hb-grid acc-grid hb-head"><span>Configuración</span><span>Retorno</span><span>Métricas</span><span>Tramos</span><span>En este plan</span></div>
         @endif
         <div id="planList">
             @foreach ($units as $u)
                 @php $c = $cards[$u['backtest_id']] ?? null; @endphp
-                @include('trading.partials._config_card', [
-                    'r' => $c, 'title' => $u['name'], 'anon' => $anon, 'cardRisk' => $u['risk'] ?? $planRisk, 'rowId' => 'plan-u' . $u['id'],
+                @include($anon ? 'trading.partials._investor_card' : 'trading.partials._config_card', [
+                    'r' => $c, 'title' => $u['name'], 'rowId' => 'plan-u' . $u['id'],
+                    'ids' => $u['ids'], 'interval' => $u['interval'], 'cardRisk' => $u['risk'] ?? $planRisk, 'planCoins' => $u['symbols'], 'foot' => '',
+                    'now' => $u['subs'] === [] ? null : \App\Services\SubscriptionLive::sum($live, $u['subs']),
                     'filter' => ['coins' => $u['symbols'], 'iv' => $u['interval'], 'labels' => $c['labels'] ?? [], 'sid' => $anon ? null : $u['name'], 'sort' => $c['sortv'] ?? []],
-                    'subtitle' => $anon ? ''
-                        : implode(', ', array_map(fn ($x) => str_replace('USDT', '', $x), $u['symbols'])) . ' · ' . (\App\Support\StrategyLabel::INTERVAL_LABELS[$u['interval']] ?? $u['interval'])
-                          . ($u['months'] ? ' · ' . $u['months'] . ' m' : '') . ' · config #' . implode(', #', $u['ids']),
+                    'subtitle' => implode(', ', array_map(fn ($x) => str_replace('USDT', '', $x), $u['symbols'])) . ' · ' . (\App\Support\StrategyLabel::INTERVAL_LABELS[$u['interval']] ?? $u['interval'])
+                        . ($u['months'] ? ' · ' . $u['months'] . ' m' : '') . ' · config #' . implode(', #', $u['ids']),
                     'side' => 'trading.partials._plan_side', 'sideData' => ['u' => $u],
                 ])
             @endforeach

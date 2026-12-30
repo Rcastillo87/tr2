@@ -2,18 +2,26 @@
      estado de cada moneda y ventana del plan de riesgo (p210). Todo bajo .acc-* para no tocar las otras pantallas. --}}
 <style>
     .hb-grid.acc-grid { grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1.3fr) minmax(0, 1.7fr); }
-    /* p218 (D-142): tarjeta del inversionista: nombre, el pasado en palabras y las monedas de su cuenta */
-    .hb-grid.acc-grid.acc-plain { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.8fr) minmax(0, 2fr); }
-    .acc-past { font-size: 12px; line-height: 1.6; color: var(--color-text-primary); }
-    .acc-past summary { cursor: pointer; font-size: 11px; color: var(--color-info); min-height: 24px; }
-    .acc-past details div { font-size: 11px; color: var(--color-text-secondary); }
-    .acc-turns { margin-bottom: 4px; font-size: 11px; color: var(--color-text-secondary); }
+    /* p219 (D-143): tarjeta del inversionista: moneda y botones · cómo va en su cuenta · el pasado con su riesgo · mes a mes */
+    .inv-grid { display: grid; grid-template-columns: minmax(208px, 1.3fr) minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1.4fr); gap: 14px 20px; padding: 12px 14px; font-size: 12px; align-items: start; }
+    .inv-grid.inv-three { grid-template-columns: minmax(208px, 1fr) minmax(0, 1.2fr) minmax(0, 1.2fr); }
+    .inv-grid .acc-coin { display: block; padding: 0; margin: 0 0 6px; border: 0; background: none; }
+    .inv-grid .acc-coin-name { font-size: 12px; } .inv-grid .acc-coin-name > b { font-size: 14px; color: var(--color-text-primary); }
+    .inv-grid .acc-coin-actions { margin-top: 6px; }
+    .inv-t { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 3px; font-size: 11px; color: var(--color-text-muted); }
+    .inv-t b { font-weight: 400; color: var(--color-text-primary); }
+    .inv-now { padding-left: 14px; border-left: 3px solid var(--color-info); color: var(--color-text-secondary); line-height: 1.6; }
+    .inv-big { font-size: 17px; font-weight: 700; } .inv-grid .hb-kv { margin-top: 5px; }
+    .inv-bars { display: block; width: 100%; height: 46px; } .inv-bars line { stroke: var(--color-border-strong); }
+    .inv-ends { display: flex; justify-content: space-between; margin-bottom: 5px; font-size: 10px; color: var(--color-text-muted); }
+    .inv-foot { flex: 1; font-size: 11px; color: var(--color-text-muted); }
+    .inv-more { font-size: 11px; color: var(--color-text-secondary); } .inv-more summary { cursor: pointer; color: var(--color-info); } .inv-more[open] summary { margin-bottom: 2px; }
     .acc-coin { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; padding: 5px 8px; margin-bottom: 4px;
                 border: 1px solid var(--color-border-soft); border-left-width: 3px; border-radius: 0 6px 6px 0; background: var(--color-surface-raised); font-size: 11px; }
     .acc-coin.active { border-left-color: var(--color-profit); }
     .acc-coin.paused { border-left-color: #F59E0B; }
     .acc-coin.retiring { border-left-color: var(--color-text-muted); opacity: .8; }
-    .acc-coin-actions { display: flex; gap: 4px; }
+    .acc-coin-actions { display: flex; flex-wrap: wrap; gap: 4px; }   /* p219: el 🗑️ se salía de la tarjeta */
     .acc-st { font-size: 10px; font-weight: 600; padding: 2px 7px; border-radius: 999px; white-space: nowrap; }
     .acc-st.active { background: #16331F; color: var(--color-profit); }
     .acc-st.paused { background: #33221B; color: #F59E0B; }
@@ -39,7 +47,8 @@
     @media (max-width: 1100px) { .hb-grid.acc-grid > :last-child { grid-column: 1 / -1; } }
     @media (max-width: 640px) { .hb-grid.acc-grid { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); }
                               .hb-grid.acc-grid > :nth-child(3), .hb-grid.acc-grid > :nth-child(4) { grid-column: 1 / -1; } }
-    @media (max-width: 640px) { .hb-grid.acc-grid.acc-plain { grid-template-columns: minmax(0, 1fr); } }
+    @media (max-width: 1100px) { .inv-grid, .inv-grid.inv-three { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+    @media (max-width: 640px) { .inv-grid, .inv-grid.inv-three { grid-template-columns: minmax(0, 1fr); } }
     /* p163 (D-98): filtros (lista de todas las cuentas y ventana del plan), acordeón de cada cuenta y ★ prioridad */
     .acc-flt { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; padding: 10px 12px; margin-bottom: 12px; background: var(--color-surface-raised);
                border: 1px solid var(--color-border-soft); border-radius: 8px; }

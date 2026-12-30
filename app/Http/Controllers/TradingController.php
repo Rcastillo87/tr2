@@ -256,7 +256,8 @@ class TradingController extends Controller
             'accounts' => $accounts,
             'plans' => $accounts->mapWithKeys(fn ($a) => [$a->id => \App\Services\RiskPlan::panel($a, $costs)]),   // p210 (D-137)
             'cards' => $cards,
-            'anon' => (bool) $user->isInversionista(),
+            'anon' => $anon = (bool) $user->isInversionista(),
+            'live' => $anon ? \App\Services\SubscriptionLive::of($accounts->flatMap(fn ($a) => $a->subscriptions->pluck('id'))->all()) : [],   // p219 (D-143)
             'nextMonth' => $this->nextMonth(),
             'canCreateDemo' => $user->canCreateDemoAccounts(),
             'risk' => app(\App\Services\RiskLimits::class)->summary($accounts),

@@ -39,7 +39,9 @@ const RiskPlanMath = (() => {
         const w = Math.max(L.range[0], Math.min(L.range[1], Math.trunc(monthly * L.days / 30 + 0.5))), d = Math.round(w / monthly * 30), n = on.reduce((a, u) => a + u.ids.length, 0);
         return `${w} operaciones (${n} ${n === 1 ? 'suscripción' : 'suscripciones'} · unas ${Math.max(1, Math.round(monthly))} al mes · cerca de ${d} ${d === 1 ? 'día' : 'días'})`;
     }
-    return { EPS, parse, spend, used, fitOne, fitAll, shrink, lightText, round2 };
+    /** Resultado compuesto con otro riesgo: la cuenta de App\Support\AtRisk::grow. */
+    const grow = (v, k) => (Math.max(0, 1 + v / 100) ** k - 1) * 100;
+    return { EPS, grow, parse, spend, used, fitOne, fitAll, shrink, lightText, round2 };
 })();
 
 const RiskPlan = (() => {
@@ -221,6 +223,19 @@ const RiskPlan = (() => {
             <div class="plan-acts end">${one !== null ? `<button type="button" class="acc-mini" data-act="addless" data-id="${u.id}">Agregar esta con ${pct(one)}</button>` : ''}
             ${all ? `<button type="button" class="acc-mini" data-act="addall" data-id="${u.id}">Agregarla y bajar todas</button>` : ''}</div>`;
     }
+    /** Tarjeta del inversionista: su pasado con el riesgo que tiene en el plan (al 1 % llega del servidor en data-past). */
+    function drawPast(card, risk) {
+        const el = card.querySelector('[data-past]');
+        if (!el || el.dataset.risk === String(risk)) return;
+        const at = JSON.parse(el.dataset.past), k = risk / at.from, one = (v, d = 1) => v.toLocaleString('es-CO', { minimumFractionDigits: d, maximumFractionDigits: d }).replace('-', '−') + ' %';
+        const put = (key, v, d = 1, sign = true) => card.querySelectorAll(`[data-p="${key}"]`).forEach(x => { x.textContent = (sign && v > 0 ? '+' : '') + one(v, d); });
+        el.dataset.risk = risk;
+        card.querySelector('[data-p=risk]').textContent = pct(risk);
+        if (at.ret !== null) put('ret', M.grow(at.ret, k), 1);
+        if (at.dd !== null) put('dd', -M.grow(-at.dd, k), 1, false);
+        if (at.month !== null) put('month', at.month * k, 2);
+        Object.entries(at.tramos || {}).forEach(([t, v]) => put(t, M.grow(v, k), 1));
+    }
     function drawList() {
         const left = P.cap - M.used(P.units), fits = u => !u.on && !u.leaving && u.risk * u.cost <= left + M.EPS, sets = { all: () => true, on: u => u.on, fit: fits };
         P.units.forEach(u => {
@@ -228,6 +243,7 @@ const RiskPlan = (() => {
             if (side.dataset.html !== html) { side.innerHTML = html; side.dataset.html = html; }
             const card = document.getElementById('plan-u' + u.id);
             card.classList.toggle('plan-on', u.on);
+            drawPast(card, u.risk);
             card.dataset.out = sets[tab](u) ? '' : '1';
         });
         $$('[data-tab]').forEach(b => { b.classList.toggle('on', b.dataset.tab === tab); b.querySelector('span').textContent = P.units.filter(sets[b.dataset.tab]).length; });
