@@ -348,11 +348,14 @@ class TradingController extends Controller
         return response()->json($result);
     }
 
-    /** p198 (D-123): indicadores de la estrategia para la gráfica; solo administración */
+    /** p198 (D-123): indicadores de la estrategia para la gráfica: administración, completos; el inversionista, como guías */
     public function tradeIndicators(int $trade)
     {
-        Gate::authorize('viewAnalysisTools');
+        Gate::authorize('viewRealTrading');
         $r = \App\Services\TradeIndicators::load('real', $trade, BrokerAccount::where('user_id', auth()->id())->pluck('id')->map(fn ($v) => (int) $v)->all());
+        if (! Gate::allows('viewAnalysisTools')) {   // p217 (D-141): las mismas líneas, sin nombres ni valores
+            $r = \App\Services\TradeIndicators::guides($r);
+        }
 
         return response()->json($r['body'], $r['status']);
     }

@@ -161,7 +161,7 @@ namespace {
     $check('T15c si el SL siguió y cerró antes de guardarse, el SL que se muestra es el de la salida', $lvl($jump)['SL final'] === 104.0 && $lvl($jump)['SL inicial'] === 98.0 && $val($jump, 'Por qué cerró') === 'La cerró el SL que seguía la ganancia', $jump['levels']);
     $js = $read('resources/views/trades/_chart_js.blade.php');
     $check('T15d indicadores de referencia para todos, sin pedir nada al motor; los de la estrategia solo si la página trae su ruta; aviso en el borde si TP o SL no caben',
-        str_contains($js, 'const cols = tcRefInds(d.candles)') && preg_match('/function tcIndicators\(d\) \{.*?key = .*?muted = t => /s', $js) === 1 && str_contains($js, '} else if (TRADE_IND_URL) {')
+        str_contains($js, 'const cols = tcRefInds(d.candles)') && preg_match('/function tcIndicators\(d\) \{.*?key = .*?muted = t => /s', $js) === 1 && str_contains($js, '} else if (TRADE_IND_URL && TRADE_IND_URL[it.module]) {')
         && str_contains($js, 'muted(\'Solo de guía\')') && ! str_contains($js, 'los de la estrategia se calculan') && str_contains($js, "if (!near && (l.key === 'tp' || l.key === 'sl'))") && str_contains($js, "querySelectorAll('.tc-far').forEach(e => e.remove())"));
 
     // p214 (D-140): la misma gráfica para administración y el inversionista; solo cambia lo de la estrategia
@@ -290,11 +290,11 @@ namespace {
 
     $ind = $read('app/Services/TradeIndicators.php');
     $bodyI = fn (string $src) => preg_match('/public function tradeIndicators\\(.*?\\n    \\}/s', $src, $x) ? $x[0] : '';
-    $check('T13 p198: indicadores de la estrategia solo para administración, en Real de cuentas propias; la ruta ni se escribe en la página de los demás',
-        str_contains($bodyI($real), "Gate::authorize('viewAnalysisTools');") && str_contains($bodyI($paper), "Gate::authorize('viewAnalysisTools');")
+    $check('T13 p198/p217: indicadores con sus nombres solo para administración; el inversionista, los de Real de sus cuentas y sin nombres; al consultor ni se le escribe la ruta',
+        str_contains($bodyI($real), "Gate::authorize('viewRealTrading');") && str_contains($bodyI($real), "if (! Gate::allows('viewAnalysisTools'))") && str_contains($bodyI($real), 'TradeIndicators::guides($r)') && str_contains($bodyI($paper), "Gate::authorize('viewAnalysisTools');")
         && str_contains($bodyI($real), "BrokerAccount::where('user_id', auth()->id())") && str_contains($ind, "whereIn('broker_account_id', \$accountIds)")
         && substr_count($read('routes/web.php'), "'tradeIndicators'])->whereNumber('trade')->name('trade-indicators')") === 2
-        && str_contains($js, "const TRADE_IND_URL = @can('viewAnalysisTools') {") && str_contains($js, '@else null @endcan;') && $d['own_tf'] === '240'
+        && str_contains($js, "const TRADE_IND_URL = @can('viewAnalysisTools') {") && str_contains($js, "} @elsecan('viewRealTrading') { real: @json(") && str_contains($js, '@else null @endcan;') && $d['own_tf'] === '240'
         && str_contains($js, 'if (d.tf !== d.own_tf)'));
     $notes = array_map($read, ['resources/views/strategies/form.blade.php', 'resources/views/paper-trading/index.blade.php', 'resources/views/trading/accounts.blade.php']);
     $check('T14 p198: una nota de ayuda plegable en Estrategias, Paper y Cuentas, con las reglas vigentes',

@@ -7,9 +7,9 @@
 ---
 
 ## ▶ Próxima sesión (empezar aquí)
-**Estado al 30-dic: `main` = `49e8936` (p215, instalado); p216 (textos de los indicadores) encima.** Real empezó de cero el 28-dic: Bybit Demo es de un usuario
+**Estado al 30-dic: `main` = `11388a3` (p216, instalado); p217 (líneas de la estrategia como guías) encima.** Real empezó de cero el 28-dic: Bybit Demo es de un usuario
 inversionista y opera el grupo AZUL (D-138, ver «Después del ciclo 6»). Decisiones
-vigentes: `docs/DECISIONES_DUENO.md` (hasta D-140). Regresión: 113 Python + 83 PHP.
+vigentes: `docs/DECISIONES_DUENO.md` (hasta D-141). Regresión: 113 Python + 84 PHP.
 
 **Lo que rige hoy**
 - **Riesgo (D-134):** cada suscripción de Real lleva su riesgo (las 10 de Bybit Demo, 0,5 %; D-138). Se agregan,
@@ -46,6 +46,14 @@ operaciones ni búsquedas anteriores al 02-dic (D-78); los `.env` quedan 664 den
 ## 2026-11-13 (Bogotá) — Validación del Informe Maestro de Auditoría (13-nov)
 
 ## Después del ciclo 6
+
+### Las líneas de la estrategia, también para el inversionista y sin nombres — p217 · D-141 (30-dic) · no toca la base ni el motor
+- **Pedido del dueño:** con p216, «Ver en 4h» no le servía al inversionista: solo cambiaba las velas. Se le explicó que las líneas salen del código de cada estrategia con sus valores y que la de
+  «Tendencia con cortos» casi muestra la regla; decidió mostrarlas todas, porque sin nombres ni números cuesta interpretarlas.
+- **Ahora:** las mismas líneas, colores y sitio, como «Guía 1», «Guía 2»…; sin su número al pasar el mouse, sin el recuadro de la señal ni su marca. `TradeIndicators::guides` arma la respuesta de cero en
+  el servidor: los nombres no llegan al navegador. Solo operaciones de Real de sus cuentas. El consultor sigue sin ellas.
+- **Límite conocido:** los puntos de cada línea sí se envían (hacen falta para dibujarla).
+- El filtro de las cuentas internas del VWAP (p199) pasó del navegador al servidor, para los dos perfiles.
 
 ### Indicadores de la gráfica: nota corta y «Ver en 4h» para todos — p216 · D-140 (30-dic) · no toca la base ni el motor
 - El dueño no entendió los avisos (salían dos pegados). La media de 20 y el RSI 14 dicen ahora solo **«Solo de guía»**.

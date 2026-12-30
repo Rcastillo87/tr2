@@ -70,10 +70,5 @@ $check('O9 las búsquedas en curso se guardan como arreglos (un objeto en caché
 $js = (string) file_get_contents(getcwd() . '/resources/views/dashboard/_js.blade.php');
 $check('O10 en vivo: canal público, sin claves ni órdenes, sin insertar HTML, y se corta con la pestaña oculta', str_contains($js, 'wss://stream.bybit.com/v5/public/linear')
     && ! preg_match('/api_key|secret|innerHTML|order\.create/i', $js) && str_contains($js, "document.hidden ? close() : open()"));
-$tc = (string) file_get_contents(getcwd() . '/resources/views/trades/_chart_js.blade.php');
-$ok = preg_match('/const TC_HELPER = (\/.+\/);/', $tc, $h) === 1;
-$hid = $ok ? array_values(array_filter(['typical', 'tpv', 'cum_tpv', 'cum_vol', 'vwap_std_dev', 'vwap', 'vwap_upper', 'rsi', 'bnf_dev_pct', 'ema_fast'], fn ($k) => preg_match($h[1], $k) === 1)) : [];
-$check('O11 gráfica: se ocultan las cuentas internas del VWAP y nada más', $hid === ['typical', 'tpv', 'cum_tpv', 'cum_vol', 'vwap_std_dev'] && str_contains($tc, 'data.signal.values.filter((v, n) => keep[n])'), $hid);
-
 echo "\nRESULTADO: " . ($fails === 0 ? 'TODO OK' : "{$fails} FALLO(S)") . "\n";
 exit($fails === 0 ? 0 : 1);
