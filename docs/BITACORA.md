@@ -7,7 +7,7 @@
 ---
 
 ## ▶ Próxima sesión (empezar aquí)
-**Estado al 30-dic: `main` = `d801b4a` (p214, instalado); p215 (datos de la gráfica idénticos) encima.** Real empezó de cero el 28-dic: Bybit Demo es de un usuario
+**Estado al 30-dic: `main` = `49e8936` (p215, instalado); p216 (textos de los indicadores) encima.** Real empezó de cero el 28-dic: Bybit Demo es de un usuario
 inversionista y opera el grupo AZUL (D-138, ver «Después del ciclo 6»). Decisiones
 vigentes: `docs/DECISIONES_DUENO.md` (hasta D-140). Regresión: 113 Python + 83 PHP.
 
@@ -46,6 +46,11 @@ operaciones ni búsquedas anteriores al 02-dic (D-78); los `.env` quedan 664 den
 ## 2026-11-13 (Bogotá) — Validación del Informe Maestro de Auditoría (13-nov)
 
 ## Después del ciclo 6
+
+### Indicadores de la gráfica: nota corta y «Ver en 4h» para todos — p216 · D-140 (30-dic) · no toca la base ni el motor
+- El dueño no entendió los avisos (salían dos pegados). La media de 20 y el RSI 14 dicen ahora solo **«Solo de guía»**.
+- **«Ver en 4h»** (la temporalidad de la operación) sale para todos cuando se mira otra; en administración, además, ahí aparecen los indicadores de la estrategia. Al inversionista siguen sin
+  mostrársele: con las líneas y los precios se deducen la regla y los valores que usa.
 
 ### Los datos de abajo de la gráfica, también iguales — p215 · D-140 (30-dic) · no toca la base ni el motor
 - **El dueño comparó PEPE en Paper y en Real:** el dibujo coincidía, pero los datos de abajo tenían nombres, orden y casillas distintos (p214 no los igualó).

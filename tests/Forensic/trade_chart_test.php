@@ -162,7 +162,7 @@ namespace {
     $js = $read('resources/views/trades/_chart_js.blade.php');
     $check('T15d indicadores de referencia para todos, sin pedir nada al motor; los de la estrategia solo si la página trae su ruta; aviso en el borde si TP o SL no caben',
         str_contains($js, 'const cols = tcRefInds(d.candles)') && preg_match('/function tcIndicators\(d\) \{.*?key = .*?muted = t => /s', $js) === 1 && str_contains($js, '} else if (TRADE_IND_URL) {')
-        && str_contains($js, 'no son la razón de la entrada') && str_contains($js, "if (!near && (l.key === 'tp' || l.key === 'sl'))") && str_contains($js, "querySelectorAll('.tc-far').forEach(e => e.remove())"));
+        && str_contains($js, 'muted(\'Solo de guía\')') && ! str_contains($js, 'los de la estrategia se calculan') && str_contains($js, "if (!near && (l.key === 'tp' || l.key === 'sl'))") && str_contains($js, "querySelectorAll('.tc-far').forEach(e => e.remove())"));
 
     // p214 (D-140): la misma gráfica para administración y el inversionista; solo cambia lo de la estrategia
     $mv = [['t' => $t0 + 4 * $h, 'old' => 98.0, 'new' => 100.2, 'why' => 'break_even'], ['t' => $t0 + 8 * $h, 'old' => 100.2, 'new' => 103.5, 'why' => 'trailing']];
@@ -295,7 +295,7 @@ namespace {
         && str_contains($bodyI($real), "BrokerAccount::where('user_id', auth()->id())") && str_contains($ind, "whereIn('broker_account_id', \$accountIds)")
         && substr_count($read('routes/web.php'), "'tradeIndicators'])->whereNumber('trade')->name('trade-indicators')") === 2
         && str_contains($js, "const TRADE_IND_URL = @can('viewAnalysisTools') {") && str_contains($js, '@else null @endcan;') && $d['own_tf'] === '240'
-        && str_contains($js, 'if (TRADE_IND_URL && d.tf !== d.own_tf)'));
+        && str_contains($js, 'if (d.tf !== d.own_tf)'));
     $notes = array_map($read, ['resources/views/strategies/form.blade.php', 'resources/views/paper-trading/index.blade.php', 'resources/views/trading/accounts.blade.php']);
     $check('T14 p198: una nota de ayuda plegable en Estrategias, Paper y Cuentas, con las reglas vigentes',
         array_map(fn ($v) => substr_count($v, "@include('partials._help_note'"), $notes) === [1, 1, 1]
