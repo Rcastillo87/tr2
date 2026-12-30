@@ -7,9 +7,9 @@
 ---
 
 ## ▶ Próxima sesión (empezar aquí)
-**Estado al 28-dic: `main` = `34ae540` (p211, instalado); p212 (solo documentos) encima.** Real empezó de cero el 28-dic: Bybit Demo es de un usuario
+**Estado al 30-dic: `main` = `14e6ff2` (p212, instalado); p213 (pantalla del inversionista) encima.** Real empezó de cero el 28-dic: Bybit Demo es de un usuario
 inversionista y opera el grupo AZUL (D-138, ver «Después del ciclo 6»). Decisiones
-vigentes: `docs/DECISIONES_DUENO.md` (hasta D-138). Regresión: 113 Python + 81 PHP.
+vigentes: `docs/DECISIONES_DUENO.md` (hasta D-139). Regresión: 113 Python + 82 PHP.
 
 **Lo que rige hoy**
 - **Riesgo (D-134):** cada suscripción de Real lleva su riesgo (las 10 de Bybit Demo, 0,5 %; D-138). Se agregan,
@@ -46,6 +46,28 @@ operaciones ni búsquedas anteriores al 02-dic (D-78); los `.env` quedan 664 den
 ## 2026-11-13 (Bogotá) — Validación del Informe Maestro de Auditoría (13-nov)
 
 ## Después del ciclo 6
+
+### Trading del inversionista — p213 · D-139 (30-dic) · no toca la base ni el motor
+- **Pedido del dueño:** al entrar como inversionista no se veía con qué semáforo abrió cada operación, ni una leyenda que lo explicara, ni TP y SL en la gráfica, ni indicadores.
+- **Qué cambia para el inversionista:** etiqueta del semáforo en abiertas y cerradas, el de ahora arriba y una leyenda; motivo de cierre en palabras (`App\Support\TradeText`); en la
+  gráfica, líneas y valores de TP y SL, semáforo y riesgo usado, por qué cerró, «Ganancia protegida» si el SL ya deja 0,2 % o más, y RSI 14 y media de 20 velas **de referencia** (los calcula el
+  navegador con las velas, iguales para todas las operaciones). Los indicadores de la estrategia no se muestran: con ellos se deduce cómo opera.
+- **Para todos:** aviso en el borde de la gráfica si el TP o el SL no caben (antes la línea no se veía y nada lo decía) y decimales según el precio en las tablas de Trading y Paper
+  (1000PEPE salía 0.01 en entrada, SL y TP).
+- **Sigue oculto:** nombre e indicadores de la estrategia, break-even, movimientos del SL, resultados en R, tipo de mercado, precio de la señal y qué pasó después de salir.
+
+### Semáforo de Real decidido con Paper — 30-dic · medido y descartado, sin parche
+- **Idea del dueño:** que el semáforo de cada cuenta se decida siempre con las operaciones de Paper, para que una cuenta nueva no arranque sin historial.
+- **Medido** (`/root/ml_lab/origen.py`, regla escrita antes; 2.331 cuentas de mentira: AZUL, ROJO, VERDE y 60 al azar, con 37 fechas de inicio, 6 meses, una señal perdida de cada diez):
+
+  | | Hoy (la propia cuenta) | Paper, las mismas configuraciones | Paper, todas | Sin semáforo |
+  |---|---|---|---|---|
+  | Ganancia ÷ caída a 6 meses | 11,46 | 10,83 | 10,44 | 9,90 |
+  | Caída promedio | −6,4 % | −7,0 % | −7,8 % | −5,8 % |
+  | 10 % de los peores primeros meses | −3,6 % | −4,9 % | −5,3 % | −3,7 % |
+
+- **Resultado:** conserva el 94 % de lo de hoy (la regla pedía 95 %) y empeora los malos comienzos: Paper suele venir en verde y la cuenta nueva arranca arriesgando de más (0,67 % contra 0,56 %).
+  Abrir en blanco las primeras 5 protege, y lo típico son 9 días. Con historial, los dos dan el mismo color el 85 % de las veces. **El semáforo sigue mirando la propia cuenta.**
 
 ### Parejas por moneda, grupos y plan del inversionista — 28-dic · D-138 · solo base de datos, sin código
 - **Pedido del dueño:** comprobar si la segunda estrategia de una moneda de verdad complementa a la primera, sabiendo que en Real solo cabe una operación por moneda; que la ★ esté en la

@@ -145,6 +145,7 @@
             </div>
             <div class="space-y-2">
                 <p class="text-[10px] font-medium uppercase tracking-wide" style="color:var(--color-info);">Columnas — Historial</p>
+                @unless ($hideStrategy ?? false){{-- p213: el inversionista ya lo lee en palabras (TradeText::exit) --}}
                 <div><span class="font-medium" style="color:var(--color-text-primary);">Razón de cierre</span> — <b class="font-medium" style="color:var(--color-text-primary);">stop loss</b>: tocó el stop original ·
                     <b class="font-medium" style="color:var(--color-text-primary);">break even</b>: el stop ya estaba en la entrada (se pierden solo comisiones) ·
                     <b class="font-medium" style="color:var(--color-text-primary);">trailing stop</b>: el stop que fue siguiendo la ganancia ·
@@ -156,6 +157,7 @@
                     <b class="font-medium" style="color:var(--color-text-primary);">liquidation risk</b>: riesgo de liquidación ·
                     <b class="font-medium" style="color:var(--color-text-primary);">manual close</b>: la cerraste tú con «Cerrar» ·
                     <b class="font-medium" style="color:var(--color-text-primary);">closed other</b>: Bybit no dijo el motivo.</div>
+                @endunless
                 <div><span class="font-medium" style="color:var(--color-text-primary);">Comisión</span> — Costo de la operación (taker fee Bybit ~0.055%).</div>
                 <div><span class="font-medium" style="color:var(--color-text-primary);">P&L neto</span> — Ganancia/pérdida real en USDT después de comisiones.</div>
                 <div><span class="font-medium" style="color:var(--color-text-primary);">Bal. antes/después</span> — Balance de la cuenta antes y después de la operación.</div>
@@ -175,6 +177,7 @@
         @include('trading.partials._size_light_now')
         <span class="text-[10px]" style="color:var(--color-text-muted);">Precio actualizado cada 20s</span>
     </div>
+    @include('trading.partials._size_light_legend')
     <div class="overflow-x-auto">
         <table class="w-full font-mono text-[11px]" style="color:var(--color-text-muted);">
             <thead>
@@ -206,15 +209,15 @@
                                 {{ strtoupper($trade->side) }}
                             </span>
                         </td>
-                        <td class="py-2 px-3">{{ number_format($trade->entry_price, 2) }}</td>
+                        <td class="py-2 px-3">{{ \App\Support\TradeText::price($trade->entry_price) }}</td>
                         <td class="py-2 px-3 font-mono" id="price_{{ $trade->id }}"
                             data-entry="{{ $trade->entry_price }}"
                             data-side="{{ $trade->side }}"
                             style="color:var(--color-text-muted);">
-                            {{ $trade->current_price ? number_format($trade->current_price, 2) : '—' }}
+                            {{ $trade->current_price ? \App\Support\TradeText::price($trade->current_price) : '—' }}
                         </td>
-                        <td class="py-2 px-3" style="color:var(--color-loss);">{{ number_format($trade->sl, 2) }}</td>
-                        <td class="py-2 px-3" style="color:var(--color-profit);">{{ number_format($trade->tp, 2) }}</td>
+                        <td class="py-2 px-3" style="color:var(--color-loss);">{{ \App\Support\TradeText::price($trade->sl) }}</td>
+                        <td class="py-2 px-3" style="color:var(--color-profit);">{{ \App\Support\TradeText::price($trade->tp) }}</td>
                         <td class="py-2 px-3" id="pnl_{{ $trade->id }}"
                             style="color: {{ ($trade->floating_pnl_pct ?? 0) >= 0 ? 'var(--color-profit)' : 'var(--color-loss)' }};">
                             {{ $trade->floating_pnl_pct !== null ? ($trade->floating_pnl_pct >= 0 ? '+' : '') . number_format($trade->floating_pnl_pct, 3) . '%' : '—' }}
@@ -273,6 +276,7 @@
 <div class="rounded-lg border mb-4 px-4 py-3" style="background:var(--color-surface); border-color:var(--color-border-soft); display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px;">
     <span class="text-xs font-medium" style="color:var(--color-text-secondary);">Sin posiciones abiertas</span>
     @include('trading.partials._size_light_now')
+    @include('trading.partials._size_light_legend', ['flat' => true])
 </div>
 @endif
 
@@ -325,13 +329,13 @@
                                 </span>
                             </td>
                             <td class="py-2 px-3">
-                                {{ number_format($trade->entry_price, 2) }}<br>
+                                {{ \App\Support\TradeText::price($trade->entry_price) }}<br>
                                 <span style="color:var(--color-text-muted);">
                                     {{ \Carbon\Carbon::parse($trade->entry_time)->timezone('America/Bogota')->format('d/m H:i') }}
                                 </span>
                             </td>
                             <td class="py-2 px-3">
-                                {{ number_format($trade->exit_price, 2) }}<br>
+                                {{ \App\Support\TradeText::price($trade->exit_price) }}<br>
                                 <span style="color:var(--color-text-muted);">
                                     {{ $trade->exit_time ? \Carbon\Carbon::parse($trade->exit_time)->timezone('America/Bogota')->format('d/m H:i') : '—' }}
                                 </span>
@@ -352,7 +356,7 @@
                                     {{ str_replace('_', ' ', $trade->status ?? 'closed') }}
                                 </span>
                             </td>
-                            <td class="py-2 px-3">{{ str_replace('_', ' ', $trade->exit_reason ?? '—') }}</td>
+                            <td class="py-2 px-3">{{ ($hideStrategy ?? false) ? \App\Support\TradeText::exit($trade->exit_reason) : str_replace('_', ' ', $trade->exit_reason ?? '—') }}</td>
                             <td class="py-2 px-3">{{ $trade->commission ? number_format($trade->commission, 4) : '—' }}</td>
                             <td class="py-2 px-3 font-medium"
                                 style="color: {{ ($trade->net_pnl ?? $trade->pnl) >= 0 ? 'var(--color-profit)' : 'var(--color-loss)' }};">
@@ -472,7 +476,7 @@ async function refreshLivePrices() {
                 const isGood  = side === 'long' ? up : !up;
                 const arrow   = up ? '▲ ' : '▼ ';
                 priceEl.textContent = arrow + current.toLocaleString('es-CO', {
-                    minimumFractionDigits: 2, maximumFractionDigits: 2
+                    minimumFractionDigits: pxDecimals(current), maximumFractionDigits: pxDecimals(current)
                 });
                 priceEl.style.color = isGood ? 'var(--color-profit)' : 'var(--color-loss)';
             }

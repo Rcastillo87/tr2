@@ -1,5 +1,5 @@
 {{-- p195 (D-120): semáforo de tamaño de ahora (con el que abre la próxima), una etiqueta por cuenta. $sizeLights llega vacío
-     si quien mira no es administración (TradingController). --}}
+     si quien mira no es administración ni inversionista (TradingController). --}}
 @if (($sizeLights ?? []) !== [])
 <span style="display:inline-flex; flex-wrap:wrap; gap:4px 8px; margin-right:auto;">
     @foreach ($sizeLights as $sl)

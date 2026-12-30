@@ -1,4 +1,4 @@
-{{-- p195 (D-120): semáforo con que abrió la operación (no cambia después); nada si abrió antes de p186. Solo administración. --}}
+{{-- p195 (D-120): semáforo con que abrió la operación (no cambia después); nada si abrió antes de p186. En Real, también el inversionista (p213). --}}
 @if ($showLight ?? false)
 @php $slTag = \App\Support\SizeLight::tradeTag(\App\Services\TradeConfigView::decode($trade->config_snapshot ?? null)); @endphp
 @if ($slTag)

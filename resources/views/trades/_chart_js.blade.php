@@ -32,6 +32,8 @@ function tcLoadLib() {
     return TC_LIB.hosts.reduce((p, h) => p.catch(() => load(h + TC_LIB.path)), Promise.reject())
         .catch(() => { throw new Error('No se pudo bajar la librería de gráficas. Revisa la conexión e intenta de nuevo.'); });
 }
+/** Decimales de un precio en las tablas (App\Support\TradeText::priceDecimals). */
+function pxDecimals(v) { const a = Math.abs(v); return a >= 10 ? 2 : (a >= 0.1 ? 4 : 6); }
 const tcEl = (tag, css, text) => { const e = document.createElement(tag); if (css) e.style.cssText = css; if (text !== undefined) e.textContent = text; return e; };
 const tcTone = t => ({ profit: 'var(--color-profit)', loss: 'var(--color-loss)' }[t] || 'var(--color-text-primary)');
 
@@ -122,10 +124,16 @@ function tcDraw(d, fresh) {
     let a = inside[0] ?? d.entry_bar, b = inside[inside.length - 1] ?? d.entry_bar;
     if (a === b) { const i = bars.findIndex(c => c[0] === a); if (bars[i + 1]) b = bars[i + 1][0]; else if (bars[i - 1]) a = bars[i - 1][0]; }
     const LV = { entry: [TC_COLOR.entry, 0], tp: [TC_COLOR.up, 2], be: [TC_COLOR.be, 2], sl0: [TC_COLOR.down, 2], sl: [TC_COLOR.down, 0] };
+    box.parentElement.querySelectorAll('.tc-far').forEach(e => e.remove());
     d.levels.forEach(l => {
         const near = l.price <= hi + 1.5 * span && l.price >= lo - 1.5 * span, [color, style] = LV[l.key];
         const s = chart.addLineSeries({ color, lineStyle: style, lineWidth: 2, title: l.label, priceLineVisible: false, crosshairMarkerVisible: false, lastValueVisible: near,
             ...(near ? {} : { autoscaleInfoProvider: () => null }) });
+        if (!near && (l.key === 'tp' || l.key === 'sl')) {   // p213: fuera del encuadre, un aviso en ese borde
+            const up = l.price > hi, e = tcEl('span', `position:absolute;right:92px;${up ? 'top:6px' : 'bottom:34px'};z-index:3;padding:2px 8px;border-radius:4px;font-size:11px;color:#fff;background:${color};pointer-events:none`,
+                `${up ? '▲' : '▼'} ${l.label} ${price(l.price)} (${tcSign((l.price / d.levels[0].price - 1) * 100, 1)} %)`);
+            e.className = 'tc-far'; box.parentElement.append(e);
+        }
         if (d.exit_bar === null) lines.push([s, l.price]);   // abiertas: la línea avanza con cada vela nueva
         // el SL, en escalera con cada movimiento guardado (p193); sin movimientos, una línea
         const steps = l.key === 'sl' && d.sl_steps.length ? d.sl_steps.filter(p => p[0] >= a && p[0] <= b) : [];
@@ -185,20 +193,33 @@ function tcVals(d) {
     tcNow(d);
 }
 
-// ── Indicadores de la estrategia (p198, D-123): solo administración y solo en la temporalidad de la operación ──
-/** Pinta la fila de casillas, las líneas prendidas y los valores de la vela de la señal. Lo pide al motor una vez por operación. */
+// ── Indicadores. Administración: los de la estrategia (p198, D-123), en la temporalidad de la operación, pedidos al motor una vez.
+// Inversionista en Real (d.ref, p213, D-139): RSI 14 y media de 20, iguales para toda operación, calculados aquí con las velas ──
+function tcRefInds(c) {
+    const ma = [], rsi = []; let sum = 0, up = 0, down = 0;
+    c.forEach((x, i) => {
+        sum += x[4] - (i >= 20 ? c[i - 20][4] : 0); if (i >= 19) ma.push([x[0], sum / 20]);
+        if (!i) return;
+        const m = x[4] - c[i - 1][4], w = Math.min(i, 14);   // Wilder: promedio simple de los primeros 14 cambios y luego suavizado
+        up += (Math.max(m, 0) - up) / w; down += (Math.max(-m, 0) - down) / w;
+        if (i >= 14) rsi.push([x[0], up + down ? 100 * up / (up + down) : 50]);
+    });
+    return [{ key: 'ref_ma', label: 'Media de 20 velas', pane: 'price', values: ma }, { key: 'ref_rsi', label: 'RSI 14', pane: 'sub', values: rsi }];
+}
+/** Pinta la fila de casillas, las líneas prendidas y, en administración, los valores de la vela de la señal. */
 function tcIndicators(d) {
     const bar = document.getElementById('tcIndBar'), box = document.getElementById('tcInd');
-    if (!TRADE_IND_URL || !bar) return;
+    if (!bar || !(TRADE_IND_URL || d.ref)) return;
     const it = tc.list[tc.i], key = it.module + ':' + it.id, muted = t => tcEl('span', 'color:var(--color-text-muted);font-size:11px', t);
     bar.style.display = 'flex'; bar.replaceChildren(muted('Indicadores:'));
-    if (d.tf !== d.own_tf) {   // en otra temporalidad darían otros números
+    if (!d.ref && d.tf !== d.own_tf) {   // en otra temporalidad darían otros números
         const b = tcEl('button', 'padding:2px 9px;border-radius:6px;border:1px solid var(--color-border-strong);background:transparent;color:inherit;cursor:pointer', 'Ver en ' + d.own);
         b.type = 'button'; b.onclick = () => { tc.tf = d.own_tf; tcLoad(true); }; bar.append(muted('la estrategia los calcula en ' + d.own), b);
         box.style.display = 'none'; return;
     }
     const last = d.candles.length > 1 ? d.candles[d.candles.length - 2][0] : 0;   // última vela cerrada
-    if (!tc.ind || tc.ind.key !== key) { tc.ind = { key, last, data: null, error: null }; tcIndLoad(it, key); }
+    if (d.ref) tc.ind = { key, last, data: { cols: tcRefInds(d.candles) }, error: null };
+    else if (!tc.ind || tc.ind.key !== key) { tc.ind = { key, last, data: null, error: null }; tcIndLoad(it, key); }
     else if (d.open && tc.ind.data && last > tc.ind.last) { tc.ind.last = last; tcIndLoad(it, key); }   // cerró otra vela
     const { data, error } = tc.ind;
     if (error) { bar.append(muted('no disponibles: ' + error)); box.style.display = 'none'; return; }
@@ -221,6 +242,7 @@ function tcIndicators(d) {
         line.setData(vals.map(v => ({ time: v[0] + s.off, value: v[1] })));
         s.inds.push({ line, label: c.label, at: new Map(vals), fmt: v => tcIndFmt(d, c.pane, v) });
     });
+    if (d.ref) bar.append(muted('De referencia, iguales para todas las operaciones; no son la razón de la entrada.'));
     chart.priceScale('right').applyOptions({ scaleMargins: { top: 0.1, bottom: subs ? 0.3 : 0.22 } });
     const g = data.signal;
     if (g && g.found && times.has(g.time)) s.candle.setMarkers([...s.marks, { time: g.time + s.off, position: d.long ? 'aboveBar' : 'belowBar', shape: 'circle', color: TC_COLOR.be, text: 'señal' }].sort((x, y) => x.time - y.time));

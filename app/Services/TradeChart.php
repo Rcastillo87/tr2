@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Support\SizeLight;
+use App\Support\TradeText;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -10,8 +12,10 @@ use Illuminate\Support\Facades\DB;
  * ahora). La autorización la hace el controlador; en Real, solo operaciones de las cuentas de quien mira.
  *
  * QUIÉN VE QUÉ ($full = administración, viewAnalysisTools). Al inversionista y al consultor NO les sale del servidor ni
- * la estrategia ni su configuración: sin nombre, SL, TP, break-even, riesgo, semáforo, régimen, precio de la señal, motivo
- * de cierre ni nada medido en R (con R se deduce el SL). Ven velas, entrada, salida, mejor y peor momento en %, BTC y dinero.
+ * la estrategia ni su configuración: sin nombre, indicadores, break-even, movimientos del SL, régimen, precio de la señal ni nada en R.
+ * Ven velas, entrada, salida, mejor y peor momento en %, BTC y dinero. En Real (p213, D-139), el inversionista ve además TP, SL,
+ * semáforo y riesgo con que abrió, motivo de cierre, si la ganancia está protegida e indicadores de referencia (`ref`: los calcula el
+ * navegador con las velas, iguales para todas las operaciones).
  */
 final class TradeChart
 {
@@ -22,6 +26,7 @@ final class TradeChart
     public const MAX_BARS = 1500;   // una temporalidad que pida más no se ofrece (1m en una operación de semanas)
     public const MIN_INSIDE = 12;   // velas que debe abarcar la operación al abrir la ventana
     private const BROKER = 'bybit';
+    private const PROTECTED_PCT = 0.2;   // entrar y salir cuesta ~0,11 %; por debajo de esto no hay ganancia que proteger
 
     /** @param  array<int>|null  $accountIds  Real: cuentas de quien mira (null solo en Paper). @return array<string, mixed>|null */
     public static function load(string $module, int $tradeId, ?string $tf, bool $full, ?array $accountIds = null): ?array
@@ -259,7 +264,7 @@ final class TradeChart
         $entry = (float) $t->entry_price;
         $exit = ! $open && is_numeric($t->exit_price ?? null) ? (float) $t->exit_price : null;
         $now = $open ? ($path['price'] ?? null) : null;
-        $dec = self::decimals($candles);
+        $dec = $candles === [] ? TradeText::priceDecimals($entry) : self::decimals($candles);
         $px = fn (float $v) => number_format($v, $dec, ',', '.');
         $m = self::money($module, $t);
         $snap = $full ? TradeConfigView::decode($t->config_snapshot ?? null) : [];
@@ -271,7 +276,8 @@ final class TradeChart
         // p194: el trailing pudo subir el SL y cerrar antes de que se guardara: si salió a mejor precio que el último SL
         // guardado, el último escalón es el precio de salida
         $slSaved = (float) $t->sl;
-        $slJump = $full && $exit !== null && ($t->exit_reason ?? '') === 'trailing_stop' && $dir * ($exit - $slSaved) > $slSaved * 1e-4;
+        $investor = ! $full && $module === 'real';
+        $slJump = ($full || $investor) && $exit !== null && ($t->exit_reason ?? '') === 'trailing_stop' && $dir * ($exit - $slSaved) > $slSaved * 1e-4;
         if ($slJump) {
             $t = clone $t;
             $t->sl = $exit;
@@ -342,6 +348,9 @@ final class TradeChart
                 $levels[] = ['key' => 'sl0', 'label' => 'SL inicial', 'price' => $sl0];
             }
             $levels[] = ['key' => 'sl', 'label' => $moved ? ($open ? 'SL ahora' : 'SL final') : 'SL', 'price' => (float) $t->sl];
+        } elseif ($investor) {
+            $levels[] = ['key' => 'tp', 'label' => 'TP', 'price' => (float) $t->tp];
+            $levels[] = ['key' => 'sl', 'label' => 'SL', 'price' => (float) $t->sl];
         }
 
         return [
@@ -351,7 +360,7 @@ final class TradeChart
             'strategy' => $full ? trim(explode('—', (string) $t->strategy)[0]) : null,
             'open' => $open, 'badge' => self::badge($t, $open, $end === null ? null : $unit($end, $resR), $end === null ? null : $pct($end), $m['net'], $full),
             'tf' => $tf, 'tfs' => $tfs, 'decimals' => $dec, 'candles' => array_map(fn ($c) => [$c[0], (float) $c[1], (float) $c[2], (float) $c[3], (float) $c[4], $c[5]], $candles),
-            'uses_r' => $r !== null,
+            'uses_r' => $r !== null, 'ref' => $investor,
             // p197 (D-122): para calcular en vivo en el navegador; la distancia al SL (r), solo administración
             'live' => $open ? ['pair' => (string) $t->symbol, 'secs' => self::MINUTES[$tf] * 60, 'dir' => $dir, 'entry' => $entry, 'size' => self::liveSize($t), 'r' => $r] : null,
             'btc' => $btc, 'exit_bar' => $exitBar, 'entry_bar' => $entryBar, 'marks' => $marks, 'levels' => $levels, 'sl_steps' => $stairs['steps'],
@@ -422,8 +431,11 @@ final class TradeChart
         if (($path['btc'] ?? null) !== null) {
             $out[] = ['BTC en ese tiempo', $p($path['btc']), $tone($path['btc'])];
         }
+        $lvl = fn (float $v) => $px($v) . ' (' . $p($pct($v)) . ')';
+        if (! $full && $module === 'real') {
+            array_push($out, ...self::investorValues($t, $open, $lvl, $pct, $p));
+        }
         if ($full) {
-            $lvl = fn (float $v) => $px($v) . ' (' . $p($pct($v)) . ')';
             $out[] = ['SL inicial', $sl0 === null ? 'no se guardó' : $lvl($sl0), ''];
             if ($sl0 === null || abs($sl0 - (float) $t->sl) > max(1e-9, abs($sl0) * 1e-6)) {
                 $out[] = [$open ? 'SL ahora' : 'SL final', $lvl((float) $t->sl) . ($slJump ? ' · según la salida' : ''), ''];
@@ -460,6 +472,29 @@ final class TradeChart
             if ($m['net'] !== null) {
                 $out[] = ['Resultado neto', $usd($m['net']), $tone($m['net'])];
             }
+        }
+
+        return $out;
+    }
+
+    /** p213 (D-139): lo que el inversionista ve además en Real. El SL ya cuenta como protección si deja más que las comisiones. */
+    private static function investorValues(object $t, bool $open, \Closure $lvl, \Closure $pct, \Closure $p): array
+    {
+        $out = [['TP', $lvl((float) $t->tp), ''], ['SL', $lvl((float) $t->sl), '']];
+        $kept = $pct((float) $t->sl);
+        if ($open && $kept >= self::PROTECTED_PCT) {
+            $out[] = ['Ganancia protegida', 'si se devuelve, cierra cerca de ' . $p($kept), 'profit'];
+        }
+        $snap = TradeConfigView::decode($t->config_snapshot ?? null);
+        $light = SizeLight::tradeTag($snap);
+        if ($light) {
+            $out[] = ['Semáforo al abrir', "{$light[0]} {$light[1]}", ''];
+        }
+        if (is_numeric($snap['risk_per_trade_pct'] ?? null)) {
+            $out[] = ['Riesgo usado', SizeLight::num((float) $snap['risk_per_trade_pct']) . ' % de la cuenta', ''];
+        }
+        if (! $open) {
+            $out[] = ['Por qué cerró', TradeText::exit($t->exit_reason ?? null), ''];
         }
 
         return $out;

@@ -4,7 +4,8 @@
  * T1 compra cerrada: insignia y recuadro en R, «velas después», niveles, marcas y dinero
  * T2 venta: el mejor momento es el mínimo; precio que cayó = ganancia
  * T3 abierta: precio de ahora, sin salida ni dinero final; SL movido = «SL inicial» y «SL ahora»
- * T4 inversionista / consultor: del servidor NO sale estrategia, SL, TP, BE, riesgo, semáforo, motivo ni nada en R
+ * T4 consultor en Paper: del servidor NO sale estrategia, SL, TP, BE, riesgo, semáforo, motivo ni nada en R
+ * T15 p213 (D-139) inversionista en Real: TP, SL, semáforo, riesgo, motivo y ganancia protegida; lo de la estrategia sigue sin salir; RSI y media de referencia
  * T5 TP1 parcial de Paper: el dinero suma las dos partes
  * T6 temporalidades: las que caben, la que se abre (≥ 12 velas dentro) y la ventana de velas
  * T7 load: Real solo con cuentas propias; velas de 1m sin el minuto de la salida; TP y SL en el mismo minuto = SL
@@ -116,7 +117,7 @@ namespace {
 
     $leaks = [];
     foreach ([[$trade(['tp1_partial_time' => '2026-12-10 08:00:00']), false, $path], [$trade(['status' => 'open', 'exit_price' => null, 'exit_time' => null]), true, ['price' => 105.0] + $path]] as [$t, $isOpen, $p]) {
-        $i = $build($t, $isOpen, $p, false);
+        $i = $build($t, $isOpen, $p, false, 'paper');
         $json = json_encode($i, JSON_UNESCAPED_UNICODE);
         foreach (['Secreta', 'VWAP', 'SL', 'TP', 'BE', 'Break', 'Riesgo', 'semáforo', 'trailing', 'manual', 'Tendencia', 'Señal', 'parte', ' R', 'R"', '110', '99.9'] as $w) {
             if (str_contains($json, $w)) {
@@ -127,10 +128,40 @@ namespace {
             $leaks[] = 'campos';
         }
     }
-    $i = $build($trade(), false, $path, false);
-    $check('T4 inversionista: ni estrategia, SL, TP, BE, riesgo, motivo ni R; sí velas, entrada, salida, % y dinero',
+    $i = $build($trade(), false, $path, false, 'paper');
+    $check('T4 consultor en Paper: ni estrategia, SL, TP, BE, riesgo, motivo ni R; sí velas, entrada, salida, % y dinero',
         $leaks === [] && $i['badge']['text'] === 'Cerrada · +4,0 %' && count($i['candles']) === 20 && isset($kinds($i)['exit'])
-        && $val($i, 'Resultado neto') === '+$37,50' && $i['summary'] === ['Llegó a +8,0 % y cerró en +4,0 %: devolvió el 50 % de lo que llevaba ganado.'], [$leaks, $i['badge'], $i['summary']]);
+        && $i['ref'] === false && $i['summary'] === ['Llegó a +8,0 % y cerró en +4,0 %: devolvió el 50 % de lo que llevaba ganado.'], [$leaks, $i['badge'], $i['summary']]);
+
+    $v = $build($trade(['tp1_partial_time' => '2026-12-10 08:00:00']), false, $path, false);
+    $openI = fn (array $x) => $build($trade(['status' => 'open', 'exit_price' => null, 'exit_time' => null, 'exit_reason' => null] + $x), true, ['price' => 105.0] + $path, false);
+    $leaks = [];
+    foreach ([$v, $openI(['sl' => '102', 'be_activated' => true])] as $x) {
+        $json = json_encode($x, JSON_UNESCAPED_UNICODE);
+        foreach (['Secreta', 'VWAP', 'BE"', 'Break', 'break', 'SL inicial', 'SL ahora', 'SL final', 'se movió', 'Tendencia', 'Señal', 'parte', ' R', 'R"', '99.9', 'habría'] as $w) {
+            if (str_contains($json, $w)) {
+                $leaks[] = $w;
+            }
+        }
+        if ($x['strategy'] !== null || $x['uses_r'] || $x['sl_steps'] !== [] || ($x['live']['r'] ?? null) !== null) {
+            $leaks[] = 'campos';
+        }
+    }
+    $check('T15 inversionista en Real: TP y SL en la gráfica y abajo, semáforo, riesgo y motivo en palabras; sin estrategia, BE, SL inicial, movimientos ni R',
+        $leaks === [] && $lvl($v) === ['Entrada' => 100.0, 'TP' => 110.0, 'SL' => 98.0] && $val($v, 'TP') === '110,00 (+10,0 %)' && $val($v, 'SL') === '98,00 (−2,0 %)'
+        && $val($v, 'Semáforo al abrir') === '🟢 ×1,5' && $val($v, 'Riesgo usado') === '0,45 % de la cuenta' && $val($v, 'Por qué cerró') === 'Cerrada a mano'
+        && $val($v, 'Resultado neto') === '+$37,50' && $v['ref'] === true && $d['ref'] === false, [$leaks, $v['values'], $v['levels']]);
+    $check('T15b ganancia protegida: solo abierta y si el SL deja más que las comisiones, en compra y en venta',
+        $val($openI(['sl' => '102']), 'Ganancia protegida') === 'si se devuelve, cierra cerca de +2,0 %' && $val($openI(['sl' => '100.1']), 'Ganancia protegida') === null
+        && $val($openI([]), 'Ganancia protegida') === null && $val($openI(['side' => 'short', 'sl' => '97', 'tp' => '90']), 'Ganancia protegida') === 'si se devuelve, cierra cerca de +3,0 %'
+        && $val($openI(['side' => 'short', 'sl' => '102', 'tp' => '90']), 'Ganancia protegida') === null && $val($openI(['sl' => '102']), 'Por qué cerró') === null
+        && $val($build($trade(['sl' => '102']), false, $path, false), 'Ganancia protegida') === null);
+    $jump = $build($trade(['exit_reason' => 'trailing_stop', 'sl' => '102']), false, $path, false);
+    $check('T15c si el SL siguió y cerró antes de guardarse, el SL que se muestra es el de la salida', $lvl($jump)['SL'] === 104.0 && $val($jump, 'Por qué cerró') === 'La cerró el SL que seguía la ganancia', $jump['levels']);
+    $js = $read('resources/views/trades/_chart_js.blade.php');
+    $check('T15d indicadores de referencia: solo con `ref`, sin pedir nada al motor; aviso en el borde si TP o SL no caben',
+        str_contains($js, 'if (!bar || !(TRADE_IND_URL || d.ref)) return;') && str_contains($js, 'data: { cols: tcRefInds(d.candles) }, error: null };')
+        && str_contains($js, 'no son la razón de la entrada') && str_contains($js, "if (!near && (l.key === 'tp' || l.key === 'sl'))") && str_contains($js, "querySelectorAll('.tc-far').forEach(e => e.remove())"));
 
     $m = T::money('paper', (object) ['pnl' => 30, 'commission' => 3, 'funding' => 1, 'size' => 10, 'tp1_partial_net' => 20, 'tp1_partial_commission' => 2, 'tp1_partial_funding' => 0.5, 'tp1_partial_size' => 5]);
     $check('T5 TP1 parcial de Paper (el motor ya guarda el total: no se suma otra vez): neto 30, costos 4, antes de costos 34, tamaño 10; Real: el neto es net_pnl',
@@ -200,7 +231,7 @@ namespace {
         && $val($st, 'El SL se movió') === '4 veces · último 10/12/2026 12:00' && $lvl($st)['SL inicial'] === 98.0 && $lvl($st)['SL final'] === 104.0, [$st['sl_steps'], $st['values']]);
     $part = $build($trade(['sl' => '104']), false, ['moves' => array_slice($moves, 1)] + $path, true);
     $vol = $build($trade(['sl' => '95', 'original_sl' => null, 'vol_widened' => true]), false, ['moves' => [$mv(5, 98, 95, 'volatility')]] + $path, true, 'paper');
-    $inv = $build($trade(['sl' => '104']), false, ['moves' => $moves] + $path, false);
+    $inv = $build($trade(['sl' => '104']), false, ['moves' => $moves] + $path, false, 'paper');
     $back = T::staircase($bars(20, 14400), $t0, 98.0, [$mv(9, 98, 100), $mv(5, 100, 101)]);
     $check('T10b faltan los primeros: empieza en el primero guardado y lo dice; volatilidad en Paper: SL inicial del movimiento; inversionista: nada; nunca hacia atrás',
         $part['sl_steps'][0] === [$t0 + 8 * $h, 102.0] && str_ends_with((string) $val($part, 'El SL se movió'), 'antes hubo otros sin guardar')
@@ -246,7 +277,7 @@ namespace {
         && str_contains($bodyI($real), "BrokerAccount::where('user_id', auth()->id())") && str_contains($ind, "whereIn('broker_account_id', \$accountIds)")
         && substr_count($read('routes/web.php'), "'tradeIndicators'])->whereNumber('trade')->name('trade-indicators')") === 2
         && str_contains($js, "const TRADE_IND_URL = @can('viewAnalysisTools') {") && str_contains($js, '@else null @endcan;') && $d['own_tf'] === '240'
-        && str_contains($js, 'if (d.tf !== d.own_tf)'));
+        && str_contains($js, 'if (!d.ref && d.tf !== d.own_tf)'));
     $notes = array_map($read, ['resources/views/strategies/form.blade.php', 'resources/views/paper-trading/index.blade.php', 'resources/views/trading/accounts.blade.php']);
     $check('T14 p198: una nota de ayuda plegable en Estrategias, Paper y Cuentas, con las reglas vigentes',
         array_map(fn ($v) => substr_count($v, "@include('partials._help_note'"), $notes) === [1, 1, 1]

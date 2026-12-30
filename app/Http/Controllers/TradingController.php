@@ -71,8 +71,8 @@ class TradingController extends Controller
             }
         }
 
-        // p195 (D-120): semáforo de tamaño de las cuentas que operan; solo administración (es configuración)
-        $showLight = Gate::allows('viewAnalysisTools');
+        // p195 (D-120): semáforo de tamaño de las cuentas que operan; administración y, desde p213 (D-139), el inversionista
+        $showLight = $hideStrategy || Gate::allows('viewAnalysisTools');
         $sizeLights = $showLight ? \App\Services\RiskLimits::lights(BrokerAccount::where('user_id', $user->id)->where('status', 'active')
             ->when($filterAccount !== 'all', fn ($q) => $q->where('id', (int) $filterAccount))->orderBy('created_at')->get()) : [];
 

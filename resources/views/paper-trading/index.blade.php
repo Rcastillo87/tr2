@@ -208,15 +208,15 @@
                                 {{ strtoupper($trade->side) }}
                             </span>
                         </td>
-                        <td class="py-2 px-3">{{ number_format($trade->entry_price, 2) }}</td>
+                        <td class="py-2 px-3">{{ \App\Support\TradeText::price($trade->entry_price) }}</td>
                         <td class="py-2 px-3 font-mono" id="price_{{ $trade->id }}"
                             data-entry="{{ $trade->entry_price }}"
                             data-side="{{ $trade->side }}"
                             style="color:var(--color-text-muted);">
-                            {{ $trade->current_price ? number_format($trade->current_price, 2) : '—' }}
+                            {{ $trade->current_price ? \App\Support\TradeText::price($trade->current_price) : '—' }}
                         </td>
-                        <td class="py-2 px-3" style="color:var(--color-loss);">{{ number_format($trade->sl, 2) }}</td>
-                        <td class="py-2 px-3" style="color:var(--color-profit);">{{ number_format($trade->tp, 2) }}</td>
+                        <td class="py-2 px-3" style="color:var(--color-loss);">{{ \App\Support\TradeText::price($trade->sl) }}</td>
+                        <td class="py-2 px-3" style="color:var(--color-profit);">{{ \App\Support\TradeText::price($trade->tp) }}</td>
                         <td class="py-2 px-3" id="pnl_{{ $trade->id }}"
                             style="color: {{ ($trade->floating_pnl_pct ?? 0) >= 0 ? 'var(--color-profit)' : 'var(--color-loss)' }};">
                             {{ $trade->floating_pnl_pct !== null ? ($trade->floating_pnl_pct >= 0 ? '+' : '') . number_format($trade->floating_pnl_pct, 3) . '%' : '—' }}
@@ -287,13 +287,13 @@
                                 </span>
                             </td>
                             <td class="py-2 px-3">
-                                {{ number_format($trade->entry_price, 2) }}<br>
+                                {{ \App\Support\TradeText::price($trade->entry_price) }}<br>
                                 <span style="color:var(--color-text-muted);">
                                     {{ \Carbon\Carbon::parse($trade->entry_time)->timezone('America/Bogota')->format('d/m H:i') }}
                                 </span>
                             </td>
                             <td class="py-2 px-3">
-                                {{ number_format($trade->exit_price, 2) }}<br>
+                                {{ \App\Support\TradeText::price($trade->exit_price) }}<br>
                                 <span style="color:var(--color-text-muted);">
                                     {{ $trade->exit_time ? \Carbon\Carbon::parse($trade->exit_time)->timezone('America/Bogota')->format('d/m H:i') : '—' }}
                                 </span>
@@ -452,7 +452,7 @@ async function refreshLivePrices() {
                 const isGood   = side === 'long' ? up : !up;
                 const arrow    = up ? '▲ ' : '▼ ';
                 priceEl.textContent = arrow + current.toLocaleString('es-CO', {
-                    minimumFractionDigits: 2, maximumFractionDigits: 2
+                    minimumFractionDigits: pxDecimals(current), maximumFractionDigits: pxDecimals(current)
                 });
                 priceEl.style.color = isGood ? 'var(--color-profit)' : 'var(--color-loss)';
             }

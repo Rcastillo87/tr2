@@ -114,8 +114,8 @@ $tci = $read('app/Http/Controllers/TradingController.php');
 $tix = $read('resources/views/trading/index.blade.php');
 $tag = $read('resources/views/trading/partials/_size_light_tag.blade.php');
 $now = $read('resources/views/trading/partials/_size_light_now.blade.php');
-$check('W7: solo administración, decidido en el servidor; solo cuentas propias activas; respeta el filtro de cuenta',
-    str_contains($tci, "\$showLight = Gate::allows('viewAnalysisTools');") && str_contains($tci, "\$sizeLights = \$showLight ? \\App\\Services\\RiskLimits::lights(BrokerAccount::where('user_id', \$user->id)->where('status', 'active')")
+$check('W7: administración y, desde p213, el inversionista (no el consultor), decidido en el servidor; solo cuentas propias activas; respeta el filtro de cuenta',
+    str_contains($tci, "\$hideStrategy = (bool) \$request->user()?->isInversionista();") && str_contains($tci, "\$showLight = \$hideStrategy || Gate::allows('viewAnalysisTools');") && str_contains($tci, "\$sizeLights = \$showLight ? \\App\\Services\\RiskLimits::lights(BrokerAccount::where('user_id', \$user->id)->where('status', 'active')")
     && str_contains($tci, "->when(\$filterAccount !== 'all', fn (\$q) => \$q->where('id', (int) \$filterAccount))") && str_starts_with(trim((string) preg_replace('/\{\{--.*?--\}\}/s', '', $tag)), '@if ($showLight ?? false)')
     && str_contains($now, "@if ((\$sizeLights ?? []) !== [])"));
 $check('W7: la etiqueta en abiertas y cerradas, y el semáforo de ahora también sin posiciones abiertas; en Paper, la etiqueta (p207)',
