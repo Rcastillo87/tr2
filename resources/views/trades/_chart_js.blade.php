@@ -213,11 +213,10 @@ function tcIndicators(d) {
     const it = tc.list[tc.i], key = it.module + ':' + it.id, muted = t => tcEl('span', 'color:var(--color-text-muted);font-size:11px', t);
     bar.style.display = 'flex'; bar.replaceChildren(muted('Indicadores:'));
     const cols = tcRefInds(d.candles), notes = []; let data = null;
-    if (!TRADE_IND_URL) notes.push(muted('De referencia, iguales para todas las operaciones; no son la razón de la entrada.'));
-    else if (d.tf !== d.own_tf) {   // en otra temporalidad los de la estrategia darían otros números
+    if (TRADE_IND_URL && d.tf !== d.own_tf) {   // en otra temporalidad los de la estrategia darían otros números
         const b = tcEl('button', 'padding:2px 9px;border-radius:6px;border:1px solid var(--color-border-strong);background:transparent;color:inherit;cursor:pointer', 'Ver en ' + d.own);
         b.type = 'button'; b.onclick = () => { tc.tf = d.own_tf; tcLoad(true); }; notes.push(muted('los de la estrategia se calculan en ' + d.own), b);
-    } else {
+    } else if (TRADE_IND_URL) {
         const last = d.candles.length > 1 ? d.candles[d.candles.length - 2][0] : 0;   // última vela cerrada
         if (!tc.ind || tc.ind.key !== key) { tc.ind = { key, last, data: null, error: null }; tcIndLoad(it, key); }
         else if (d.open && tc.ind.data && last > tc.ind.last) { tc.ind.last = last; tcIndLoad(it, key); }   // cerró otra vela
@@ -238,6 +237,7 @@ function tcIndicators(d) {
         i.type = 'checkbox'; i.checked = on;
         i.onchange = () => { tc.off.delete('+' + id); tc.off.delete('-' + id); tc.off.add((i.checked ? '+' : '-') + id); tcIndicators(tc.data); };
         l.append(i, tcEl('span', `width:14px;height:3px;border-radius:2px;background:${color}`), c.label + (c.pane === 'sub' ? ' (abajo)' : '')); bar.append(l);
+        if (n === 1) bar.append(muted('De referencia, iguales para todas las operaciones; no son la razón de la entrada.'));
         if (!on) return;
         const line = chart.addLineSeries({ color, lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, ...(c.pane === 'sub' ? { priceScaleId: 'ind' + n } : {}) });
         if (c.pane === 'sub') { subs++; chart.priceScale('ind' + n).applyOptions({ scaleMargins: { top: 0.74, bottom: 0.15 } }); }

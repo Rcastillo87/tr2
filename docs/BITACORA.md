@@ -7,7 +7,7 @@
 ---
 
 ## ▶ Próxima sesión (empezar aquí)
-**Estado al 30-dic: `main` = `fe92a98` (p213, instalado); p214 (misma gráfica para todos y aviso de por qué no abre) encima.** Real empezó de cero el 28-dic: Bybit Demo es de un usuario
+**Estado al 30-dic: `main` = `d801b4a` (p214, instalado); p215 (datos de la gráfica idénticos) encima.** Real empezó de cero el 28-dic: Bybit Demo es de un usuario
 inversionista y opera el grupo AZUL (D-138, ver «Después del ciclo 6»). Decisiones
 vigentes: `docs/DECISIONES_DUENO.md` (hasta D-140). Regresión: 113 Python + 83 PHP.
 
@@ -46,6 +46,12 @@ operaciones ni búsquedas anteriores al 02-dic (D-78); los `.env` quedan 664 den
 ## 2026-11-13 (Bogotá) — Validación del Informe Maestro de Auditoría (13-nov)
 
 ## Después del ciclo 6
+
+### Los datos de abajo de la gráfica, también iguales — p215 · D-140 (30-dic) · no toca la base ni el motor
+- **El dueño comparó PEPE en Paper y en Real:** el dibujo coincidía, pero los datos de abajo tenían nombres, orden y casillas distintos (p214 no los igualó).
+- **Ahora:** las mismas casillas y en el mismo orden para los dos (con «Ganancia protegida», «Semáforo al abrir», «Riesgo usado» y «Por qué cerró»); lo de administración (break-even, tipo de mercado
+  y señal → entrada) va siempre al final. La insignia dice «Cerrada» y el motivo va abajo. T16 exige que los datos del inversionista sean el comienzo exacto de los de administración.
+- Se borró la función aparte del inversionista y dos parámetros sin uso que venían de p193.
 
 ### Una sola gráfica para todos y por qué la cuenta no abre — p214 · D-140 (30-dic) · no toca la base ni el motor
 - **Pedido del dueño:** la gráfica de Paper (administración) y la del inversionista no se parecían; que sean la misma, sin lo de la estrategia, y que el inversionista sepa por qué su cuenta no opera

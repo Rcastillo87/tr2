@@ -96,11 +96,11 @@ namespace {
 
     $d = $build($trade(), false, $path, true);
     $check('T1 compra cerrada: +2,0 R; llegó a +4,0 R; devolvió el 50 %; TP 3 velas de 4h después; dinero y niveles',
-        $d['badge'] === ['text' => 'Cerrada por cierre manual · +4,0 % · +2,0 R', 'tone' => 'profit']
+        $d['badge'] === ['text' => 'Cerrada · +4,0 % · +2,0 R', 'tone' => 'profit']
         && $d['summary'] === ['Llegó a +8,0 % y cerró en +4,0 %: devolvió el 50 % de lo que llevaba ganado.', '3 velas de 4h después habría tocado el TP.']
         && $lvl($d) === ['Entrada' => 100.0, 'TP' => 110.0, 'BE' => 103.0, 'SL' => 98.0]
         && $kinds($d) === ['entry' => 'Entrada', 'worst' => 'peor −1,0 %', 'best' => 'mejor +8,0 %', 'exit' => 'Salida', 'after' => 'aquí tocaba el TP']
-        && $val($d, 'Resultado neto') === '+$37,50' && $val($d, 'Comisión') === '−$2,00' && $val($d, 'Riesgo') === '0,45 % · semáforo ×1,5'
+        && $val($d, 'Resultado neto') === '+$37,50' && $val($d, 'Comisión') === '−$2,00' && $val($d, 'Riesgo usado') === '0,45 % de la cuenta' && $val($d, 'Semáforo al abrir') === '🟢 ×1,5' && $val($d, 'Por qué cerró') === 'Cerrada a mano'
         && $val($d, 'Entrada') === '100,00 · 09/12/2026 19:00' && $d['decimals'] === 2 && $d['strategy'] === 'VWAP Secreta' && $d['uses_r'] === true, $d);
 
     $s = $build($trade(['side' => 'short', 'exit_price' => '96', 'sl' => '102', 'original_sl' => '102', 'tp' => '90']), false,
@@ -161,7 +161,7 @@ namespace {
     $check('T15c si el SL siguió y cerró antes de guardarse, el SL que se muestra es el de la salida', $lvl($jump)['SL final'] === 104.0 && $lvl($jump)['SL inicial'] === 98.0 && $val($jump, 'Por qué cerró') === 'La cerró el SL que seguía la ganancia', $jump['levels']);
     $js = $read('resources/views/trades/_chart_js.blade.php');
     $check('T15d indicadores de referencia para todos, sin pedir nada al motor; los de la estrategia solo si la página trae su ruta; aviso en el borde si TP o SL no caben',
-        str_contains($js, 'const cols = tcRefInds(d.candles)') && preg_match('/function tcIndicators\(d\) \{.*?key = .*?muted = t => /s', $js) === 1 && str_contains($js, 'if (!TRADE_IND_URL) notes.push(')
+        str_contains($js, 'const cols = tcRefInds(d.candles)') && preg_match('/function tcIndicators\(d\) \{.*?key = .*?muted = t => /s', $js) === 1 && str_contains($js, '} else if (TRADE_IND_URL) {')
         && str_contains($js, 'no son la razón de la entrada') && str_contains($js, "if (!near && (l.key === 'tp' || l.key === 'sl'))") && str_contains($js, "querySelectorAll('.tc-far').forEach(e => e.remove())"));
 
     // p214 (D-140): la misma gráfica para administración y el inversionista; solo cambia lo de la estrategia
@@ -174,10 +174,12 @@ namespace {
             $same[$k] = ($same[$k] ?? true) && $a[$k] === $b[$k];
         }
         $same['niveles'] = ($same['niveles'] ?? true) && $b['levels'] === array_values(array_filter($a['levels'], fn ($l) => $l['key'] !== 'be')) && count($b['levels']) === 4;
+        $extra = array_slice($a['values'], count($b['values']));   // lo de administración, solo al final
+        $same['datos de abajo'] = ($same['datos de abajo'] ?? true) && array_slice($a['values'], 0, count($b['values'])) === $b['values'] && array_column($extra, 0) === ['Break-even', 'Mercado al entrar', 'Señal → entrada'];
         $same['escalera'] = ($same['escalera'] ?? true) && count($b['sl_steps']) >= 3;
         $same['sin R'] = ($same['sin R'] ?? true) && str_starts_with($a['badge']['text'], $isOpen ? 'Abierta · +5,0 %' : 'Cerrada') && ! str_contains($b['badge']['text'], ' R') && ($b['live']['r'] ?? null) === null;
     }
-    $check('T16 p214: velas, marcas, escalera del SL, niveles y frases idénticos para los dos; sin break-even ni R para el inversionista', ! in_array(false, $same, true), $same);
+    $check('T16 p214: velas, marcas, escalera del SL, niveles, frases y datos de abajo idénticos y en el mismo orden; sin break-even ni R para el inversionista', ! in_array(false, $same, true), $same);
 
     $m = T::money('paper', (object) ['pnl' => 30, 'commission' => 3, 'funding' => 1, 'size' => 10, 'tp1_partial_net' => 20, 'tp1_partial_commission' => 2, 'tp1_partial_funding' => 0.5, 'tp1_partial_size' => 5]);
     $check('T5 TP1 parcial de Paper (el motor ya guarda el total: no se suma otra vez): neto 30, costos 4, antes de costos 34, tamaño 10; Real: el neto es net_pnl',
@@ -293,7 +295,7 @@ namespace {
         && str_contains($bodyI($real), "BrokerAccount::where('user_id', auth()->id())") && str_contains($ind, "whereIn('broker_account_id', \$accountIds)")
         && substr_count($read('routes/web.php'), "'tradeIndicators'])->whereNumber('trade')->name('trade-indicators')") === 2
         && str_contains($js, "const TRADE_IND_URL = @can('viewAnalysisTools') {") && str_contains($js, '@else null @endcan;') && $d['own_tf'] === '240'
-        && str_contains($js, 'else if (d.tf !== d.own_tf)'));
+        && str_contains($js, 'if (TRADE_IND_URL && d.tf !== d.own_tf)'));
     $notes = array_map($read, ['resources/views/strategies/form.blade.php', 'resources/views/paper-trading/index.blade.php', 'resources/views/trading/accounts.blade.php']);
     $check('T14 p198: una nota de ayuda plegable en Estrategias, Paper y Cuentas, con las reglas vigentes',
         array_map(fn ($v) => substr_count($v, "@include('partials._help_note'"), $notes) === [1, 1, 1]
