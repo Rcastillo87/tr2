@@ -167,6 +167,8 @@
     </div>
 </div>
 
+@include('trading.partials._no_entry_notice')
+
 {{-- Posiciones abiertas --}}
 @if ($openTrades->isNotEmpty())
 <div class="rounded-lg border mb-4" style="background:var(--color-surface); border-color:var(--color-border-soft);">

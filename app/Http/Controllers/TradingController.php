@@ -75,6 +75,7 @@ class TradingController extends Controller
         $showLight = $hideStrategy || Gate::allows('viewAnalysisTools');
         $sizeLights = $showLight ? \App\Services\RiskLimits::lights(BrokerAccount::where('user_id', $user->id)->where('status', 'active')
             ->when($filterAccount !== 'all', fn ($q) => $q->where('id', (int) $filterAccount))->orderBy('created_at')->get()) : [];
+        $noEntry = $hideStrategy ? $this->noEntry($user->id, $filterAccount) : [];
 
         // Operaciones cerradas del mes con filtros
         $closedQuery = RealTrade::whereIn('broker_account_id', $accountIds)
@@ -201,6 +202,7 @@ class TradingController extends Controller
             'hideStrategy'    => $hideStrategy,
             'showLight'       => $showLight,
             'sizeLights'      => $sizeLights,
+            'noEntry'         => $noEntry,
             'filterSymbol'    => $filterSymbol,
             'filterInterval'  => $filterInterval,
             'filterResult'    => $filterResult,
@@ -353,6 +355,24 @@ class TradingController extends Controller
         $r = \App\Services\TradeIndicators::load('real', $trade, BrokerAccount::where('user_id', auth()->id())->pluck('id')->map(fn ($v) => (int) $v)->all());
 
         return response()->json($r['body'], $r['status']);
+    }
+
+    /** p214 (D-140): cuentas del inversionista que no están abriendo, con el motivo en palabras: [[cuenta, icono, texto], …]. */
+    private function noEntry(int $userId, string $account): array
+    {
+        $accounts = BrokerAccount::where('user_id', $userId)->when($account !== 'all', fn ($q) => $q->where('id', (int) $account))->orderBy('created_at')->get();
+        $risk = app(\App\Services\RiskLimits::class)->summary($accounts);
+        $paces = \App\Services\RiskLimits::paces($accounts->pluck('id')->map(fn ($v) => (int) $v)->all());
+        $next = now('America/Bogota')->startOfMonth()->addMonth()->locale('es')->translatedFormat('j \d\e F');
+        $out = [];
+        foreach ($accounts as $a) {
+            $n = \App\Support\NoEntryNotice::text($a->status === 'active', $paces[(int) $a->id]['subs'] ?? 0, $risk[$a->id] ?? [], $next);
+            if ($n !== null) {
+                $out[] = [$a->label, ...$n];
+            }
+        }
+
+        return $out;
     }
 
     /** p192 (D-117): gráfica de velas de una operación de una cuenta propia; estrategia y configuración, solo administración */

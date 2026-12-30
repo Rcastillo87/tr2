@@ -7,9 +7,9 @@
 ---
 
 ## ▶ Próxima sesión (empezar aquí)
-**Estado al 30-dic: `main` = `14e6ff2` (p212, instalado); p213 (pantalla del inversionista) encima.** Real empezó de cero el 28-dic: Bybit Demo es de un usuario
+**Estado al 30-dic: `main` = `fe92a98` (p213, instalado); p214 (misma gráfica para todos y aviso de por qué no abre) encima.** Real empezó de cero el 28-dic: Bybit Demo es de un usuario
 inversionista y opera el grupo AZUL (D-138, ver «Después del ciclo 6»). Decisiones
-vigentes: `docs/DECISIONES_DUENO.md` (hasta D-139). Regresión: 113 Python + 82 PHP.
+vigentes: `docs/DECISIONES_DUENO.md` (hasta D-140). Regresión: 113 Python + 83 PHP.
 
 **Lo que rige hoy**
 - **Riesgo (D-134):** cada suscripción de Real lleva su riesgo (las 10 de Bybit Demo, 0,5 %; D-138). Se agregan,
@@ -46,6 +46,15 @@ operaciones ni búsquedas anteriores al 02-dic (D-78); los `.env` quedan 664 den
 ## 2026-11-13 (Bogotá) — Validación del Informe Maestro de Auditoría (13-nov)
 
 ## Después del ciclo 6
+
+### Una sola gráfica para todos y por qué la cuenta no abre — p214 · D-140 (30-dic) · no toca la base ni el motor
+- **Pedido del dueño:** la gráfica de Paper (administración) y la del inversionista no se parecían; que sean la misma, sin lo de la estrategia, y que el inversionista sepa por qué su cuenta no opera
+  (semáforo negro).
+- **Error de p213:** el inversionista veía el SL como una sola línea en su último valor, como si siempre hubiera estado ahí (ZEC #205 parecía nacer en la entrada). Ahora ve el SL inicial y la misma escalera.
+- **Igual para los dos:** velas, BTC, marcas (con la parte cerrada y dónde tocaba el TP), TP, SL inicial y escalera, frases, resultado en %, media de 20 y RSI 14. La prueba T16 compara las dos respuestas.
+- **Solo administración:** nombre, indicadores de la estrategia y vela de la señal, break-even, tipo de mercado, precio de la señal y la R (al lado del %). Las marcas y frases de administración pasan de R a %.
+- **Aviso «no está abriendo operaciones nuevas»** en Trading del inversionista (`App\Support\NoEntryNotice`), con el motivo en palabras: pausada, sin suscripciones, tope del mes, en pausa por pérdida,
+  abiertas al límite, semáforo negro, saldo o una operación por confirmar. Usa el estado de `RiskLimits::evaluate`. La leyenda del semáforo suma el ⚫ y dice si está encendido.
 
 ### Trading del inversionista — p213 · D-139 (30-dic) · no toca la base ni el motor
 - **Pedido del dueño:** al entrar como inversionista no se veía con qué semáforo abrió cada operación, ni una leyenda que lo explicara, ni TP y SL en la gráfica, ni indicadores.

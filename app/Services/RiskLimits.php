@@ -122,7 +122,7 @@ final class RiskLimits
         foreach ($accounts as $a) {
             $pace = $paces[(int) $a->id] ?? null;
             $cfg = SizeLight::settings($a, $pace['monthly'] ?? null);
-            $out[(int) $a->id] = ['pace' => $pace, 'light' => SizeLight::level($recent[(int) $a->id] ?? [], $cfg), 'cfg' => $cfg, 'label' => (string) $a->label,
+            $out[(int) $a->id] = ['black_enabled' => (bool) $a->black_enabled, 'pace' => $pace, 'light' => SizeLight::level($recent[(int) $a->id] ?? [], $cfg), 'cfg' => $cfg, 'label' => (string) $a->label,
                 'black' => BlackLight::isOn($a, $black) ? BlackLight::nowText($a, $black)[0] : null];
         }
 

@@ -193,8 +193,8 @@ function tcVals(d) {
     tcNow(d);
 }
 
-// ── Indicadores. Administración: los de la estrategia (p198, D-123), en la temporalidad de la operación, pedidos al motor una vez.
-// Inversionista en Real (d.ref, p213, D-139): RSI 14 y media de 20, iguales para toda operación, calculados aquí con las velas ──
+// ── Indicadores. Para todos (D-139, D-140): media de 20 y RSI 14, iguales para toda operación, calculados aquí con las velas.
+// Administración, además: los de la estrategia (p198, D-123), en la temporalidad de la operación, pedidos al motor una vez ──
 function tcRefInds(c) {
     const ma = [], rsi = []; let sum = 0, up = 0, down = 0;
     c.forEach((x, i) => {
@@ -209,27 +209,30 @@ function tcRefInds(c) {
 /** Pinta la fila de casillas, las líneas prendidas y, en administración, los valores de la vela de la señal. */
 function tcIndicators(d) {
     const bar = document.getElementById('tcIndBar'), box = document.getElementById('tcInd');
-    if (!bar || !(TRADE_IND_URL || d.ref)) return;
+    if (!bar) return;
     const it = tc.list[tc.i], key = it.module + ':' + it.id, muted = t => tcEl('span', 'color:var(--color-text-muted);font-size:11px', t);
     bar.style.display = 'flex'; bar.replaceChildren(muted('Indicadores:'));
-    if (!d.ref && d.tf !== d.own_tf) {   // en otra temporalidad darían otros números
+    const cols = tcRefInds(d.candles), notes = []; let data = null;
+    if (!TRADE_IND_URL) notes.push(muted('De referencia, iguales para todas las operaciones; no son la razón de la entrada.'));
+    else if (d.tf !== d.own_tf) {   // en otra temporalidad los de la estrategia darían otros números
         const b = tcEl('button', 'padding:2px 9px;border-radius:6px;border:1px solid var(--color-border-strong);background:transparent;color:inherit;cursor:pointer', 'Ver en ' + d.own);
-        b.type = 'button'; b.onclick = () => { tc.tf = d.own_tf; tcLoad(true); }; bar.append(muted('la estrategia los calcula en ' + d.own), b);
-        box.style.display = 'none'; return;
+        b.type = 'button'; b.onclick = () => { tc.tf = d.own_tf; tcLoad(true); }; notes.push(muted('los de la estrategia se calculan en ' + d.own), b);
+    } else {
+        const last = d.candles.length > 1 ? d.candles[d.candles.length - 2][0] : 0;   // última vela cerrada
+        if (!tc.ind || tc.ind.key !== key) { tc.ind = { key, last, data: null, error: null }; tcIndLoad(it, key); }
+        else if (d.open && tc.ind.data && last > tc.ind.last) { tc.ind.last = last; tcIndLoad(it, key); }   // cerró otra vela
+        data = tc.ind.data;
+        if (tc.ind.error) notes.push(muted('los de la estrategia no están disponibles: ' + tc.ind.error));
+        else if (!data) notes.push(muted('calculando los de la estrategia…'));
+        else if (!data.cols.length) notes.push(muted('esta estrategia no guarda ninguno'));
+        else cols.push(...data.cols);
     }
-    const last = d.candles.length > 1 ? d.candles[d.candles.length - 2][0] : 0;   // última vela cerrada
-    if (d.ref) tc.ind = { key, last, data: { cols: tcRefInds(d.candles) }, error: null };
-    else if (!tc.ind || tc.ind.key !== key) { tc.ind = { key, last, data: null, error: null }; tcIndLoad(it, key); }
-    else if (d.open && tc.ind.data && last > tc.ind.last) { tc.ind.last = last; tcIndLoad(it, key); }   // cerró otra vela
-    const { data, error } = tc.ind;
-    if (error) { bar.append(muted('no disponibles: ' + error)); box.style.display = 'none'; return; }
-    if (!data) { bar.append(muted('calculando…')); box.style.display = 'none'; return; }
-    if (!data.cols.length) { bar.append(muted('esta estrategia no guarda ninguno')); }
     const s = tc.s, chart = tc.chart; let subs = 0;
     s.inds.forEach(x => chart.removeSeries(x.line)); s.inds = [];
-    const times = new Set(s.bars.map(c => c[0])), firstSub = data.cols.find(c => c.pane === 'sub');
-    data.cols.forEach((c, n) => {
-        const color = TC_IND[n % TC_IND.length], id = c.key, dflt = c.pane === 'price' || c === firstSub;
+    const times = new Set(s.bars.map(c => c[0]));
+    cols.forEach((c, n) => {
+        if (n === 2) bar.append(muted('De la estrategia (solo administración):'));
+        const color = TC_IND[n % TC_IND.length], id = c.key, dflt = c.pane === 'price' || n < 2;
         const on = tc.off.has('+' + id) || (dflt && !tc.off.has('-' + id));
         const l = tcEl('label', 'display:flex;gap:5px;align-items:center;cursor:pointer'), i = document.createElement('input');
         i.type = 'checkbox'; i.checked = on;
@@ -242,9 +245,9 @@ function tcIndicators(d) {
         line.setData(vals.map(v => ({ time: v[0] + s.off, value: v[1] })));
         s.inds.push({ line, label: c.label, at: new Map(vals), fmt: v => tcIndFmt(d, c.pane, v) });
     });
-    if (d.ref) bar.append(muted('De referencia, iguales para todas las operaciones; no son la razón de la entrada.'));
+    bar.append(...notes);
     chart.priceScale('right').applyOptions({ scaleMargins: { top: 0.1, bottom: subs ? 0.3 : 0.22 } });
-    const g = data.signal;
+    const g = data ? data.signal : null;
     if (g && g.found && times.has(g.time)) s.candle.setMarkers([...s.marks, { time: g.time + s.off, position: d.long ? 'aboveBar' : 'belowBar', shape: 'circle', color: TC_COLOR.be, text: 'señal' }].sort((x, y) => x.time - y.time));
     box.replaceChildren(); box.style.display = g ? '' : 'none'; if (!g) return;
     const when = new Date((g.time + (d.own_tf === 'D' ? 0 : -18000)) * 1000).toLocaleString('es-CO', { timeZone: 'UTC', day: '2-digit', month: '2-digit', ...(d.own_tf === 'D' ? {} : { hour: '2-digit', minute: '2-digit', hour12: false }) });
@@ -293,9 +296,9 @@ function tcNow(d) {
     box.style.display = 'flex';
     box.replaceChildren(tcEl('span', 'color:var(--color-text-secondary)', 'Precio ahora'),
         tcEl('b', `font-size:19px;font-weight:500;font-variant-numeric:tabular-nums;color:${up > 0 ? 'var(--color-profit)' : up < 0 ? 'var(--color-loss)' : 'var(--color-text-primary)'}`, tcNum(p, d.decimals) + (up > 0 ? ' ▲' : up < 0 ? ' ▼' : '')),
-        tcEl('span', `font-variant-numeric:tabular-nums;color:${tcTone(t.tone)}`, (t.r ? t.r + ' · ' : '') + t.pct + ' · ' + t.usd),
+        tcEl('span', `font-variant-numeric:tabular-nums;color:${tcTone(t.tone)}`, t.pct + ' · ' + t.usd + (t.r ? ' · ' + t.r : '')),
         tcEl('span', 'color:var(--color-text-muted);font-size:11px', 'antes de costos'));
-    const b = document.getElementById('tcBadge'); if (b) { b.textContent = 'Abierta · ' + (t.r || t.pct); b.style.color = tcTone(t.tone); }
+    const b = document.getElementById('tcBadge'); if (b) { b.textContent = 'Abierta · ' + t.pct + (t.r ? ' · ' + t.r : ''); b.style.color = tcTone(t.tone); }
     const v = [...document.querySelectorAll('#tcVals > div')].find(x => x.firstChild.textContent === 'Precio ahora');
     if (v) { v.lastChild.textContent = tcNum(p, d.decimals) + ' (' + t.pct + ')'; v.lastChild.style.color = tcTone(t.tone); }
 }

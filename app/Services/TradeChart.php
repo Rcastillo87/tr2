@@ -12,10 +12,10 @@ use Illuminate\Support\Facades\DB;
  * ahora). La autorización la hace el controlador; en Real, solo operaciones de las cuentas de quien mira.
  *
  * QUIÉN VE QUÉ ($full = administración, viewAnalysisTools). Al inversionista y al consultor NO les sale del servidor ni
- * la estrategia ni su configuración: sin nombre, indicadores, break-even, movimientos del SL, régimen, precio de la señal ni nada en R.
- * Ven velas, entrada, salida, mejor y peor momento en %, BTC y dinero. En Real (p213, D-139), el inversionista ve además TP, SL,
- * semáforo y riesgo con que abrió, motivo de cierre, si la ganancia está protegida e indicadores de referencia (`ref`: los calcula el
- * navegador con las velas, iguales para todas las operaciones).
+ * la estrategia ni su configuración: sin nombre, indicadores, break-even, régimen, precio de la señal ni nada en R.
+ * Ven velas, entrada, salida, mejor y peor momento en %, BTC y dinero. En Real (p213 y p214, D-139 y D-140), el inversionista ve la misma
+ * gráfica que administración (TP, SL inicial y su escalera, parte cerrada y qué pasó después de salir) y además semáforo y riesgo con que
+ * abrió, motivo de cierre y si la ganancia está protegida. El resultado va en % para todos; administración ve también la R.
  */
 final class TradeChart
 {
@@ -57,10 +57,11 @@ final class TradeChart
             'btc'      => $t->symbol === 'BTCUSDT' ? null : self::change('BTCUSDT', $from, $end),
             'price'    => $open ? ($candles === [] ? null : (float) end($candles)[4]) : null,
         ];
-        if ($full && ! $open && ! str_starts_with((string) ($t->exit_reason ?? ''), 'take_profit')) {   // ya salió en el TP: nada que comparar
+        $seen = $full || $module === 'real';
+        if ($seen && ! $open && ! str_starts_with((string) ($t->exit_reason ?? ''), 'take_profit')) {   // ya salió en el TP: nada que comparar
             $path['after'] = self::after($module, $t, $own, $end);
         }
-        if ($full) {
+        if ($seen) {
             $path['moves'] = self::moves($module, (int) $t->id);
         }
 
@@ -268,25 +269,26 @@ final class TradeChart
         $px = fn (float $v) => number_format($v, $dec, ',', '.');
         $m = self::money($module, $t);
         $snap = $full ? TradeConfigView::decode($t->config_snapshot ?? null) : [];
-        $moves = $full ? ($path['moves'] ?? []) : [];
-        $sl0 = $full ? self::initialSl($module, $t) : null;
+        $investor = ! $full && $module === 'real';
+        $seen = $full || $investor;   // la operación completa; lo de la estrategia, solo $full
+        $moves = $seen ? ($path['moves'] ?? []) : [];
+        $sl0 = $seen ? self::initialSl($module, $t) : null;
         if ($sl0 === null && in_array('volatility', array_column($moves, 'why'), true)) {
             $sl0 = $moves[0]['old'];   // Paper ensanchado por volatilidad: el SL con que abrió solo quedó en los movimientos
         }
         // p194: el trailing pudo subir el SL y cerrar antes de que se guardara: si salió a mejor precio que el último SL
         // guardado, el último escalón es el precio de salida
         $slSaved = (float) $t->sl;
-        $investor = ! $full && $module === 'real';
-        $slJump = ($full || $investor) && $exit !== null && ($t->exit_reason ?? '') === 'trailing_stop' && $dir * ($exit - $slSaved) > $slSaved * 1e-4;
+        $slJump = $seen && $exit !== null && ($t->exit_reason ?? '') === 'trailing_stop' && $dir * ($exit - $slSaved) > $slSaved * 1e-4;
         if ($slJump) {
             $t = clone $t;
             $t->sl = $exit;
         }
         $r = $sl0 !== null && abs($entry - $sl0) > 0 ? abs($entry - $sl0) : null;
         $pct = fn (float $p) => $dir * ($p - $entry) / $entry * 100;
-        // En R para administración; en % para los demás (con R se deduce el SL)
-        $unit = fn (?float $p, ?float $asR = null) => $p === null ? null : ($r !== null
-            ? self::signed($asR ?? $dir * ($p - $entry) / $r, 1) . ' R' : self::signed($pct($p), 1) . ' %');
+        // En % para todos (p214); $asR = resultado de toda la operación, con lo que cerró en el TP
+        $unit = fn (?float $p, ?float $asR = null) => $p === null ? null
+            : self::signed($asR !== null && $r !== null ? $asR * $r / $entry * 100 : $pct($p), 1) . ' %';
 
         // mejor y peor momento (incluyen la entrada y la salida)
         $ext = $path['extremes'] ?? null;
@@ -315,32 +317,32 @@ final class TradeChart
             $stairs['steps'] = array_map(fn ($k, $v) => [$k, $v], array_keys($steps), $steps);
         }
         $marks = [['kind' => 'entry', 'time' => $entryBar, 'text' => 'Entrada']];
-        $far = fn (?array $x, int $sign) => $x && round($sign * ($r !== null ? $dir * ($x[1] - $entry) / $r : $pct($x[1])), 1) > 0;   // «0,0» no se marca
+        $far = fn (?array $x, int $sign) => $x && round($sign * $pct($x[1]), 1) > 0;   // «0,0» no se marca
         if ($far($best, 1)) {
             $marks[] = ['kind' => 'best', 'time' => self::barAt($candles, $best[0]), 'text' => 'mejor ' . $unit($best[1])];
         }
         if ($far($worst, -1)) {
             $marks[] = ['kind' => 'worst', 'time' => self::barAt($candles, $worst[0]), 'text' => 'peor ' . $unit($worst[1])];
         }
-        if ($full && ! empty($t->tp1_partial_time)) {   // cerrar una parte en el TP es configuración
+        if ($seen && ! empty($t->tp1_partial_time)) {
             $marks[] = ['kind' => 'partial', 'time' => self::barAt($candles, self::epoch($t->tp1_partial_time)), 'text' => 'cerró una parte'];
         }
         if ($exitBar !== null) {
             $marks[] = ['kind' => 'exit', 'time' => $exitBar, 'text' => 'Salida'];
         }
         $after = $path['after'] ?? null;
-        if ($full && $after && $after['hit'] === 'tp') {
+        if ($seen && $after && $after['hit'] === 'tp') {
             $marks[] = ['kind' => 'after', 'time' => self::barAt($candles, $after['time']), 'text' => 'aquí tocaba el TP'];
         }
         $marks = array_values(array_filter($marks, fn ($x) => $x['time'] !== null));
         usort($marks, fn ($a, $b) => $a['time'] <=> $b['time']);
 
         $levels = [['key' => 'entry', 'label' => 'Entrada', 'price' => $entry]];
-        if ($full) {
+        if ($seen) {
             $levels[] = ['key' => 'tp', 'label' => 'TP', 'price' => (float) $t->tp];
             $beOff = is_numeric($snap['be_pct'] ?? null) && (float) $snap['be_pct'] >= 99 && ! is_numeric($snap['signal_be_pct'] ?? null);
             $be = is_numeric($t->be_level ?? null) ? (float) $t->be_level : 0.0;
-            if (! $beOff && $be > 0 && abs($be - $entry) / $entry < 0.5) {
+            if ($full && ! $beOff && $be > 0 && abs($be - $entry) / $entry < 0.5) {
                 $levels[] = ['key' => 'be', 'label' => 'BE', 'price' => $be];
             }
             $moved = $sl0 === null || abs($sl0 - (float) $t->sl) > max(1e-9, abs($sl0) * 1e-6);
@@ -348,9 +350,6 @@ final class TradeChart
                 $levels[] = ['key' => 'sl0', 'label' => 'SL inicial', 'price' => $sl0];
             }
             $levels[] = ['key' => 'sl', 'label' => $moved ? ($open ? 'SL ahora' : 'SL final') : 'SL', 'price' => (float) $t->sl];
-        } elseif ($investor) {
-            $levels[] = ['key' => 'tp', 'label' => 'TP', 'price' => (float) $t->tp];
-            $levels[] = ['key' => 'sl', 'label' => 'SL', 'price' => (float) $t->sl];
         }
 
         return [
@@ -358,13 +357,14 @@ final class TradeChart
             'module' => $module === 'real' ? 'Real' : 'Paper', 'own' => self::TFS[$own] ?? $own,
             'own_tf' => $own,
             'strategy' => $full ? trim(explode('—', (string) $t->strategy)[0]) : null,
-            'open' => $open, 'badge' => self::badge($t, $open, $end === null ? null : $unit($end, $resR), $end === null ? null : $pct($end), $m['net'], $full),
+            'open' => $open, 'badge' => self::badge($t, $open, $end === null ? null : $unit($end, $resR)
+                . ($full && $r !== null ? ' · ' . self::signed($resR ?? $dir * ($end - $entry) / $r, 1) . ' R' : ''), $end === null ? null : $pct($end), $m['net'], $full),
             'tf' => $tf, 'tfs' => $tfs, 'decimals' => $dec, 'candles' => array_map(fn ($c) => [$c[0], (float) $c[1], (float) $c[2], (float) $c[3], (float) $c[4], $c[5]], $candles),
-            'uses_r' => $r !== null, 'ref' => $investor,
+            'uses_r' => $full && $r !== null,
             // p197 (D-122): para calcular en vivo en el navegador; la distancia al SL (r), solo administración
-            'live' => $open ? ['pair' => (string) $t->symbol, 'secs' => self::MINUTES[$tf] * 60, 'dir' => $dir, 'entry' => $entry, 'size' => self::liveSize($t), 'r' => $r] : null,
+            'live' => $open ? ['pair' => (string) $t->symbol, 'secs' => self::MINUTES[$tf] * 60, 'dir' => $dir, 'entry' => $entry, 'size' => self::liveSize($t), 'r' => $full ? $r : null] : null,
             'btc' => $btc, 'exit_bar' => $exitBar, 'entry_bar' => $entryBar, 'marks' => $marks, 'levels' => $levels, 'sl_steps' => $stairs['steps'],
-            'summary' => self::summary($open, $dir, $entry, $end, $best, $unit, $resR, $r, $full ? $after : null, $full ? (string) ($t->exit_reason ?? '') : '', self::TFS[$own] ?? $own . 'm'),
+            'summary' => self::summary($open, $dir, $entry, $end, $best, $unit, $resR, $r, $seen ? $after : null, $seen ? (string) ($t->exit_reason ?? '') : '', self::TFS[$own] ?? $own . 'm'),
             'values' => self::values($module, $t, $open, $own, $exit, $now, $sl0, $snap, $m, $path, $best, $worst, $px, $pct, $unit, $full, $moves, $stairs['whole'], $slJump),
         ];
     }
@@ -378,7 +378,7 @@ final class TradeChart
         return ['text' => $why . ($res !== null ? " · {$res}" : ''), 'tone' => $tone];
     }
 
-    /** Frases del recuadro: cuánto llegó a ganar, cuánto devolvió y (administración) qué pasó después de salir. */
+    /** Frases del recuadro: cuánto llegó a ganar, cuánto devolvió y qué pasó después de salir. */
     private static function summary(bool $open, int $dir, float $entry, ?float $end, ?array $best, \Closure $unit, ?float $resR, ?float $r, ?array $after, string $reason, string $own): array
     {
         if ($end === null) {
@@ -432,10 +432,8 @@ final class TradeChart
             $out[] = ['BTC en ese tiempo', $p($path['btc']), $tone($path['btc'])];
         }
         $lvl = fn (float $v) => $px($v) . ' (' . $p($pct($v)) . ')';
-        if (! $full && $module === 'real') {
-            array_push($out, ...self::investorValues($t, $open, $lvl, $pct, $p));
-        }
-        if ($full) {
+        $investor = ! $full && $module === 'real';
+        if ($full || $investor) {
             $out[] = ['SL inicial', $sl0 === null ? 'no se guardó' : $lvl($sl0), ''];
             if ($sl0 === null || abs($sl0 - (float) $t->sl) > max(1e-9, abs($sl0) * 1e-6)) {
                 $out[] = [$open ? 'SL ahora' : 'SL final', $lvl((float) $t->sl) . ($slJump ? ' · según la salida' : ''), ''];
@@ -445,6 +443,11 @@ final class TradeChart
                 $out[] = ['El SL se movió', ($n === 1 ? '1 vez · ' : "{$n} veces · último ") . $time('@' . $moves[$n - 1]['t']) . ($whole ? '' : ' · antes hubo otros sin guardar'), ''];
             }
             $out[] = ['TP', $lvl((float) $t->tp), ''];
+        }
+        if ($investor) {
+            array_push($out, ...self::investorValues($t, $open, $pct, $p));
+        }
+        if ($full) {
             $be = is_numeric($t->be_level ?? null) ? (float) $t->be_level : 0.0;
             $beOff = $be <= 0 || abs($be - (float) $t->entry_price) / (float) $t->entry_price >= 0.5;
             $out[] = ['Break-even', $beOff ? 'no usa' : $px($be) . (! empty($t->be_activated) ? ' · activado' : ' · sin activar'), ''];
@@ -478,9 +481,9 @@ final class TradeChart
     }
 
     /** p213 (D-139): lo que el inversionista ve además en Real. El SL ya cuenta como protección si deja más que las comisiones. */
-    private static function investorValues(object $t, bool $open, \Closure $lvl, \Closure $pct, \Closure $p): array
+    private static function investorValues(object $t, bool $open, \Closure $pct, \Closure $p): array
     {
-        $out = [['TP', $lvl((float) $t->tp), ''], ['SL', $lvl((float) $t->sl), '']];
+        $out = [];
         $kept = $pct((float) $t->sl);
         if ($open && $kept >= self::PROTECTED_PCT) {
             $out[] = ['Ganancia protegida', 'si se devuelve, cierra cerca de ' . $p($kept), 'profit'];
