@@ -62,7 +62,9 @@
                         </div>
                     </div>
                 </div>
-                @if ($r['note'] !== '')<div class="plan-note">{{ $r['note'] }}</div>@endif
+                {{-- p218: al inversionista, el mismo aviso en palabras de Trading (p214); la nota técnica, a administración --}}
+                @php $note = $anon ? (\App\Support\NoEntryNotice::text($account->status === 'active', $p['n'], $r, $nextMonth)[1] ?? '') : $r['note']; @endphp
+                @if ($note !== '')<div class="plan-note">{{ $note }}</div>@endif
             @endif
         </div>
     @endforeach

@@ -2,6 +2,12 @@
      estado de cada moneda y ventana del plan de riesgo (p210). Todo bajo .acc-* para no tocar las otras pantallas. --}}
 <style>
     .hb-grid.acc-grid { grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1.3fr) minmax(0, 1.7fr); }
+    /* p218 (D-142): tarjeta del inversionista: nombre, el pasado en palabras y las monedas de su cuenta */
+    .hb-grid.acc-grid.acc-plain { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.8fr) minmax(0, 2fr); }
+    .acc-past { font-size: 12px; line-height: 1.6; color: var(--color-text-primary); }
+    .acc-past summary { cursor: pointer; font-size: 11px; color: var(--color-info); min-height: 24px; }
+    .acc-past details div { font-size: 11px; color: var(--color-text-secondary); }
+    .acc-turns { margin-bottom: 4px; font-size: 11px; color: var(--color-text-secondary); }
     .acc-coin { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; padding: 5px 8px; margin-bottom: 4px;
                 border: 1px solid var(--color-border-soft); border-left-width: 3px; border-radius: 0 6px 6px 0; background: var(--color-surface-raised); font-size: 11px; }
     .acc-coin.active { border-left-color: var(--color-profit); }
@@ -33,6 +39,7 @@
     @media (max-width: 1100px) { .hb-grid.acc-grid > :last-child { grid-column: 1 / -1; } }
     @media (max-width: 640px) { .hb-grid.acc-grid { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); }
                               .hb-grid.acc-grid > :nth-child(3), .hb-grid.acc-grid > :nth-child(4) { grid-column: 1 / -1; } }
+    @media (max-width: 640px) { .hb-grid.acc-grid.acc-plain { grid-template-columns: minmax(0, 1fr); } }
     /* p163 (D-98): filtros (lista de todas las cuentas y ventana del plan), acordeón de cada cuenta y ★ prioridad */
     .acc-flt { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; padding: 10px 12px; margin-bottom: 12px; background: var(--color-surface-raised);
                border: 1px solid var(--color-border-soft); border-radius: 8px; }

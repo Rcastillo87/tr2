@@ -28,13 +28,13 @@
 @endif
 
 @include('partials._help_note', ['title' => '¿Qué controla cada suscripción?', 'items' => [
-    'Pausarla solo afecta a <b style="color:var(--color-text-primary); font-weight:500;">esa cuenta</b>. Paper sigue igual.',
+    'Pausarla solo afecta a <b style="color:var(--color-text-primary); font-weight:500;">esa cuenta</b>.' . ($anon ? '' : ' Paper sigue igual.'),
     'Lo abierto termina su ciclo normal, con su SL y su TP.',
     'Agregar, quitar o cambiar el riesgo se hace en <b style="color:var(--color-text-primary); font-weight:500;">Editar plan</b>, arriba.',
     'Los cambios se aplican en la siguiente revisión del sistema, no al instante.',
 ]])
 
-@include('trading.partials.plan_panel', ['accounts' => $accounts, 'risk' => $risk, 'plans' => $plans])
+@include('trading.partials.plan_panel', ['accounts' => $accounts, 'risk' => $risk, 'plans' => $plans, 'anon' => $anon])
 
 {{-- Formulario crear cuenta --}}
 <div class="rounded-lg border p-4 mb-6" style="background:var(--color-surface); border-color:var(--color-border-soft);">
@@ -82,7 +82,7 @@
 
 {{-- Lista de cuentas --}}
 {{-- p163 (D-98): un solo filtro para las suscripciones de todas las cuentas (lo arma accFilter() con los datos de las tarjetas) --}}
-@if ($accounts->contains(fn ($a) => $a->subscriptions->isNotEmpty()))
+@if (! $anon && $accounts->contains(fn ($a) => $a->subscriptions->isNotEmpty()))
     <div class="acc-flt" id="subsFilter" data-kind="subs" aria-label="Filtros de las suscripciones de todas las cuentas"></div>
 @endif
 @forelse ($accounts as $account)
@@ -159,6 +159,7 @@ document.addEventListener('DOMContentLoaded', () => renderCfgTags());
 // ── p163 (D-98): filtros de Trading › Cuentas (en la página, sin recargar ni guardar nada) y acordeón de cada cuenta ──
 // Los datos salen de las tarjetas (data-f-*). El de estrategia solo existe para el admin: al inversionista el servidor
 // no le escribe data-f-sid (D-72), así que aquí no hay nada que mostrar.
+const ACC_PLAIN = @json($anon);   // p218 (D-142): el inversionista filtra por moneda y temporalidad, sin ordenar por métricas: quedan juntas las de una moneda
 const ACC_LABELS = @json(\App\Support\SearchLabels::sortDefs());   // p188 (D-116): botones de orden, sin umbral
 const ACC_SCORE_HELP = @json(\App\Support\SearchLabels::SCORE_HELP);   // p189
 const ACC_IVL = @json(\App\Support\StrategyLabel::INTERVAL_LABELS);
@@ -250,13 +251,13 @@ function accBuildBar(bar) {
         b.textContent = SB.sortButton(k, f.labs, ACC_LABELS); labs.append(b);
     });
     const foot = document.createElement('div'); foot.className = 'acc-flt-foot';
-    bar.append(labs, foot);
+    bar.append(...(ACC_PLAIN ? [] : [labs]), foot);
     accApply(bar);
 }
 function accApply(bar) {
     const f = accFilterState.get(bar) || accBlank(), on = accActive(f), cards = accCards(bar);
     let shown = 0;
-    if (cards.length) accSort(cards, f);   // p189 (D-116)
+    if (cards.length && !ACC_PLAIN) accSort(cards, f);   // p189 (D-116)
     if (bar.dataset.kind === 'subs') {
         document.querySelectorAll('.acc-account').forEach(acc => {
             const id = acc.dataset.acc, visible = !f.acc || f.acc === id;

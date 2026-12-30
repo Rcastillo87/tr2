@@ -256,6 +256,8 @@ class TradingController extends Controller
             'accounts' => $accounts,
             'plans' => $accounts->mapWithKeys(fn ($a) => [$a->id => \App\Services\RiskPlan::panel($a, $costs)]),   // p210 (D-137)
             'cards' => $cards,
+            'anon' => (bool) $user->isInversionista(),
+            'nextMonth' => $this->nextMonth(),
             'canCreateDemo' => $user->canCreateDemoAccounts(),
             'risk' => app(\App\Services\RiskLimits::class)->summary($accounts),
         ]);
@@ -360,16 +362,21 @@ class TradingController extends Controller
         return response()->json($r['body'], $r['status']);
     }
 
+    /** «1 de enero»: cuándo vuelve a contar la pérdida del mes */
+    private function nextMonth(): string
+    {
+        return now('America/Bogota')->startOfMonth()->addMonth()->locale('es')->translatedFormat('j \d\e F');
+    }
+
     /** p214 (D-140): cuentas del inversionista que no están abriendo, con el motivo en palabras: [[cuenta, icono, texto], …]. */
     private function noEntry(int $userId, string $account): array
     {
         $accounts = BrokerAccount::where('user_id', $userId)->when($account !== 'all', fn ($q) => $q->where('id', (int) $account))->orderBy('created_at')->get();
         $risk = app(\App\Services\RiskLimits::class)->summary($accounts);
         $paces = \App\Services\RiskLimits::paces($accounts->pluck('id')->map(fn ($v) => (int) $v)->all());
-        $next = now('America/Bogota')->startOfMonth()->addMonth()->locale('es')->translatedFormat('j \d\e F');
         $out = [];
         foreach ($accounts as $a) {
-            $n = \App\Support\NoEntryNotice::text($a->status === 'active', $paces[(int) $a->id]['subs'] ?? 0, $risk[$a->id] ?? [], $next);
+            $n = \App\Support\NoEntryNotice::text($a->status === 'active', $paces[(int) $a->id]['subs'] ?? 0, $risk[$a->id] ?? [], $this->nextMonth());
             if ($n !== null) {
                 $out[] = [$a->label, ...$n];
             }

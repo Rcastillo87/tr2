@@ -43,9 +43,13 @@
     {{-- p178 (D-109): riesgo en Real de toda la cuenta --}}
     <div class="acc-risk-bar">
         <span>Si todas abren a la vez: <b class="font-mono">{{ \App\Support\RealRisk::fmt($ifAllNow) }}</b> de la cuenta
-            <span class="sb-sub">@if ($light['mult'] != 1.0){{ \App\Support\RealRisk::fmt($ifAll) }} × {{ \App\Support\SizeLight::num($light['mult']) }} del semáforo {{ $light['mult'] > 1 ? '🟢' : '🔴' }} · @endif{{ '' }}riesgo por operación en Real · una posición por moneda · Paper no cambia</span></span>
+            <span class="sb-sub">@if ($light['mult'] != 1.0){{ \App\Support\RealRisk::fmt($ifAll) }} × {{ \App\Support\SizeLight::num($light['mult']) }} del semáforo {{ $light['mult'] > 1 ? '🟢' : '🔴' }} · @endif{{ '' }}{{ $anon ? 'una operación por moneda a la vez' : 'riesgo por operación en Real · una posición por moneda · Paper no cambia' }}</span></span>
     </div>
+    @if ($anon)
+    <div class="acc-paused-note" style="color:var(--color-text-muted);">Lo que ves de cada una es cómo le fue en el pasado con el riesgo de tu cuenta. <b style="color:var(--color-text-primary); font-weight:500;">No garantiza lo que viene.</b></div>
+    @else
     <div class="hb-grid acc-grid hb-head"><span>Configuración</span><span>Retorno</span><span>Métricas</span><span>Tramos</span><span>Monedas en esta cuenta</span></div>
+    @endif
     <div class="flex flex-col">
         @foreach($groupedSubs as $groupKey => $subs)
             @php
@@ -59,17 +63,17 @@
                     ? \App\Support\StrategyLabel::anon($subs->pluck('paper_strategy_config_id')->all(), $symbols, (string) $interval)
                     : $baseName;
                 $subtitle = $anon
-                    ? ($r ? $r['months'] . ' meses de backtest' : '')
+                    ? ''
                     : $coins . ' · ' . ($ivl[$interval] ?? $interval) . ($r ? ' · ' . $r['months'] . ' m' : '')
                       . ' · config #' . $subs->pluck('paper_strategy_config_id')->filter()->unique()->implode(', #');
             @endphp
             @include('trading.partials._config_card', [
-                'r' => $r, 'title' => $title, 'subtitle' => $subtitle, 'anon' => $anon,
+                'r' => $r, 'title' => $title, 'subtitle' => $subtitle, 'anon' => $anon, 'cardRisk' => $riskOf($first),
                 // p163 (D-98): datos de los filtros (el de estrategia solo para el admin, D-72)
                 'filter' => ['acc' => $account->id, 'coins' => $subs->pluck('symbol')->unique()->values()->all(), 'iv' => (string) $interval,
                              'labels' => $r['labels'] ?? [], 'sid' => $anon ? null : $baseName, 'sort' => $r['sortv'] ?? []],
                 'side' => 'trading.partials._sub_coins',
-                'sideData' => ['subs' => $subs, 'rows' => $rows, 'account' => $account, 'subName' => $subName, 'liveSubs' => $liveSubs, 'riskOf' => $riskOf],
+                'sideData' => ['subs' => $subs, 'rows' => $rows, 'account' => $account, 'subName' => $subName, 'liveSubs' => $liveSubs, 'riskOf' => $riskOf, 'anon' => $anon],
             ])
         @endforeach
     </div>

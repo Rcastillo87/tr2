@@ -79,7 +79,7 @@ $hist = $read('resources/views/backtesting/history.blade.php');
 $res = $read('resources/views/backtesting/partials/results.blade.php');
 $check('V3: Real (cuentas), historial y resultados muestran cómo se calcula el SL/TP automático',
     // p161 (D-96): Cuentas usa la tarjeta del Historial: SL/TP (automático incluido) con SB.cfgTags, solo para el admin
-    str_contains($read('resources/views/trading/partials/_config_card.blade.php'), '@if(! $anon)<span class="hb-cfg" data-cfg="{{ json_encode($r[\'cfg\']) }}"></span>@endif')
+    str_contains($read('resources/views/trading/partials/_config_card.blade.php'), '<span class="hb-cfg" data-cfg="{{ json_encode($r[\'cfg\']) }}"></span>')
     && str_contains($acc, "el.outerHTML = SB.cfgTags(JSON.parse(el.dataset.cfg || '{}'));") && str_contains($hist, "SB.cfgTags(JSON.parse(el.dataset.cfg || '{}'))")   // p155: etiquetas de «Resultados de búsqueda»
     // p168 (D-101): el resultado del backtest también usa la tarjeta y sus etiquetas (SB.cfgTags tras insertar el HTML)
     && str_contains($res, "@include('trading.partials._config_card'")

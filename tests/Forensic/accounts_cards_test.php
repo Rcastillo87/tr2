@@ -62,12 +62,12 @@ $check('A4: estrellas, retorno, Métricas con Win rate, Sharpe y Edge de color, 
     && str_contains($card, "class=\"hb-edge {{ \$r['edge']['level'] ?? '' }}\"") && str_contains($card, "['is' => 'Elegir', 'oos' => 'Validación', 'test' => 'Prueba final']")
     && str_contains($card, '\App\Support\SearchLabels::LABELS[$k]') && str_contains($card, 'meses seguidos perdiendo')
     && str_contains($card, 'Sin backtest guardado'));
-$check('A5: inversionista sin nombre ni configuración (sin JSON en el HTML); el riesgo sí se muestra',
-    str_contains($card, '@if(! $anon)<span class="hb-cfg" data-cfg=') && substr_count($card, 'data-cfg') === 1
+$check('A5: inversionista sin nombre ni configuración (sin JSON en el HTML); el riesgo sí se muestra (p218: el de su cuenta)',
+    str_contains($card, '<span class="hb-cfg" data-cfg=') && strpos($card, '@if($r && ! $anon)') < strpos($card, 'data-cfg')   // p218 && substr_count($card, 'data-cfg') === 1
     && ! preg_match('/@if\(! \$anon[^)]*\)[^@]*Riesgo/', $card) && str_contains($card, 'Backtest al {{ $risk }}% por operación')
     && str_contains($list, '$title = $anon') && str_contains($list, '\App\Support\StrategyLabel::anon($subs->pluck(\'paper_strategy_config_id\')->all(), $symbols, (string) $interval)')
     && str_contains($plan, "'name' => \$anon ? StrategyLabel::anon(\$g->pluck('id')->all(), \$symbols, \$interval)")
-    && str_contains($modal, "'subtitle' => \$anon ? (\$u['months'] ? \$u['months'] . ' meses de backtest' : '')") && str_contains($list, "'anon' => \$anon") && str_contains($modal, "'anon' => \$anon")
+    && str_contains($modal, "'subtitle' => \$anon ? ''") && str_contains($list, "'anon' => \$anon") && str_contains($modal, "'anon' => \$anon")
     && ! str_contains($list . $modal, "'anon' => false"));
 $check('A6: mismas funciones (rutas, formularios, confirmaciones, retiro sin botones, aviso de misma moneda)',
     str_contains($coins, "route('trading.subscriptions.toggle', [\$account, \$sub])") && str_contains($coins, "route('trading.subscriptions.destroy', [\$account, \$sub])")

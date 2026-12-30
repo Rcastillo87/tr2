@@ -5,6 +5,7 @@
     use App\Support\SizeLight;
     $rl = config('trading.risk_limits');
     $editing = $units->contains('on', true);
+    $planRisk = (float) ($units->max('risk') ?? RealRisk::DEFAULT);   // p218: riesgo con que se cuenta el pasado de las no elegidas
     $cap = $editing || $r['loss_on'] === false ? $r['max_loss'] : (float) RiskPlan::PRESETS['Medio'];
     $inputStyle = 'padding:5px 8px; border-radius:6px; border:1px solid var(--color-border-strong); background:var(--color-surface-raised); color:var(--color-text-primary); font-size:12px;';
     $data = [
@@ -54,14 +55,18 @@
             @foreach (['all' => 'Todas', 'on' => 'Elegidas', 'fit' => 'Las que caben'] as $k => $t)<button type="button" data-tab="{{ $k }}">{{ $t }} (<span>0</span>)</button>@endforeach
         </div>
         <div class="acc-flt" data-kind="avail" data-scope="planList"></div>
+        @if ($anon)
+        <p class="plan-sub">Lo que ves de cada una es cómo le fue en el pasado. No garantiza lo que viene.</p>
+        @else
         <div class="hb-grid acc-grid hb-head"><span>Configuración</span><span>Retorno</span><span>Métricas</span><span>Tramos</span><span>En este plan</span></div>
+        @endif
         <div id="planList">
             @foreach ($units as $u)
                 @php $c = $cards[$u['backtest_id']] ?? null; @endphp
                 @include('trading.partials._config_card', [
-                    'r' => $c, 'title' => $u['name'], 'anon' => $anon, 'rowId' => 'plan-u' . $u['id'],
+                    'r' => $c, 'title' => $u['name'], 'anon' => $anon, 'cardRisk' => $u['risk'] ?? $planRisk, 'rowId' => 'plan-u' . $u['id'],
                     'filter' => ['coins' => $u['symbols'], 'iv' => $u['interval'], 'labels' => $c['labels'] ?? [], 'sid' => $anon ? null : $u['name'], 'sort' => $c['sortv'] ?? []],
-                    'subtitle' => $anon ? ($u['months'] ? $u['months'] . ' meses de backtest' : '')
+                    'subtitle' => $anon ? ''
                         : implode(', ', array_map(fn ($x) => str_replace('USDT', '', $x), $u['symbols'])) . ' · ' . (\App\Support\StrategyLabel::INTERVAL_LABELS[$u['interval']] ?? $u['interval'])
                           . ($u['months'] ? ' · ' . $u['months'] . ' m' : '') . ' · config #' . implode(', #', $u['ids']),
                     'side' => 'trading.partials._plan_side', 'sideData' => ['u' => $u],
@@ -75,7 +80,7 @@
         @include('partials._size_light_fields', ['lc' => $r['light_cfg'], 'who' => 'la cuenta', 'inputStyle' => $inputStyle,
             'autoText' => SizeLight::autoText($r['light_pace'] ?? null), 'window' => $account->size_light_window ?? SizeLight::DEFAULTS['window']])
         <div style="height:10px;"></div>
-        @include('partials._black_light_fields', ['black' => $r['black']])
+        @include('partials._black_light_fields', ['black' => $r['black'], 'anon' => $anon])
     </section>
 
     <section data-panel="4" hidden>

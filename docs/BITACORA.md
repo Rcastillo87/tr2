@@ -7,9 +7,9 @@
 ---
 
 ## ▶ Próxima sesión (empezar aquí)
-**Estado al 30-dic: `main` = `11388a3` (p216, instalado); p217 (líneas de la estrategia como guías) encima.** Real empezó de cero el 28-dic: Bybit Demo es de un usuario
+**Estado al 30-dic: `main` = `92a6f05` (p217, instalado); p218 («Gestionar cuentas» en palabras para el inversionista) encima.** Real empezó de cero el 28-dic: Bybit Demo es de un usuario
 inversionista y opera el grupo AZUL (D-138, ver «Después del ciclo 6»). Decisiones
-vigentes: `docs/DECISIONES_DUENO.md` (hasta D-141). Regresión: 113 Python + 84 PHP.
+vigentes: `docs/DECISIONES_DUENO.md` (hasta D-142). Regresión: 113 Python + 85 PHP.
 
 **Lo que rige hoy**
 - **Riesgo (D-134):** cada suscripción de Real lleva su riesgo (las 10 de Bybit Demo, 0,5 %; D-138). Se agregan,
@@ -46,6 +46,29 @@ operaciones ni búsquedas anteriores al 02-dic (D-78); los `.env` quedan 664 den
 ## 2026-11-13 (Bogotá) — Validación del Informe Maestro de Auditoría (13-nov)
 
 ## Después del ciclo 6
+
+### «Gestionar cuentas» en palabras para el inversionista — p218 · D-142 (30-dic) · no toca la base ni el motor
+- **Problema (captura del dueño, 28-dic):** el inversionista veía la tarjeta técnica del Historial, con la ganancia del backtest al 1 % por operación (+163 %) cuando su cuenta arriesga 0,5 %,
+  «Paper no cambia» y un aviso amarillo cuando dos configuraciones comparten moneda.
+- **Ahora, solo para él:** «Ganó en 19 de 24 meses · Peor caída: cerca de 8,3 % arriesgando 0,5 %», con el riesgo de su cuenta (`App\Support\PlainPast`), y lo demás en «Ver detalle», también en
+  palabras. Dice que el pasado no garantiza lo que viene. La ganancia del backtest no se muestra. Las que comparten moneda van juntas: «Se turna con la otra: solo una abre a la vez».
+  Lo mismo en la ventana del plan. Quita el orden por puntaje; pausar, eliminar, riesgo y filtros siguen iguales. Administración no cambia.
+- **La caída es aproximada:** es la del backtest llevada al otro riesgo encadenando pérdidas (16 % al 1 % → 8,3 % al 0,5 %), por configuración y no de la cuenta entera.
+
+### Ruptura de la primera hora (video) y «falsa ruptura» — 30-dic · medido y descartado, sin parche
+- **Origen:** un video sobre la ruptura del rango de los primeros 15 minutos con un hueco de precio invertido. No se probó tal cual: con un stop de 0,3 % los costos suben del 33 % al 57 % los
+  aciertos necesarios para no perder. Se probó la variante para cripto: el precio rompe el rango, vuelve a entrar y se opera el regreso.
+- **Medido** (`/root/ml_lab/falsa.py`, regla escrita antes; 13 monedas, velas de 15 min de 2021 a 2026, 192 variantes, 9 semestres a ciegas, 1.358 operaciones):
+
+  | Examen | Resultado |
+  |---|---|
+  | Por operación, con costos | −0,104 R (sin costos, +0,019 R) |
+  | Semestres en ganancia | 3 de 9; los dos de 2026 en pérdida |
+  | Monedas en ganancia | 2 de 13 (NEAR y ENA) |
+  | Contra entradas al azar | gana al 32 % |
+  | Variantes en ganancia con costos | 3 de 192 |
+
+- Era distinta de las que hay (la más parecida, Reversión a la Media, +0,23), pero **no pasó ninguno de los cinco exámenes: no se crea la estrategia.**
 
 ### Las líneas de la estrategia, también para el inversionista y sin nombres — p217 · D-141 (30-dic) · no toca la base ni el motor
 - **Pedido del dueño:** con p216, «Ver en 4h» no le servía al inversionista: solo cambiaba las velas. Se le explicó que las líneas salen del código de cada estrategia con sus valores y que la de
